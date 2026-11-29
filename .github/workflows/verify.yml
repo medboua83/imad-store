@@ -31,10 +31,10 @@ jobs:
             - run: npm run test:storefront
             - name: Verify preinstalled UI test browser
               run: google-chrome --version
-            - name: Verify focused home hero and category regressions
+            - name: Verify focused hero, category and checkout regressions
               env:
                   PLAYWRIGHT_CHANNEL: chrome
-              run: npm run test:ui -- tests/ui/hero-product-showcase.spec.ts tests/ui/homepage-balance.spec.ts tests/ui/home-hero-carousel.spec.ts tests/ui/home-editorial-framed.spec.ts tests/ui/home-hero-orbit.spec.ts tests/ui/home-category-rail.spec.ts tests/ui/hero-viewport-fit.spec.ts
+              run: npm run test:ui -- tests/ui/hero-product-showcase.spec.ts tests/ui/homepage-balance.spec.ts tests/ui/home-hero-carousel.spec.ts tests/ui/home-editorial-framed.spec.ts tests/ui/home-hero-orbit.spec.ts tests/ui/home-category-rail.spec.ts tests/ui/hero-viewport-fit.spec.ts tests/ui/direct-confirmation.spec.ts
             - name: Test checkout and dashboard UI with local fixtures
               env:
                   PLAYWRIGHT_CHANNEL: chrome

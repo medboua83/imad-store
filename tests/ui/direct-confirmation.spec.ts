@@ -137,7 +137,11 @@ for (const viewport of [
         await expect(review).toContainText("130,00");
         expect(requests).toHaveLength(0);
         await page.getByRole("button", { name: "تعديل المعلومات", exact: true }).click();
+        // Editing returns focus on the next frame. Wait before filling another field.
+        await expect(page.getByLabel("الاسم الكامل")).toBeFocused();
         await page.getByLabel("المدينة", { exact: false }).fill("Tanger");
+        await expect(page.getByLabel("المدينة", { exact: false })).toHaveValue("Tanger");
+        await expect(page.getByLabel("الاسم الكامل")).toHaveValue("Client fictif");
         await expect(review).toHaveCount(0);
         await page.getByRole("button", { name: "مراجعة الطلب", exact: true }).click();
         await expect(review).toContainText("طنجة");
@@ -163,7 +167,7 @@ for (const viewport of [
             confirmationMode: "SITE",
             aiServiceConsent: false,
             expectedTotal: 130,
-            customer: { city: "tangier", street: "Adresse fictive 1", phone: "0600000099" },
+            customer: { fullName: "Client fictif", city: "tangier", street: "Adresse fictive 1", phone: "0600000099" },
         });
     });
 }
