@@ -32,11 +32,12 @@ test("Circular positions preserve the centre and join in both directions without
 });
 
 test("Compact frames interpolate their width without leaving the circular stage", () => {
-  for (const width of [1004, 1450, 1900])
+  for (const width of [304, 374, 624, 1004, 1450, 1900])
     for (const direction of [-1, 1])
       for (const slot of [-1, 0, 1]) {
-        const start = width * (slot + direction === 0 ? 0.5 : 0.25);
-        const end = width * (slot === 0 ? 0.5 : 0.25);
+        const supportingRatio = width < 640 ? 0.42 : 0.25;
+        const start = width * (slot + direction === 0 ? 0.5 : supportingRatio);
+        const end = width * (slot === 0 ? 0.5 : supportingRatio);
         const frames = orbitFrames(slot, direction, width, end, start);
         assert.equal(parseFloat(frames[0].width!), start);
         assert.equal(parseFloat(frames.at(-1)!.width!), end);
