@@ -7,6 +7,7 @@ import { formatStoreMoney } from "@/lib/store-money";
 import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, ArrowUpLeft } from "lucide-react";
 import { orbitPose, orbitFrames } from "@/lib/hero-orbit";
+import { heroDisplayName } from "@/lib/hero-title";
 import { ProductPhoto } from "./ProductPhoto";
 
 export type HeroSlide = {
@@ -74,7 +75,7 @@ export function HomeHero({
   const [stageWidth, setStageWidth] = useState(0);
   const [viewportClearance, setViewportClearance] = useState<number>();
   const [cardWidths, setCardWidths] = useState({ central: 0, supporting: 0 });
-  const cardRatio = stageWidth < 640 ? (multiple ? 0.42 : 0.76) : multiple ? 0.36 : 0.44;
+  const cardRatio = stageWidth < 640 ? (multiple ? 0.5 : 0.76) : multiple ? 0.36 : 0.44;
   const cards = slides.flatMap((slide, number) => {
     const slot =
       number === activeIndex
@@ -330,7 +331,7 @@ export function HomeHero({
                   name={slot === 0 ? slide.name : ""}
                   preload={slot === 0 && activeIndex === 0}
                   eager={slot === 0 && activeIndex !== 0}
-                  sizes="(max-width: 639px) 42vw, 36vw"
+                  sizes="(max-width: 639px) 50vw, 36vw"
                   className={
                     slot === 0
                       ? `hero-photo${hasAdvanced ? " hero-photo-arrival" : ""}`
@@ -350,7 +351,9 @@ export function HomeHero({
                         key={slide.id}
                         className={`hero-product-content${hasAdvanced ? " hero-copy-arrival" : ""}`}
                       >
-                        <h1 dir="auto">{slide.name}</h1>
+                        <h1 dir="auto" title={slide.name} aria-label={slide.name}>
+                          {heroDisplayName(slide.name)}
+                        </h1>
                         {slide.description && (
                           <p className="hero-product-description" dir="auto">
                             {slide.description}

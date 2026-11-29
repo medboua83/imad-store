@@ -47,7 +47,7 @@ for (const [width, height] of [
             (el.querySelector(".hero-product-colors")?.getBoundingClientRect().bottom ??
               action.top),
           sameProduct:
-            el.querySelector("h1")!.textContent ===
+            el.querySelector("h1")!.getAttribute("aria-label") ===
             el.querySelector(".hero-photo")!.getAttribute("alt"),
           overflow: document.documentElement.scrollWidth > innerWidth,
         };
@@ -61,10 +61,7 @@ for (const [width, height] of [
       expect(bounds.actionGap).toBeLessThanOrEqual(12);
       expect(bounds.sameProduct).toBe(true);
       expect(bounds.overflow).toBe(false);
-      await expect(hero.locator(".hero-photo")).toHaveCSS(
-        "object-fit",
-        width >= 640 && height <= 1000 ? "cover" : "contain",
-      );
+      await expect(hero.locator(".hero-photo")).toHaveCSS("object-fit", "contain");
       await expect(hero.locator(".hero-visual")).toHaveCSS("border-radius", "0px");
       await expect(hero.locator(".is-central")).toHaveCSS("padding", "0px");
       const photo = (await hero.locator(".hero-visual").boundingBox())!;

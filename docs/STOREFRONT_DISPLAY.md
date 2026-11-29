@@ -46,3 +46,7 @@ Le cadrage du produit central est plus rapproché sur les ordinateurs de moins d
 Régression : tests/ui/hero-viewport-fit.spec.ts couvre le premier écran, la bordure unique, la légende sous l’image, le redimensionnement après défilement et les animations. La mise en ligne reste soumise à la revue de l’aperçu demandée par le marchand.
 
 Les cartes publiques sur ordinateur occupent chacune 36 % du bandeau. La trajectoire circulaire borne son rayon à la fois par le bord disponible et par la largeur réelle des cartes, pour éviter des vides entre elles. Les informations sont centrées dans leur légende, avec un écart limité entre les couleurs et le bouton. La hauteur du premier écran et les cartes jointives sont vérifiées ensemble.
+
+### Aperçu du raffinement fashion
+
+Le hero peut présenter les originaux entiers avec une légende compacte sous la photo. Le nom affiché dans ce seul composant retire les émojis et un suffixe séparé par un tiret espacé ; les numéros, pourcentages et mots composés restent intacts. Le catalogue, le nom accessible complet, les liens et les fichiers image conservent leurs valeurs. En téléphone, la carte active est plus large que les deux aperçus ; les largeurs passent progressivement par les41images-clés du mouvement circulaire existant. La réduction des mouvements et les pauses d’interaction restent respectées. Ce raffinement attend une validation visuelle avant mise en ligne.

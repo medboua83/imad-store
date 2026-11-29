@@ -53,7 +53,7 @@ for (const width of [320, 390, 1440]) {
         await expect(hero.locator(".hero-photo")).toHaveCount(1);
         await expect(hero.locator(".hero-supporting")).toHaveCount(2);
         await expect(hero.locator(".hero-photo")).toHaveAttribute("src", /sac.webp/);
-        await expect(hero.locator(".hero-photo")).toHaveCSS("object-fit", width >= 640 ? "cover" : "contain");
+        await expect(hero.locator(".hero-photo")).toHaveCSS("object-fit", "contain");
         await expect(hero.locator(".hero-visual")).toHaveCSS("aspect-ratio", "4 / 5");
         const copy = (await hero.locator(".hero-copy").boundingBox())!;
         const visual = (await hero.locator(".hero-visual").boundingBox())!;

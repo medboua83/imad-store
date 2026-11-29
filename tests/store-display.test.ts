@@ -2,6 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatStoreAmount, formatStoreMoney } from "../apps/web/src/lib/store-money";
 import { isAnalyticsSummary } from "../apps/web/src/lib/analytics-summary";
+import { heroDisplayName } from "../apps/web/src/lib/hero-title";
+
+test("Hero labels remove emoji and a tagline without changing names, numbers or hyphenated words", () => {
+  assert.equal(heroDisplayName("شال حرير 💯"), "شال حرير");
+  assert.equal(heroDisplayName("عباية بالطيات - كلاس وراقية"), "عباية بالطيات");
+  assert.equal(heroDisplayName("T-shirt 2-en-1 — coupe droite"), "T-shirt 2-en-1");
+  assert.equal(heroDisplayName("Coton 100%"), "Coton 100%");
+  assert.equal(heroDisplayName("  كسوة واسعة ومريحة  "), "كسوة واسعة ومريحة");
+  assert.equal(heroDisplayName("✨"), "✨");
+});
 
 test("Store money labels use grouped decimal amounts consistently, including zero and refunds", () => {
   const price = 12345.6;
