@@ -2,7 +2,7 @@
 
 Le marchand demande un aperçu avant toute publication. Candidat local uniquement : les trois arches et le cycle 3D automatique de sept secondes sont conservés. Les originaux sont affichés entièrement, y compris sur ordinateur ; les informations de la carte centrale sont plus compactes, avec nom/prix sur une ligne lorsque la largeur le permet. Sur téléphone, la carte active occupe50% du bandeau et ses voisines42%, avec interpolation native des largeurs lors de la rotation. Texte du bouton14px minimum mobile, titres visuels sobres sans émojis ni suffixe après séparateur ; nom complet conservé pour l’accessibilité, les photos et la fiche. La ligne de marque redondante est masquée visuellement ; palette existante, ivoire et ombres adoucies. Aucun fichier photographique, produit, ordre de sélection, backend, dépendance, schéma ou réglage marchand modifié.
 
-NE PAS PUBLIER avant validation de ce nouvel aperçu. Recettes et captures privées dans outputs/hero-fashion-refinement-20261129 sur DATA. Les validations de la PR191 concernent la version publiée précédente, pas ce nouveau candidat.
+Rendu explicitement validé par le marchand le 29 novembre 2026 : publier après réussite des vérifications de cette révision, mettre à jour le dépôt puis contrôler le défilement 3D mobile et ordinateur en ligne. Recettes et captures privées dans outputs/hero-fashion-refinement-20261129 sur DATA. Les validations de la PR191 concernent la version précédente, pas ce nouveau candidat.
 
 ## Hero à arche unique — rendu validé, 28 novembre 2026
 
