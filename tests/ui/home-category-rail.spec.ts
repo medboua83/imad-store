@@ -106,14 +106,14 @@ for (const direction of ["rtl", "ltr"]) {
       .evaluateAll((items) =>
         Math.abs(items[1].getBoundingClientRect().x - items[0].getBoundingClientRect().x),
       );
-    await page.clock.fastForward(6500);
+    await page.clock.runFor(6500);
     await expect.poll(async () => Math.abs((await offset(page)) - step)).toBeLessThan(2);
     expect(await page.evaluate(() => scrollY)).toBe(y);
     await root(page)
       .getByRole("button", { name: "إيقاف تنقل الفئات تلقائيًا", exact: true })
       .click();
     await expect(root(page)).toHaveAttribute("data-rotation-state", "paused");
-    const stopped = await offset(page);
+    const stopped = await settledOffset(page);
     await page.clock.fastForward(14000);
     expect(Math.abs((await offset(page)) - stopped)).toBeLessThan(2);
     await root(page)
@@ -121,14 +121,14 @@ for (const direction of ["rtl", "ltr"]) {
       .click();
     await page.mouse.move(0, 0);
     await expect(root(page)).toHaveAttribute("data-rotation-state", "playing");
-    await page.clock.fastForward(6500);
+    await page.clock.runFor(6500);
     await expect(
       root(page).getByRole("button", { name: "الفئات التالية", exact: true }),
     ).toBeDisabled();
     const edge = await settledOffset(page);
     expect(await page.evaluate(() => scrollY)).toBe(y);
     expect(edge).toBeGreaterThan(stopped + 20);
-    await page.clock.fastForward(6500);
+    await page.clock.runFor(6500);
     await expect.poll(async () => Math.abs((await offset(page)) - step)).toBeLessThan(2);
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     await expect(root(page)).toHaveAttribute("data-rotation-state", "offscreen");

@@ -6,7 +6,7 @@ on:
 permissions:
     contents: read
 jobs:
-    verify:
+    core:
         runs-on: ubuntu-24.04
         timeout-minutes: 40
         env:
@@ -35,14 +35,10 @@ jobs:
               env:
                   PLAYWRIGHT_CHANNEL: chrome
               run: npm run test:ui -- tests/ui/hero-product-showcase.spec.ts tests/ui/homepage-balance.spec.ts tests/ui/home-hero-carousel.spec.ts tests/ui/home-editorial-framed.spec.ts tests/ui/home-hero-orbit.spec.ts tests/ui/home-hero-collection.spec.ts tests/ui/admin-hero-selection.spec.ts tests/ui/home-category-rail.spec.ts tests/ui/hero-viewport-fit.spec.ts tests/ui/direct-confirmation.spec.ts
-            - name: Test checkout and dashboard UI with local fixtures
-              env:
-                  PLAYWRIGHT_CHANNEL: chrome
-              run: npm run test:ui
             - uses: actions/upload-artifact@v4
               if: always()
               with:
-                  name: isolated-ui-results
+                  name: focused-ui-results
                   path: test-results/
                   retention-days: 7
             - run: npm run test:installer
@@ -52,3 +48,55 @@ jobs:
                   IMAD_HOSTING_MODE=combined NEXT_PUBLIC_API_URL=/api npm run build
                   npm run test:hosted
             - run: npm audit --audit-level=low
+    # Each UI shard owns its database, fixture server and browser. Keep one
+    # worker inside a shard: tests with mutable fixtures must remain serial.
+    ui:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2]
+        env:
+            DATABASE_URL: postgresql://imad_test:imad_test_local@127.0.0.1:5432/postgres
+            PLAYWRIGHT_CHANNEL: chrome
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+            - run: npm --prefix backend run prisma:generate
+            - name: Start isolated PostgreSQL
+              run: |
+                  docker run -d --name imad-postgres -e POSTGRES_USER=imad_test -e POSTGRES_PASSWORD=imad_test_local -e POSTGRES_DB=postgres -p 127.0.0.1:5432:5432 postgres:16
+                  for attempt in $(seq 1 30); do
+                    if docker exec imad-postgres pg_isready -U imad_test -d postgres; then break; fi
+                    sleep 1
+                  done
+            - run: npm run check
+            - name: Verify preinstalled UI test browser
+              run: google-chrome --version
+            - name: Test checkout and dashboard UI with local fixtures
+              run: npm run test:ui -- --shard=${{ matrix.shard }}/2
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: isolated-ui-results-${{ matrix.shard }}
+                  path: test-results/
+                  retention-days: 7
+    # Preserve the required check name; no shard or core failure can be skipped.
+    verify:
+        if: ${{ always() }}
+        needs: [core, ui]
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        steps:
+            - name: Require every verification job to succeed
+              env:
+                  CORE_RESULT: ${{ needs.core.result }}
+                  UI_RESULT: ${{ needs.ui.result }}
+              run: |
+                  test "$CORE_RESULT" = success
+                  test "$UI_RESULT" = success
