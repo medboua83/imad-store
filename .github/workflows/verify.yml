@@ -34,7 +34,7 @@ jobs:
             - name: Verify focused hero, category and checkout regressions
               env:
                   PLAYWRIGHT_CHANNEL: chrome
-              run: npm run test:ui -- tests/ui/hero-product-showcase.spec.ts tests/ui/homepage-balance.spec.ts tests/ui/home-hero-carousel.spec.ts tests/ui/home-editorial-framed.spec.ts tests/ui/home-hero-orbit.spec.ts tests/ui/home-hero-collection.spec.ts tests/ui/home-category-rail.spec.ts tests/ui/hero-viewport-fit.spec.ts tests/ui/direct-confirmation.spec.ts
+              run: npm run test:ui -- tests/ui/hero-product-showcase.spec.ts tests/ui/homepage-balance.spec.ts tests/ui/home-hero-carousel.spec.ts tests/ui/home-editorial-framed.spec.ts tests/ui/home-hero-orbit.spec.ts tests/ui/home-hero-collection.spec.ts tests/ui/admin-hero-selection.spec.ts tests/ui/home-category-rail.spec.ts tests/ui/hero-viewport-fit.spec.ts tests/ui/direct-confirmation.spec.ts
             - name: Test checkout and dashboard UI with local fixtures
               env:
                   PLAYWRIGHT_CHANNEL: chrome

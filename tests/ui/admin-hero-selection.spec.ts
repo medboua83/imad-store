@@ -226,12 +226,12 @@ test.describe("Touch merchandising", () => {
     await expect(hero).toHaveAttribute("data-rotation-state", "playing");
     await expect(hero.locator(".hero-pause-toggle")).toHaveCSS("opacity", "0");
     await expect(hero.locator(".hero-carousel-controls")).toHaveCSS("clip-path", "inset(50%)");
-    await page.clock.fastForward(7500);
+    await page.clock.runFor(8000);
     await expect(hero.locator(".hero-slide-count")).toHaveText("2 / 3");
     const box = (await hero.locator(".hero-visual").boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(hero).toHaveAttribute("data-rotation-state", "paused");
-    await page.clock.fastForward(16000);
+    await page.clock.runFor(16000);
     await expect(hero.locator(".hero-slide-count")).toHaveText("2 / 3");
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", {
@@ -243,6 +243,7 @@ test.describe("Touch merchandising", () => {
       touchPoints: [{ x: box.x + 14, y: box.y + box.height / 2 }],
     });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.clock.runFor(2500);
     await expect(hero.locator(".hero-slide-count")).toHaveText("3 / 3");
     await expect(hero.locator(".hero-product-link")).toHaveAttribute(
       "href",
