@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { defaultSiteContent } from "@imad-store/shared";
+import { defaultSiteContent, MAX_HERO_PRODUCTS } from "@imad-store/shared";
 
 for (const count of [1, 2, 4, 8]) {
   test(`Private preview preserves ${count} selected products without cloning or writes`, async ({
@@ -43,20 +43,24 @@ for (const count of [1, 2, 4, 8]) {
     await page.goto("/admin?tab=content");
     await page.getByRole("button", { name: "Aperçu du brouillon", exact: true }).click();
     const hero = page.locator(".home-hero-carousel");
-    await expect(hero.locator(".hero-orbit-card")).toHaveCount(count);
+    const visible = Math.min(count, MAX_HERO_PRODUCTS);
+    await expect(hero.locator(".hero-orbit-card")).toHaveCount(visible);
     const ids = await hero
       .locator(".hero-orbit-card")
       .evaluateAll((cards) => cards.map((c) => c.getAttribute("data-product-id")));
-    expect(new Set(ids).size).toBe(count);
-    if (count > 1)
+    expect(new Set(ids).size).toBe(visible);
+    expect(ids).toEqual(products.slice(0, visible).map((p) => p.id));
+    if (visible > 1)
       await hero
-        .getByRole("button", { name: `عرض المنتج ${count} من ${count}`, exact: true })
+        .getByRole("button", { name: `عرض المنتج ${visible} من ${visible}`, exact: true })
         .press("Enter");
     await expect(hero.locator(".hero-product-link")).toHaveAttribute(
       "href",
-      `/products/ring-${count - 1}`,
+      `/products/ring-${visible - 1}`,
     );
-    await expect(hero.locator(".hero-product-price")).toContainText(String(100 + (count - 1) * 10));
+    await expect(hero.locator(".hero-product-price")).toContainText(
+      String(100 + (visible - 1) * 10),
+    );
     expect(writes).toEqual([]);
   });
 }
