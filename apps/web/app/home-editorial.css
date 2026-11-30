@@ -89,7 +89,7 @@
   left: 50%;
   top: 0;
   width: clamp(230px, 27cqw, 355px);
-  height: calc(var(--hero-photo-height) + var(--hero-caption-height));
+  height: calc(var(--hero-photo-height) + var(--hero-caption-height) + 2px);
   margin: 0;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent);
