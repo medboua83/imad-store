@@ -77,24 +77,24 @@ test("Automatic hero rotation pauses for hover, keyboard and explicit pause", as
     hero.getByRole("button", { name: "إيقاف العرض التلقائي", exact: true }),
   ).toBeVisible();
   await expect(summary).toHaveAttribute("aria-live", "off");
-  await page.clock.fastForward(7500);
+  await page.clock.runFor(8000);
   await expect(count).toHaveText("2 / 3");
   await expect(hero.locator("h1")).toHaveText("موديل للمقارنة");
   await expect(hero.locator(".hero-product-price")).toContainText("300");
-  await expect(hero.locator(".hero-orbit-stage")).toHaveAttribute("data-motion", "circular-3d");
+  await expect(hero.locator(".hero-orbit-stage")).toHaveAttribute("data-motion", "collection-3d");
   await expect(hero.locator(".is-central .hero-photo-arrival")).toHaveCSS("animation-name", "none");
   await expect(hero.locator(".hero-copy-arrival")).toHaveCSS("animation-name", "none");
   await hero.hover();
-  await page.clock.fastForward(15000);
+  await page.clock.runFor(15000);
   await expect(count).toHaveText("2 / 3");
   await page.mouse.move(0, 0);
   await expect(summary).toHaveAttribute("aria-live", "off");
-  await page.clock.fastForward(7500);
+  await page.clock.runFor(8000);
   await expect(count).toHaveText("3 / 3");
   await page.keyboard.press("Tab");
   await hero.locator(".hero-product-link").focus();
   await expect(hero).toHaveAttribute("data-rotation-state", "paused");
-  await page.clock.fastForward(15000);
+  await page.clock.runFor(15000);
   await expect(count).toHaveText("3 / 3");
   const play = hero.getByRole("button", { name: "تشغيل العرض التلقائي", exact: true });
   await play.focus();
@@ -102,10 +102,10 @@ test("Automatic hero rotation pauses for hover, keyboard and explicit pause", as
   await play.press("Space");
   await page.mouse.move(0, 0);
   await expect(summary).toHaveAttribute("aria-live", "off");
-  await page.clock.fastForward(7500);
+  await page.clock.runFor(8000);
   await expect(count).toHaveText("1 / 3");
   await hero.getByRole("button", { name: "إيقاف العرض التلقائي", exact: true }).press("Space");
-  await page.clock.fastForward(15000);
+  await page.clock.runFor(15000);
   await expect(count).toHaveText("1 / 3");
   await expect(hero).toHaveAttribute("data-rotation-state", "paused");
 });
@@ -121,12 +121,12 @@ test("An offscreen hero stops rotating and resumes when it is visible again", as
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
   await page.clock.fastForward(100);
   await expect(summary).toHaveAttribute("aria-live", "polite");
-  await page.clock.fastForward(15000);
+  await page.clock.runFor(15000);
   await expect(hero.locator(".hero-slide-count")).toHaveText("1 / 3");
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await page.clock.fastForward(100);
   await expect(summary).toHaveAttribute("aria-live", "off");
-  await page.clock.fastForward(7500);
+  await page.clock.runFor(8000);
   await expect(hero.locator(".hero-slide-count")).toHaveText("2 / 3");
 });
 
@@ -202,7 +202,7 @@ for (const width of [320, 390, 1440]) {
     await expect(hero.locator(".hero-pause-toggle")).toHaveCSS("opacity", "0");
     await expect(hero.locator(".hero-image-arrows")).toHaveCSS("opacity", "0");
     await page.mouse.move(0, 0);
-    await page.clock.fastForward(7500);
+    await page.clock.runFor(8000);
     await expect(hero.locator(".hero-slide-count")).toHaveText("2 / 3");
     await expect(hero.locator(".hero-product-link")).toHaveAttribute(
       "href",

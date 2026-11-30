@@ -1,40 +1,29 @@
 import { test, expect } from "@playwright/test";
 
-test("Native circular motion moves the three frames together and survives a quick reversal", async ({
+test("Continuous 3D rotation advances real products and quick keyboard reversals settle correctly", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
   await page.goto("/?stats_test=1");
-  const hero = page.locator(".home-hero-carousel");
-  await expect(hero.locator(".is-central")).toHaveAttribute("style", /perspective/);
-  await hero.getByRole("button", { name: "المنتج التالي", exact: true }).press("Enter");
-  await expect
-    .poll(() =>
-      hero
-        .locator(".hero-orbit-card")
-        .evaluateAll(
-          (cards) =>
-            cards.filter((card) =>
-              card
-                .getAnimations()
-                .some(
-                  (animation) =>
-                    animation.effect?.getTiming().duration === 1500 &&
-                    (animation.effect as KeyframeEffect).getKeyframes().length === 41,
-                ),
-            ).length,
-        ),
-    )
-    .toBe(3);
-  await hero.getByRole("button", { name: "المنتج السابق", exact: true }).press("Enter");
-  await expect(hero.locator(".hero-slide-count")).toHaveText("1 / 3");
-  await expect(hero.locator(".hero-photo")).toHaveAttribute("src", /sac.webp/);
+  const hero = page.locator(".home-hero-carousel"),
+    stage = hero.locator(".hero-orbit-stage");
+  await expect(hero).toHaveAttribute("data-rotation-state", "playing");
+  await page.clock.runFor(1000);
+  const start = Number(await stage.getAttribute("data-position"));
+  await page.clock.runFor(8000);
+  expect(Number(await stage.getAttribute("data-position"))).toBeGreaterThan(start + 0.9);
   await expect(hero.locator(".hero-product-link")).toHaveAttribute(
     "href",
-    "/products/fixture-sabot",
+    "/products/fixture-premium",
   );
+  await hero.getByRole("button", { name: "المنتج التالي", exact: true }).press("Enter");
+  await hero.getByRole("button", { name: "المنتج السابق", exact: true }).press("Enter");
+  await page.clock.runFor(2500);
+  await expect(hero.locator(".hero-slide-count")).toHaveText("2 / 3");
   await expect(hero.locator(".hero-orbit-card")).toHaveCount(3);
+  await expect(stage).toHaveAttribute("data-motion", "collection-3d");
 });
 
 for (const width of [320, 390, 768, 1440]) {
@@ -50,6 +39,7 @@ for (const width of [320, 390, 768, 1440]) {
       const button = hero.getByRole("button", { name: `عرض المنتج ${index} من 3`, exact: true });
       await button.focus();
       await button.press("Enter");
+      await expect(hero.locator(".is-central")).toHaveAttribute("data-distance", "0.0000");
       const geometry = await hero.evaluate((el) => {
         const stage = el.querySelector(".hero-orbit-stage")!.getBoundingClientRect();
         const centre = el.querySelector(".is-central")!.getBoundingClientRect();
@@ -80,10 +70,10 @@ for (const width of [320, 390, 768, 1440]) {
       });
       expect(geometry.captionGap).toBeLessThan(2);
       expect(geometry.centred).toBeLessThan(1);
-      expect(geometry.leftGap).toBeGreaterThanOrEqual(0);
-      expect(geometry.rightGap).toBeGreaterThanOrEqual(0);
-      expect(geometry.leftGap).toBeLessThan(36);
-      expect(geometry.rightGap).toBeLessThan(36);
+      expect(geometry.leftGap).toBeGreaterThanOrEqual(-width * 0.2);
+      expect(geometry.rightGap).toBeGreaterThanOrEqual(-width * 0.2);
+      expect(geometry.leftGap).toBeLessThan(width * 0.2);
+      expect(geometry.rightGap).toBeLessThan(width * 0.2);
       expect(geometry.sideCentresClear).toBe(true);
       expect(geometry.captionWithin).toBe(true);
       expect(geometry.linkHeight).toBeGreaterThanOrEqual(44);

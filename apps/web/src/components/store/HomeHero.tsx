@@ -1,12 +1,11 @@
 "use client";
 import { useBranding } from "@/components/BrandingProvider";
 import { defaultStoreBranding } from "@imad-store/shared";
-
 import Link from "next/link";
 import { formatStoreMoney } from "@/lib/store-money";
 import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, ArrowUpLeft } from "lucide-react";
-import { orbitPose, orbitFrames } from "@/lib/hero-orbit";
+import { collectionDistance, collectionIndex, collectionPose } from "@/lib/hero-collection";
 import { heroDisplayName } from "@/lib/hero-title";
 import { ProductPhoto } from "./ProductPhoto";
 
@@ -21,7 +20,7 @@ export type HeroSlide = {
   colors?: { value: string; label: string }[];
 };
 
-/** Photo and merchandise copy always resolve from the same active slide. */
+/** Uses the merchant's existing selection; never changes catalogue data or order. */
 export function HomeHero({
   slides,
   children,
@@ -45,138 +44,84 @@ export function HomeHero({
 }) {
   const branding = useBranding();
   if (branding.name !== defaultStoreBranding.name) brand = branding.name;
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(preview);
-  const [hovered, setHovered] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(true);
-  const [visible, setVisible] = useState(false);
-  const [inView, setInView] = useState(false);
+  const count = slides.length,
+    multiple = count > 1;
+  const [index, setIndex] = useState(0),
+    [paused, setPaused] = useState(preview);
+  const [hovered, setHovered] = useState(false),
+    [reducedMotion, setReducedMotion] = useState(true);
+  const [visible, setVisible] = useState(false),
+    [inView, setInView] = useState(false);
   const [hasAdvanced, setHasAdvanced] = useState(false);
-  const hint = useId();
-  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
-  const root = useRef<HTMLElement>(null);
-  const activeIndex = index % Math.max(1, slides.length);
-  const active = slides[activeIndex];
-  const multiple = slides.length > 1;
-  // Reserve the same caption space for every slide, including real promotions/text colours.
-  const richCaption = slides.some(
-    (slide) =>
-      slide.price === undefined ||
-      (slide.compareAtPrice !== undefined &&
-        slide.price !== undefined &&
-        slide.compareAtPrice > slide.price) ||
-      slide.colors
-        ?.slice(0, 4)
-        .some((color) => !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.value)),
-  );
-  const stage = useRef<HTMLDivElement>(null);
-  const direction = useRef(1);
-  const previousIndex = useRef(activeIndex);
-  const [stageWidth, setStageWidth] = useState(0);
+  const root = useRef<HTMLElement>(null),
+    stage = useRef<HTMLDivElement>(null);
+  const hint = useId(),
+    activeIndex = index % Math.max(1, count),
+    active = slides[activeIndex];
   const [viewportClearance, setViewportClearance] = useState<number>();
-  const [cardWidths, setCardWidths] = useState({ central: 0, supporting: 0 });
-  const cardRatio = stageWidth < 640 ? (multiple ? 0.5 : 0.76) : multiple ? 0.36 : 0.44;
-  const cards = slides.flatMap((slide, number) => {
-    const slot =
-      number === activeIndex
-        ? 0
-        : number === (activeIndex + 1) % slides.length
-          ? 1
-          : number === (activeIndex + slides.length - 1) % slides.length
-            ? -1
-            : null;
-    return slot === null ? [] : [{ slide, slot }];
+  const model = useRef({
+    position: 0,
+    target: null as number | null,
+    velocity: 0,
+    drag: null as null | {
+      id: number;
+      x: number;
+      y: number;
+      lastX: number;
+      time: number;
+      moved: boolean;
+      horizontal: boolean;
+      slide: number | null;
+    },
   });
-  useEffect(() => {
-    if (!stage.current) return;
-    const element = stage.current;
-    const update = () => {
-      setStageWidth(element.clientWidth);
-      const cards = [...element.querySelectorAll<HTMLElement>(".hero-orbit-card")];
-      // Animated widths must not become the next resting geometry.
-      if (cards.some((card) => card.getAnimations().length > 0)) return;
-      const central = cards.find((card) => card.dataset.slot === "0");
-      const supporting = cards.find((card) => card.dataset.slot !== "0");
-      const next = {
-        central: central ? parseFloat(getComputedStyle(central).width) : 0,
-        supporting: supporting ? parseFloat(getComputedStyle(supporting).width) : 0,
-      };
-      setCardWidths((current) =>
-        current.central === next.central && current.supporting === next.supporting ? current : next,
-      );
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    for (const card of element.querySelectorAll(".hero-orbit-card")) observer.observe(card);
-    update();
-    return () => observer.disconnect();
-  }, [activeIndex, slides.length]);
-  // Measure only chrome outside the photos, so resizing a photo cannot feed back
-  // into this calculation. Scroll position never changes the first-screen budget.
-  useEffect(() => {
-    if (preview || !root.current) return;
-    const element = root.current;
-    const masthead = element.querySelector<HTMLElement>(".hero-editorial-masthead");
-    const heading = element.querySelector<HTMLElement>(".hero-editorial-heading");
-    const note = element.querySelector<HTMLElement>(".hero-editorial-note");
-    const header = document.querySelector<HTMLElement>(".site-header");
-    const dock = document.querySelector<HTMLElement>(".mobile-dock");
-    const update = () => {
-      const chrome = [masthead, heading, note].reduce(
-        (total, part) => total + (part?.getBoundingClientRect().height ?? 0),
-        0,
-      );
-      setViewportClearance(
-        Math.ceil(
-          element.getBoundingClientRect().top +
-            window.scrollY +
-            chrome +
-            (dock?.getBoundingClientRect().height ?? 0) +
-            28,
-        ),
-      );
-    };
-    const observer = new ResizeObserver(update);
-    for (const part of [masthead, heading, note, header, dock]) if (part) observer.observe(part);
-    window.addEventListener("resize", update);
-    update();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, [preview]);
-  useEffect(() => {
-    const changed = previousIndex.current !== activeIndex;
-    previousIndex.current = activeIndex;
-    if (!changed || reducedMotion || !stage.current || !stageWidth) return;
-    const animations = Array.from(
-      stage.current.querySelectorAll<HTMLElement>(".hero-orbit-card"),
-    ).map((card) =>
-      card.animate(
-        orbitFrames(
-          Number(card.dataset.slot),
-          direction.current,
-          stageWidth,
-          parseFloat(getComputedStyle(card).width),
-          Number(card.dataset.slot) + direction.current === 0
-            ? cardWidths.central || undefined
-            : cardWidths.supporting || undefined,
-        ),
-        { duration: 1500, easing: "cubic-bezier(.22,.68,.2,1)" },
-      ),
-    );
-    return () => animations.forEach((animation) => animation.cancel());
-  }, [activeIndex, reducedMotion, stageWidth, cardWidths]);
   const playing =
     multiple && autoplay && !paused && !reducedMotion && !hovered && visible && inView;
+  const motion = useRef({ playing, reduced: reducedMotion });
+  useEffect(() => {
+    motion.current = { playing, reduced: reducedMotion };
+  }, [playing, reducedMotion]);
+  const richCaption = slides.some(
+    (s) =>
+      s.price === undefined ||
+      (s.compareAtPrice !== undefined && s.price !== undefined && s.compareAtPrice > s.price) ||
+      heroDisplayName(s.name).length > 32 ||
+      s.colors?.slice(0, 4).some((c) => !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.value)),
+  );
+  const choose = (number: number, direction?: number) => {
+    if (!count) return;
+    const m = model.current;
+    const next = ((number % count) + count) % count;
+    m.target =
+      direction === undefined
+        ? m.position + collectionDistance(next, m.position, count)
+        : (m.target ?? Math.round(m.position)) + direction;
+    m.velocity = 0;
+    setPaused(true);
+    setHasAdvanced(true);
+    if (motion.current.reduced) {
+      m.position = m.target;
+      m.target = null;
+      setIndex(collectionIndex(m.position, count));
+    }
+  };
+  const move = (direction: number) => choose(activeIndex + direction, direction);
 
   useEffect(() => {
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const updateMotion = () => setReducedMotion(motion.matches);
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const updateMotion = () => {
+      setReducedMotion(preference.matches);
+      if (preference.matches) {
+        const m = model.current;
+        m.position = Math.round(m.position);
+        m.target = null;
+        m.velocity = 0;
+        setIndex(collectionIndex(m.position, count));
+      }
+    };
     const updateVisibility = () => setVisible(!document.hidden);
     updateMotion();
     updateVisibility();
-    motion.addEventListener("change", updateMotion);
+    preference.addEventListener("change", updateMotion);
     document.addEventListener("visibilitychange", updateVisibility);
     const observer =
       typeof IntersectionObserver === "undefined"
@@ -185,57 +130,126 @@ export function HomeHero({
             threshold: 0.25,
           });
     if (root.current && observer) observer.observe(root.current);
-    return () => {
-      motion.removeEventListener("change", updateMotion);
-      document.removeEventListener("visibilitychange", updateVisibility);
-      observer?.disconnect();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setInterval(() => {
-      direction.current = 1;
-      setHasAdvanced(true);
-      setIndex((current) => (current + 1) % slides.length);
-    }, 7000);
-    return () => window.clearInterval(timer);
-  }, [playing, slides.length]);
-
-  // Warm only the next original while rotating; do not fetch every slide at startup.
-  useEffect(() => {
-    if (!playing || preview) return;
-    const source = slides[(activeIndex + 1) % slides.length]?.images[0];
-    if (!source) return;
-    const nextPhoto = new window.Image();
-    nextPhoto.decoding = "async";
-    nextPhoto.fetchPriority = "low";
-    nextPhoto.src = source;
-  }, [activeIndex, playing, preview, slides]);
-
-  // Replacing the play/pause SVG under the pointer can detach the mouseout target.
-  // Check the actual pointer target as well, so hover never remains latched outside.
-  useEffect(() => {
+    else setInView(true);
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setHovered(false);
     };
     document.addEventListener("pointermove", outside, { passive: true });
-    return () => document.removeEventListener("pointermove", outside);
-  }, []);
+    return () => {
+      preference.removeEventListener("change", updateMotion);
+      document.removeEventListener("visibilitychange", updateVisibility);
+      document.removeEventListener("pointermove", outside);
+      observer?.disconnect();
+    };
+  }, [count]);
 
-  const move = (step: number) => {
-    direction.current = step;
-    setPaused(true);
-    setHasAdvanced(true);
-    setIndex((current) => (current + step + slides.length) % slides.length);
-  };
+  useEffect(() => {
+    if (preview || !root.current) return;
+    const el = root.current;
+    const pieces = [
+      ".hero-editorial-masthead",
+      ".hero-editorial-heading",
+      ".hero-editorial-note",
+      ".hero-carousel-bar",
+    ].map((selector) => el.querySelector<HTMLElement>(selector));
+    const header = document.querySelector<HTMLElement>(".site-header"),
+      dock = document.querySelector<HTMLElement>(".mobile-dock");
+    const update = () => {
+      const css = getComputedStyle(el);
+      setViewportClearance(
+        Math.ceil(
+          el.getBoundingClientRect().top +
+            scrollY +
+            pieces.reduce((sum, p) => sum + (p?.getBoundingClientRect().height ?? 0), 0) +
+            parseFloat(css.paddingTop) +
+            parseFloat(css.paddingBottom) +
+            (dock?.getBoundingClientRect().height ?? 0) +
+            48,
+        ),
+      );
+    };
+    const observer = new ResizeObserver(update);
+    for (const part of [...pieces, header, dock]) if (part) observer.observe(part);
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [preview, multiple]);
+
+  const signature = slides.map((s) => s.id).join("|");
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || !count) return;
+    const m = model.current;
+    m.position = 0;
+    m.target = null;
+    m.velocity = 0;
+    m.drag = null;
+    setIndex(0);
+    let frame = 0,
+      last = 0,
+      lastIndex = 0,
+      painted = NaN;
+    const paint = () => {
+      painted = m.position;
+      const next = collectionIndex(m.position, count);
+      for (const node of el.querySelectorAll<HTMLElement>(".hero-orbit-card")) {
+        const pose = collectionPose(Number(node.dataset.slide), m.position, count, el.clientWidth);
+        node.style.transform = pose.transform;
+        node.style.opacity = String(pose.opacity);
+        node.style.filter = pose.filter;
+        node.style.zIndex = pose.zIndex;
+        node.style.pointerEvents = pose.opacity > 0.2 ? "auto" : "none";
+        node.dataset.distance = pose.distance.toFixed(4);
+      }
+      el.dataset.position = m.position.toFixed(4);
+      if (next !== lastIndex) {
+        lastIndex = next;
+        setIndex(next);
+        setHasAdvanced(true);
+      }
+    };
+    const tick = (now: number) => {
+      const dt = last ? Math.min(now - last, 36) : 0;
+      last = now;
+      if (!m.drag && m.target !== null) {
+        const delta = m.target - m.position;
+        if (motion.current.reduced || Math.abs(delta) < 0.0005) {
+          m.position = m.target;
+          m.target = null;
+        } else m.position += delta * (1 - Math.exp(-dt / 170));
+      } else if (!m.drag && Math.abs(m.velocity) > 0.000002) {
+        m.position += m.velocity * dt;
+        m.velocity *= Math.exp(-dt / 210);
+        if (Math.abs(m.velocity) < 0.000012) {
+          m.velocity = 0;
+          m.target = Math.round(m.position);
+        }
+      } else if (motion.current.playing && !m.drag) {
+        m.position += dt / 8000;
+      }
+      if (m.position !== painted) paint();
+      frame = requestAnimationFrame(tick);
+    };
+    const resize = new ResizeObserver(paint);
+    resize.observe(el);
+    paint();
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+    };
+    // A changed product selection resets the ring; unrelated text edits preserve its state.
+  }, [signature, count]);
 
   if (!active) return null;
   return (
     <section
       ref={root}
-      className={`home-hero-carousel hero-editorial${minimalControls ? " hero-minimal" : ""}`}
-      data-slide-count={slides.length}
+      className={`home-hero-carousel hero-editorial hero-collection${minimalControls ? " hero-minimal" : ""}`}
+      data-slide-count={count}
       data-caption-density={richCaption ? "rich" : "normal"}
       data-viewport-fit={preview ? undefined : "true"}
       style={
@@ -261,39 +275,26 @@ export function HomeHero({
       aria-label={`مختارات ${branding.name}`}
       aria-roledescription="عارض المنتجات"
       aria-describedby={hint}
-      onPointerDownCapture={(event) => {
-        if (event.pointerType !== "touch") return;
-        setPaused(true);
-        if (
-          multiple &&
-          event.target instanceof Element &&
-          event.target.closest(".hero-visual") &&
-          !event.target.closest("button, a")
-        )
-          touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      }}
-      onPointerUpCapture={(event) => {
-        const start = touch.current;
-        touch.current = null;
-        if (!start || start.id !== event.pointerId) return;
-        const dx = event.clientX - start.x,
-          dy = event.clientY - start.y;
-        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) move(dx < 0 ? 1 : -1);
-      }}
-      onPointerCancelCapture={() => {
-        touch.current = null;
-      }}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== "touch") setHovered(true);
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") setHovered(true);
       }}
       onPointerLeave={() => setHovered(false)}
-      onFocusCapture={(event) => {
-        if (event.target.matches(":focus-visible")) setPaused(true);
+      onFocusCapture={(e) => {
+        if (e.target.matches(":focus-visible")) setPaused(true);
+      }}
+      onKeyDownCapture={(e) => {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          move(1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          move(-1);
+        }
       }}
     >
       <p id={hint} className="sr-only">
-        على الهاتف، يوقف اللمس العرض التلقائي ويمكن السحب على الصورة لتغيير المنتج. تظهر أزرار
-        التنقل والإيقاف عند استخدامها بلوحة المفاتيح.
+        يتحرك العرض تلقائياً. اسحبوا الصورة أو اختاروا صورة جانبية لوضع المنتج في المقدمة. يتوقف
+        العرض عند التفاعل، وتظهر أزرار التنقل والإيقاف عند استخدامها بلوحة المفاتيح.
       </p>
       <div className="hero-editorial-masthead">
         <bdi>{brand}</bdi>
@@ -303,122 +304,211 @@ export function HomeHero({
         <p className="hero-editorial-heading" dir="auto">
           {headline}
         </p>
-        <div ref={stage} className="hero-orbit-stage" data-motion="circular-3d">
-          {cards.map(({ slide, slot }) => (
-            <article
-              key={slide.id}
-              className={`hero-orbit-card${slot === 0 ? " is-central" : " hero-supporting"}`}
-              data-slot={slot}
-              data-product-id={slide.id}
-              aria-hidden={slot === 0 ? undefined : true}
-              style={
-                stageWidth
-                  ? ({
-                      ...orbitPose(
-                        slot * 120,
-                        stageWidth,
-                        (slot === 0 ? cardWidths.central : cardWidths.supporting) ||
-                          stageWidth * cardRatio,
-                      ),
-                      "--hero-arch-rise": `${((slot === 0 ? cardWidths.central : cardWidths.supporting) || stageWidth * cardRatio) / 2}px`,
-                    } as CSSProperties)
-                  : undefined
+        <div
+          ref={stage}
+          className="hero-orbit-stage"
+          data-motion="collection-3d"
+          onPointerDown={(e) => {
+            if (
+              !multiple ||
+              e.button !== 0 ||
+              !(e.target instanceof Element) ||
+              !e.target.closest(".hero-visual,.hero-supporting-visual")
+            )
+              return;
+            const card = e.target.closest<HTMLElement>(".hero-orbit-card");
+            model.current.drag = {
+              id: e.pointerId,
+              x: e.clientX,
+              y: e.clientY,
+              lastX: e.clientX,
+              time: performance.now(),
+              moved: false,
+              horizontal: false,
+              slide: card ? Number(card.dataset.slide) : null,
+            };
+            model.current.target = null;
+            model.current.velocity = 0;
+            setPaused(true);
+          }}
+          onPointerMove={(e) => {
+            const m = model.current,
+              d = m.drag;
+            if (!d || d.id !== e.pointerId) return;
+            const dx = e.clientX - d.x,
+              dy = e.clientY - d.y;
+            if (!d.horizontal) {
+              if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+                m.drag = null;
+                return;
               }
-            >
-              <div className={slot === 0 ? "hero-visual" : "hero-supporting-visual"}>
-                <ProductPhoto
-                  images={slide.images}
-                  name={slot === 0 ? slide.name : ""}
-                  preload={slot === 0 && activeIndex === 0}
-                  eager={slot === 0 && activeIndex !== 0}
-                  sizes="(max-width: 639px) 50vw, 36vw"
-                  className={
-                    slot === 0
-                      ? `hero-photo${hasAdvanced ? " hero-photo-arrival" : ""}`
-                      : "hero-supporting-photo"
-                  }
-                />
-              </div>
-              {slot === 0 &&
-                (slide.price !== undefined ? (
-                  <div className="hero-copy hero-showcase-copy">
-                    <div
-                      className="hero-product-summary"
-                      aria-live={playing ? "off" : "polite"}
-                      aria-atomic="true"
-                    >
+              if (Math.abs(dx) < 6) return;
+              d.horizontal = true;
+              d.moved = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+            const now = performance.now(),
+              delta = e.clientX - d.lastX,
+              sensitivity = e.currentTarget.clientWidth < 640 ? 0.0048 : 0.0024;
+            m.position -= delta * sensitivity;
+            m.velocity = Math.max(
+              -0.0015,
+              Math.min(0.0015, (-delta * sensitivity) / Math.max(now - d.time, 8)),
+            );
+            d.lastX = e.clientX;
+            d.time = now;
+          }}
+          onPointerUp={(e) => {
+            const m = model.current,
+              d = m.drag;
+            if (!d || d.id !== e.pointerId) return;
+            m.drag = null;
+            if (e.currentTarget.hasPointerCapture(e.pointerId))
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            if (!d.moved && d.slide !== null) choose(d.slide);
+            else if (motion.current.reduced || Math.abs(m.velocity) < 0.00004) {
+              m.velocity = 0;
+              m.target = Math.round(m.position);
+            }
+          }}
+          onPointerCancel={(e) => {
+            const m = model.current;
+            if (m.drag?.id === e.pointerId) {
+              m.drag = null;
+              m.velocity = 0;
+              m.target = Math.round(m.position);
+            }
+          }}
+        >
+          {slides.map((slide, number) => {
+            const central = number === activeIndex;
+            const distance = collectionDistance(number, activeIndex, count);
+            return (
+              <article
+                key={slide.id}
+                className={`hero-orbit-card${central ? " is-central" : " hero-supporting"}`}
+                data-slide={number}
+                data-slot={central ? 0 : distance}
+                data-initial-slot={collectionDistance(number, 0, count)}
+                data-product-id={slide.id}
+                aria-hidden={central ? undefined : true}
+              >
+                <div className={central ? "hero-visual" : "hero-supporting-visual"}>
+                  <ProductPhoto
+                    images={slide.images}
+                    name={central ? slide.name : ""}
+                    preload={central && activeIndex === 0}
+                    eager={central && activeIndex !== 0}
+                    sizes="(max-width:639px) 60vw, (max-width:1200px) 28vw, 355px"
+                    className={
+                      central
+                        ? `hero-photo${hasAdvanced ? " hero-photo-arrival" : ""}`
+                        : "hero-supporting-photo"
+                    }
+                  />
+                  <button
+                    className="hero-select-photo"
+                    tabIndex={-1}
+                    type="button"
+                    aria-hidden="true"
+                    aria-label={`عرض ${slide.name}`}
+                    onClick={(e) => {
+                      if (e.detail === 0) choose(number);
+                    }}
+                  />
+                </div>
+                {central &&
+                  (slide.price !== undefined ? (
+                    <div className="hero-copy hero-showcase-copy">
                       <div
-                        key={slide.id}
-                        className={`hero-product-content${hasAdvanced ? " hero-copy-arrival" : ""}`}
+                        className="hero-product-summary"
+                        aria-live={playing ? "off" : "polite"}
+                        aria-atomic="true"
                       >
-                        <h1 dir="auto" title={slide.name} aria-label={slide.name}>
-                          {heroDisplayName(slide.name)}
-                        </h1>
-                        {slide.description && (
-                          <p className="hero-product-description" dir="auto">
-                            {slide.description}
-                          </p>
-                        )}
-                        <div className="hero-price-row">
-                          <span className="hero-product-price" dir="ltr">
-                            {formatStoreMoney(slide.price)}
-                          </span>
-                          {slide.compareAtPrice !== undefined &&
-                            slide.compareAtPrice > slide.price && (
-                              <del dir="ltr">{formatStoreMoney(slide.compareAtPrice)}</del>
-                            )}
-                        </div>
-                        {!!slide.colors?.length && (
-                          <div
-                            className="hero-product-colors"
-                            role="group"
-                            aria-label="الألوان المتوفرة"
-                          >
-                            <span className="hero-colors-label">الألوان</span>
-                            {slide.colors.slice(0, 4).map((color) => (
-                              <span
-                                key={color.value}
-                                className="hero-color-swatch"
-                                role="img"
-                                aria-label={color.label}
-                                title={color.label}
-                              >
-                                {/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.value) ? (
-                                  <i style={{ backgroundColor: color.value }} aria-hidden="true" />
-                                ) : (
-                                  <span>{color.label}</span>
-                                )}
-                              </span>
-                            ))}
-                            {slide.colors.length > 4 && (
-                              <span
-                                className="hero-colors-more"
-                                aria-label={`${slide.colors.length - 4} ألوان إضافية`}
-                              >
-                                <bdi>+{slide.colors.length - 4}</bdi>
-                              </span>
-                            )}
+                        <div
+                          key={slide.id}
+                          className={`hero-product-content${hasAdvanced ? " hero-copy-arrival" : ""}`}
+                        >
+                          <h1 dir="auto" title={slide.name} aria-label={slide.name}>
+                            {heroDisplayName(slide.name)}
+                          </h1>
+                          {slide.description && (
+                            <p className="hero-product-description" dir="auto">
+                              {slide.description}
+                            </p>
+                          )}
+                          <div className="hero-price-row">
+                            <span className="hero-product-price" dir="ltr">
+                              {formatStoreMoney(slide.price)}
+                            </span>
+                            {slide.compareAtPrice !== undefined &&
+                              slide.compareAtPrice > slide.price && (
+                                <del dir="ltr">{formatStoreMoney(slide.compareAtPrice)}</del>
+                              )}
                           </div>
-                        )}
-                        <div className="hero-actions">
-                          <Link
-                            prefetch={false}
-                            href={slide.href}
-                            className="btn-primary hero-product-link"
-                            target={preview ? "_blank" : undefined}
-                            rel={preview ? "noopener noreferrer" : undefined}
-                          >
-                            اكتشفوا هذا المنتج <ArrowUpLeft size={18} aria-hidden="true" />
-                          </Link>
+                          {!!slide.colors?.length && (
+                            <div
+                              className="hero-product-colors"
+                              role="group"
+                              aria-label="الألوان المتوفرة"
+                            >
+                              <span className="hero-colors-label">الألوان</span>
+                              {slide.colors.slice(0, 4).map((color) => (
+                                <span
+                                  key={color.value}
+                                  className="hero-color-swatch"
+                                  role="img"
+                                  aria-label={color.label}
+                                  title={color.label}
+                                >
+                                  {/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.value) ? (
+                                    <i
+                                      style={{ backgroundColor: color.value }}
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <span>{color.label}</span>
+                                  )}
+                                </span>
+                              ))}
+                              {slide.colors.length > 4 && (
+                                <span
+                                  className="hero-colors-more"
+                                  aria-label={`${slide.colors.length - 4} ألوان إضافية`}
+                                >
+                                  <bdi>+{slide.colors.length - 4}</bdi>
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <div className="hero-actions">
+                            <Link
+                              prefetch={false}
+                              href={slide.href}
+                              className="btn-primary hero-product-link"
+                              target={preview ? "_blank" : undefined}
+                              rel={preview ? "noopener noreferrer" : undefined}
+                            >
+                              اكتشفوا هذا المنتج <ArrowUpLeft size={18} aria-hidden="true" />
+                            </Link>
+                          </div>
                         </div>
                       </div>
                     </div>
+                  ) : (
+                    children
+                  ))}
+                {!central && (
+                  <div className="hero-supporting-caption" dir="rtl">
+                    <bdi>{heroDisplayName(slide.name)}</bdi>
+                    {slide.price !== undefined && (
+                      <strong dir="ltr">{formatStoreMoney(slide.price)}</strong>
+                    )}
                   </div>
-                ) : (
-                  children
-                ))}
-            </article>
-          ))}
+                )}
+              </article>
+            );
+          })}
           {multiple && minimalControls && (
             <div className="hero-image-arrows" dir="ltr">
               <button type="button" onClick={() => move(-1)} aria-label="المنتج السابق">
@@ -464,9 +554,9 @@ export function HomeHero({
             )}
             <span
               className={`hero-slide-count${minimalControls ? " sr-only" : ""}`}
-              aria-label={`المنتج ${activeIndex + 1} من ${slides.length}`}
+              aria-label={`المنتج ${activeIndex + 1} من ${count}`}
             >
-              {activeIndex + 1} / {slides.length}
+              {activeIndex + 1} / {count}
             </span>
             {!minimalControls && (
               <button type="button" onClick={() => move(1)} aria-label="المنتج التالي">
@@ -479,14 +569,9 @@ export function HomeHero({
                   <button
                     type="button"
                     key={slide.id}
-                    aria-label={`عرض المنتج ${number + 1} من ${slides.length}`}
+                    aria-label={`عرض المنتج ${number + 1} من ${count}`}
                     aria-pressed={number === activeIndex}
-                    onClick={() => {
-                      direction.current = number < activeIndex ? -1 : 1;
-                      setPaused(true);
-                      setHasAdvanced(true);
-                      setIndex(number);
-                    }}
+                    onClick={() => choose(number)}
                   >
                     <span aria-hidden="true" />
                   </button>

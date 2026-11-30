@@ -1,3 +1,9 @@
+## Hero Collection Carousel — 30 novembre 2026
+
+Rendu approuvé : cartes portrait à angles arrondis, fond encre et accents dorés, rotation circulaire 3D continue (un produit toutes les huit secondes), glissement avec inertie et sélection latérale. Cette décision remplace les arches et les transitions natives discrètes des versions précédentes. La sélection et l’ordre viennent toujours du dashboard, les photos restent intactes et les informations/actions proviennent du produit au premier plan. Aucun schéma, dépendance ou réglage marchand modifié.
+
+Arrêt au survol, au focus clavier, après interaction, hors écran, onglet masqué et mouvement réduit ; reprise explicite au clavier. Les contrôles discrets restent utilisables au clavier. Le premier écran public mesure son en-tête et son dock ; les aperçus privés restent indépendants. Photos entières, prix et promotions réels, couleurs disponibles et liens existants. La recette utilise exclusivement les fixtures isolées et des lectures publiques, sans commande réelle. Tests et publication doivent être attestés sur la révision exacte ; ne pas déduire l’activation de cette note.
+
 ## Hero fashion circulaire
 
 Le hero affiche jusqu’à trois produits distincts sur ordinateur et téléphone. Le produit central porte ses propres informations dans le même cadre. La géométrie `hero-orbit.ts` calcule une trajectoire circulaire en profondeur, bornée pour laisser les images latérales dans la scène ; les animations natives durent 1,5 seconde et sont annulées proprement lors d’un changement rapide ou d’une préférence de mouvement réduit. Les positions CSS sont présentes avant hydratation. Avec un seul ou deux produits, seules les photos distinctes disponibles apparaissent.

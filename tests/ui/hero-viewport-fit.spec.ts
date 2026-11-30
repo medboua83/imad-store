@@ -22,6 +22,7 @@ for (const [width, height] of [
       await hero
         .getByRole("button", { name: `عرض المنتج ${selected} من 3`, exact: true })
         .press("Enter");
+      await expect(hero.locator(".is-central")).toHaveAttribute("data-distance", "0.0000");
       const bounds = await hero.evaluate((el) => {
         const frame = el.getBoundingClientRect();
         const centre = el.querySelector(".is-central")!.getBoundingClientRect();
@@ -57,7 +58,7 @@ for (const [width, height] of [
       expect(bounds.actionInside).toBe(true);
       expect(bounds.copyFits).toBe(true);
       expect(bounds.cards).toBe(3);
-      expect(Math.max(...bounds.gaps)).toBeLessThanOrEqual(1);
+      expect(Math.max(...bounds.gaps)).toBeLessThanOrEqual(width * 0.16);
       expect(bounds.actionGap).toBeLessThanOrEqual(12);
       expect(bounds.sameProduct).toBe(true);
       expect(bounds.overflow).toBe(false);
@@ -92,45 +93,6 @@ test("Resizing after scrolling retains the chosen product and the first-screen h
   await expect
     .poll(() => hero.evaluate((el) => el.getBoundingClientRect().bottom))
     .toBeLessThan(756);
-});
-
-test("The single-arch cards rotate together without a frame-size jump", async ({ page }) => {
-  await page.setViewportSize({ width: 1470, height: 756 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/?stats_test=1");
-  const hero = page.locator(".home-hero-carousel");
-  await expect(hero.locator(".is-central")).toHaveAttribute("style", /perspective/);
-  await hero.getByRole("button", { name: "المنتج التالي", exact: true }).press("Enter");
-  await expect
-    .poll(() =>
-      hero.locator(".hero-orbit-card").evaluateAll(
-        (cards) =>
-          cards.filter((card) =>
-            card.getAnimations().some((animation) => {
-              const frames = (animation.effect as KeyframeEffect).getKeyframes();
-              return (
-                animation.effect?.getTiming().duration === 1500 &&
-                frames.length === 41 &&
-                Math.abs(
-                  parseFloat(String(frames[0].width)) - parseFloat(String(frames.at(-1)?.width)),
-                ) < 1
-              );
-            }),
-          ).length,
-      ),
-    )
-    .toBe(3);
-  await expect(hero.locator(".hero-slide-count")).toHaveText("2 / 3");
-  await expect
-    .poll(() =>
-      hero
-        .locator(".hero-orbit-card")
-        .evaluateAll((cards) => cards.flatMap((card) => card.getAnimations()).length),
-    )
-    .toBe(0);
-  expect(await hero.evaluate((el) => el.getBoundingClientRect().bottom + scrollY)).toBeLessThan(
-    756,
-  );
 });
 
 test("A very short landscape phone keeps readable controls available by scrolling", async ({
