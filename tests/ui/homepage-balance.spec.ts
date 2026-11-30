@@ -5,6 +5,8 @@ for (const width of [320, 390, 1440]) {
         page,
     }, info) => {
         await page.setViewportSize({ width, height: width > 767 ? 1000 : 844 });
+        // Layout checks stay still; the motion suite separately verifies automatic rotation.
+        await page.emulateMedia({ reducedMotion: "reduce" });
         const writes: string[] = [];
         await page.route("**/api/**", (route) => {
             if (new URL(route.request().url()).pathname === "/api/analytics/events")
