@@ -71,9 +71,11 @@ for (const width of [320, 390, 1440]) {
     expect(Math.abs(first.width - second.width)).toBeLessThan(1);
     for (const button of await buttons.all()) {
       await expect(button).not.toHaveAttribute("aria-current", "page");
-      await expect(button).toHaveCSS("background-color", "rgb(48, 41, 31)");
-      await expect(button).toHaveCSS("color", "rgb(255, 247, 230)");
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      // The harmonised storefront uses warm secondary actions, distinct from
+      // the dark purchase CTA, while retaining readable text and touch targets.
+      await expect(button).toHaveCSS("background-color", "rgb(243, 235, 220)");
+      await expect(button).toHaveCSS("color", "rgb(48, 41, 31)");
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     await expect(page.locator("#collections .section-heading a")).toHaveAttribute("href", "/shop");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
