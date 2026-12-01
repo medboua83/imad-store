@@ -80,6 +80,12 @@ test("the lockfile removes vulnerable matcher and unused email SDK and pins corr
   const resend = lock.packages["node_modules/resend"];
   if (resend) assert.ok(semver.gte(resend.version, "6.38.1"));
   assert.ok(semver.gte(lock.packages["node_modules/next"].version, "16.4.6"));
+  for (const [name, entry] of Object.entries(lock.packages)) {
+    if (/(^|\/)cross-spawn$/.test(name)) {
+      // GHSA-ghv9-86vm-4v8m: protect Windows installer/build users as well.
+      assert.ok(!semver.satisfies(entry.version, "<6.0.7 || >=7.0.0 <7.1.0"));
+    }
+  }
 });
 test.after(() => {
   const relative = path.relative(os.tmpdir(), directory);
