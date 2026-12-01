@@ -1,0 +1,243 @@
+/* Shared presentation only: catalogue data, photos and checkout behavior stay intact. */
+.store-shell {
+  --merch-card-radius: 16px;
+  --merch-action-radius: 10px;
+  --merch-price-font: "DM Sans", "Tajawal", sans-serif;
+}
+.store-shell :is(.btn-primary, .catalog-card-framed .card-bottom .text-link),
+.store-shell
+  :is(.storefront-home .home-featured-products, .shop-page)
+  .catalog-card-framed
+  .card-bottom
+  .text-link,
+.store-shell .product-page .product-purchase-bar .btn-primary,
+.store-shell .checkout-submit-bar > .btn-primary {
+  border-radius: var(--merch-action-radius);
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .store-shell :is(.btn-primary, .catalog-card-framed .card-bottom .text-link):hover {
+    background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+  }
+}
+.store-shell :is(.storefront-home .home-featured-products, .shop-page) .catalog-card-framed {
+  border-radius: var(--merch-card-radius);
+}
+.store-shell
+  :is(.storefront-home .home-featured-products, .shop-page)
+  .catalog-card-framed
+  .catalog-card-image {
+  border-radius: 10px;
+  border: 0;
+}
+.store-shell
+  :is(.storefront-home .home-featured-products, .shop-page)
+  .catalog-card-framed
+  .card-title-row
+  :is(h2, h3) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.store-shell .catalog-card-framed .card-title-row .card-description {
+  order: 2;
+  min-height: 0;
+  -webkit-line-clamp: 1;
+  font-size: 14px;
+}
+.store-shell
+  :is(.storefront-home .home-featured-products, .shop-page)
+  .catalog-card-framed
+  .card-price {
+  order: 1;
+  min-height: 40px;
+  padding-top: 0;
+  margin: 0;
+  border: 0;
+  gap: 4px;
+}
+.store-shell
+  :is(.storefront-home .home-featured-products, .shop-page)
+  .catalog-card-framed
+  .product-current-price {
+  font: 700 28px/1.2 var(--merch-price-font);
+  font-variant-numeric: tabular-nums;
+}
+.store-shell
+  :is(.storefront-home .home-featured-products, .shop-page)
+  .catalog-card-framed
+  .product-current-price
+  > span {
+  font: 500 12px/1.2 var(--merch-price-font);
+}
+.store-shell .storefront-home .hero-collection .hero-copy .hero-product-price,
+.store-shell .product-page :is(.product-price-row > p, .purchase-price),
+.store-shell :is(.bag-line-total, .bag-total, .checkout-total) {
+  font-family: var(--merch-price-font);
+  font-variant-numeric: tabular-nums;
+}
+.store-shell .storefront-home .hero-collection .hero-orbit-card.hero-supporting {
+  /* Only the photograph remains on a side card: no clipped labels or empty caption. */
+  clip-path: inset(0 0 var(--hero-caption-height) round 16px);
+}
+.store-shell .storefront-home .hero-collection .hero-actions .hero-product-link {
+  border-radius: var(--merch-action-radius);
+}
+.store-shell .hero-collection .hero-editorial-note .hero-collection-link {
+  color: var(--gold-light);
+  font-size: 14px;
+}
+.store-shell .storefront-home .collection-section > .catalog-sections {
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.store-shell .storefront-home .collection-section > .catalog-sections > a {
+  min-height: 44px;
+  font-size: 15px;
+  border-radius: var(--merch-action-radius);
+  background: var(--warm);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.store-shell .storefront-home .collection-section > .catalog-sections > a:hover {
+  border-color: var(--gold-dark);
+}
+.store-shell .category-rail-controls {
+  padding-top: 4px;
+  gap: 2px;
+}
+.store-shell .category-rail-controls button {
+  border-color: transparent;
+  border-radius: var(--merch-action-radius);
+}
+.store-shell .category-rail-controls button:hover {
+  background: var(--warm);
+}
+.store-shell :is(.checkout-hint, .checkout-section-note, .size-advice p, .product-option-help) {
+  font-size: 14px;
+  color: var(--soft-ink);
+  line-height: 1.65;
+}
+.store-shell .refined-footer .footer-nav a {
+  font-size: 15px;
+}
+.store-shell .refined-footer .footer-bottom {
+  font-size: 14px;
+}
+.store-shell .refined-footer [data-network] .social-brand-icon {
+  background: transparent;
+  color: var(--paper);
+}
+@container (max-width: 640px) {
+  .store-shell
+    :is(.storefront-home .home-featured-products, .shop-page)
+    .catalog-card-framed
+    .product-current-price {
+    font-size: 24px;
+  }
+  .store-shell .catalog-card-framed .card-title-row .card-description {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .store-shell :is(.storefront-home .home-featured-products, .shop-page) .catalog-card-framed {
+    padding: 8px;
+    border-radius: 14px;
+  }
+  .store-shell
+    :is(.storefront-home .home-featured-products, .shop-page)
+    .catalog-card-framed
+    .catalog-card-body {
+    gap: 6px;
+    padding-top: 10px;
+  }
+  .store-shell .catalog-card-framed .card-title-row .card-description {
+    display: none;
+  }
+  .store-shell
+    :is(.storefront-home .home-featured-products, .shop-page)
+    .catalog-card-framed
+    .card-price {
+    min-height: 32px;
+  }
+  .store-shell
+    :is(.storefront-home .home-featured-products, .shop-page)
+    .catalog-card-framed
+    .product-current-price {
+    font-size: 24px;
+  }
+  .store-shell
+    :is(.storefront-home .home-featured-products, .shop-page)
+    .catalog-card-framed
+    .card-bottom
+    .text-link {
+    font-size: 14px;
+    line-height: 1.35;
+    padding: 8px 3px;
+  }
+  .store-shell .catalog-card-framed .product-option-preview {
+    margin-top: 4px;
+  }
+  .store-shell .refined-shop.shop-page {
+    padding-top: 8px;
+  }
+  .store-shell .refined-shop .shop-breadcrumb {
+    display: none;
+  }
+  .store-shell .refined-shop .shop-intro {
+    padding: 0;
+    margin-bottom: 4px;
+  }
+  .store-shell .refined-shop .shop-intro h1 {
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.25;
+  }
+  .store-shell .refined-shop .shop-collection-heading {
+    padding: 0;
+    margin-bottom: 4px;
+    min-height: 0;
+    border: 0;
+    background: transparent;
+  }
+  .store-shell .refined-shop .shop-collection-heading h1 {
+    font-size: 26px;
+  }
+  .store-shell .refined-shop .shop-collection-photo {
+    display: none;
+  }
+  .store-shell .shop-navigation-rails > .catalog-sections {
+    margin-bottom: 4px;
+  }
+  .store-shell .refined-shop .shop-navigation-rails {
+    margin-bottom: 0;
+  }
+  .store-shell .refined-shop .shop-category-rail {
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+  .store-shell .refined-shop .catalog-tools-row {
+    gap: 4px;
+    margin-block: 4px 8px;
+  }
+  .store-shell .refined-shop .catalog-results-heading p {
+    font-size: 13px;
+    margin: 0;
+    line-height: 1.4;
+  }
+  .store-shell .storefront-home #collections {
+    padding-block: 20px 12px;
+  }
+  .store-shell .storefront-home .collection-section .section-heading {
+    margin-bottom: 12px;
+  }
+  .store-shell .storefront-home .hero-collection .hero-orbit-card.hero-supporting {
+    clip-path: inset(0 0 var(--hero-caption-height) round 12px);
+  }
+}

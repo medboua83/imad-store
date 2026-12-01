@@ -5,7 +5,12 @@ import Link from "next/link";
 import { formatStoreMoney } from "@/lib/store-money";
 import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, ArrowUpLeft } from "lucide-react";
-import { collectionDistance, collectionIndex, collectionPose } from "@/lib/hero-collection";
+import {
+  collectionAutoplay,
+  collectionDistance,
+  collectionIndex,
+  collectionPose,
+} from "@/lib/hero-collection";
 import { heroDisplayName } from "@/lib/hero-title";
 import { ProductPhoto } from "./ProductPhoto";
 
@@ -63,6 +68,8 @@ export function HomeHero({
     position: 0,
     target: null as number | null,
     velocity: 0,
+    autoElapsed: 0,
+    autoOrigin: 0,
     drag: null as null | {
       id: number;
       x: number;
@@ -96,6 +103,8 @@ export function HomeHero({
         ? m.position + collectionDistance(next, m.position, count)
         : (m.target ?? Math.round(m.position)) + direction;
     m.velocity = 0;
+    m.autoElapsed = 0;
+    m.autoOrigin = m.target;
     setPaused(true);
     setHasAdvanced(true);
     if (motion.current.reduced) {
@@ -115,6 +124,8 @@ export function HomeHero({
         m.position = Math.round(m.position);
         m.target = null;
         m.velocity = 0;
+        m.autoOrigin = m.position;
+        m.autoElapsed = 0;
         setIndex(collectionIndex(m.position, count));
       }
     };
@@ -187,6 +198,8 @@ export function HomeHero({
     m.target = null;
     m.velocity = 0;
     m.drag = null;
+    m.autoElapsed = 0;
+    m.autoOrigin = 0;
     setIndex(0);
     let frame = 0,
       last = 0,
@@ -219,6 +232,8 @@ export function HomeHero({
         if (motion.current.reduced || Math.abs(delta) < 0.0005) {
           m.position = m.target;
           m.target = null;
+          m.autoOrigin = m.position;
+          m.autoElapsed = 0;
         } else m.position += delta * (1 - Math.exp(-dt / 170));
       } else if (!m.drag && Math.abs(m.velocity) > 0.000002) {
         m.position += m.velocity * dt;
@@ -228,7 +243,8 @@ export function HomeHero({
           m.target = Math.round(m.position);
         }
       } else if (motion.current.playing && !m.drag) {
-        m.position += dt / 8000;
+        m.autoElapsed += dt;
+        m.position = m.autoOrigin + collectionAutoplay(m.autoElapsed);
       }
       if (m.position !== painted) paint();
       frame = requestAnimationFrame(tick);
@@ -329,6 +345,8 @@ export function HomeHero({
             };
             model.current.target = null;
             model.current.velocity = 0;
+            model.current.autoElapsed = 0;
+            model.current.autoOrigin = model.current.position;
             setPaused(true);
           }}
           onPointerMove={(e) => {
@@ -498,14 +516,6 @@ export function HomeHero({
                   ) : (
                     children
                   ))}
-                {!central && (
-                  <div className="hero-supporting-caption" dir="rtl">
-                    <bdi>{heroDisplayName(slide.name)}</bdi>
-                    {slide.price !== undefined && (
-                      <strong dir="ltr">{formatStoreMoney(slide.price)}</strong>
-                    )}
-                  </div>
-                )}
               </article>
             );
           })}

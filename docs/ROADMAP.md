@@ -1,3 +1,9 @@
+## Harmonisation de la vitrine — 1 décembre 2026
+
+Candidat issu de l’audit visuel : cadres portrait arrondis et contour unique partagés par accueil/catalogue, chiffres de prix sans empattements, actions de même famille et aides plus lisibles. Catalogue mobile compact sans supprimer filtres, tri, univers ni pagination ; description masquée sur les petites cartes, titre et prix prioritaires. Photos originales, prix, variantes, sélection/ordre du dashboard et données commerciales conservés.
+
+Hero : les côtés ne montrent plus de légende coupée. Rotation circulaire 3D automatique toujours sur huit secondes, avec lecture stable 5,2 secondes puis déplacement adouci 2,8 secondes ; perspective atténuée. Arrêts survol/toucher/clavier/visibilité/mouvement réduit conservés, reprise sans saut et aucun produit cloné. Une vue photo différente ne doit pas être choisie automatiquement dans les réglages du marchand. Pas de backend, dépendance, migration ou écriture de commande/paiement/stock. Les captures et preuves privées sont dans outputs/storefront-harmony-20261201 ; publier seulement après tests de cette révision et vérification du candidat.
+
 ## Hero Collection Carousel — 30 novembre 2026
 
 Rendu approuvé : cartes portrait à angles arrondis, fond encre et accents dorés, rotation circulaire 3D continue (un produit toutes les huit secondes), glissement avec inertie et sélection latérale. Cette décision remplace les arches et les transitions natives discrètes des versions précédentes. La sélection et l’ordre viennent toujours du dashboard, les photos restent intactes et les informations/actions proviennent du produit au premier plan. Aucun schéma, dépendance ou réglage marchand modifié.

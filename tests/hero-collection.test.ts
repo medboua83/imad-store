@@ -2,9 +2,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   collectionDistance,
+  collectionAutoplay,
   collectionIndex,
   collectionPose,
 } from "../apps/web/src/lib/hero-collection";
+
+test("Automatic rotation holds a centred product for reading and moves continuously across cycles", () => {
+  assert.equal(collectionAutoplay(0), 0);
+  assert.equal(collectionAutoplay(5200), 0);
+  assert.equal(collectionAutoplay(6600), 0.5);
+  assert.equal(collectionAutoplay(8000), 1);
+  assert.equal(collectionAutoplay(13200), 1);
+  for (let time = 0; time < 24000; time += 16) {
+    const before = collectionAutoplay(time);
+    const after = collectionAutoplay(time + 16);
+    assert.ok(after >= before && after - before < 0.01);
+  }
+});
 
 test("Merchant selections of one to eight products wrap both ways without duplicate identities", () => {
   for (let count = 1; count <= 8; count++)
