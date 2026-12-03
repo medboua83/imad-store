@@ -95,10 +95,24 @@ export async function overview(req: AuthRequest, res: Response) {
             _sum: { totalAmount: true },
           })
         : [];
+      // Use the application calendar for both filtering and bucketing. Database and
+      // Node timezone databases can differ; SQL must not reinterpret the same day.
+      const periods = Prisma.join(
+        dates.map((date) => {
+          const start = new Date(moroccoDayBoundary(date).replace(" ", "T") + "Z").toISOString();
+          const end = new Date(
+            moroccoDayBoundary(date, true).replace(" ", "T") + "Z",
+          ).toISOString();
+          return Prisma.sql`(${date}::text, ${start}::timestamp, ${end}::timestamp)`;
+        }),
+      );
       const dayRows = orders
-        ? await tx.$queryRaw<{ day: string; count: number }[]>(
-            Prisma.sql`SELECT to_char("createdAt" AT TIME ZONE 'Africa/Casablanca','YYYY-MM-DD') AS day, count(*)::int AS count FROM orders WHERE "deletedAt" IS NULL AND "createdAt">=${new Date(moroccoDayBoundary(dates[0]).replace(" ", "T") + "Z")} AND "createdAt"<${today.end} GROUP BY day`,
-          )
+        ? await tx.$queryRaw<{ day: string; count: number }[]>(Prisma.sql`
+          WITH periods(day, start_at, end_at) AS (VALUES ${periods})
+          SELECT periods.day, count(o.id)::int AS count
+          FROM periods LEFT JOIN orders o ON o."deletedAt" IS NULL
+            AND o."createdAt" >= periods.start_at AND o."createdAt" < periods.end_at
+          GROUP BY periods.day`)
         : [];
       const [stock] = catalogue
         ? await tx.$queryRaw<{ low: number; out: number }[]>(

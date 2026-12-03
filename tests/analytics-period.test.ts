@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyticsPeriod, storeCalendar, storeOrderPeriod } from "../backend/src/lib/analytics-period";
 
-// November is UTC+1 in Africa/Casablanca; local midnight falls at 23:00 UTC.
+// Historical instants avoid dependence on revised future rules in different runtime tzdb versions.
 for (const [at, start] of [
-    ["2026-11-24T23:59:59.999Z", "2026-11-24T23:00:00.000Z"],
-    ["2026-11-25T00:00:00.000Z", "2026-11-24T23:00:00.000Z"],
+    ["2025-11-24T22:59:59.999Z", "2025-11-23T23:00:00.000Z"],
+    ["2025-11-24T23:00:00.000Z", "2025-11-24T23:00:00.000Z"],
     ["2026-02-15T22:00:00.000Z", "2026-02-14T23:00:00.000Z"],
     ["2026-03-22T22:00:00.000Z", "2026-03-22T00:00:00.000Z"],
 ]) test(`Today follows Moroccan midnight and clock changes at ${at}`, () => {

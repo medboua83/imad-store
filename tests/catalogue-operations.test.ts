@@ -264,6 +264,22 @@ test("Global counters include orders and products beyond page 100, exclude trash
   assert.equal(await p.olivraisonShipment.count(), 0);
 });
 
+test("Overview buckets both sides of local midnight with the same boundaries as order filters", async () => {
+  const { storeCalendar } = await import("../backend/src/lib/analytics-period");
+  const day = storeCalendar();
+  const initial = (
+    await request(app).get("/api/products/admin/overview").set(headers(owner)).expect(200)
+  ).body.data.days;
+  await p.order.create({ data: { ...order, createdAt: new Date(day.start.getTime() - 1) } });
+  await p.order.create({ data: { ...order, createdAt: new Date(day.start.getTime() + 1) } });
+  const days = (
+    await request(app).get("/api/products/admin/overview").set(headers(owner)).expect(200)
+  ).body.data.days;
+  assert.equal(days[6].date, day.day);
+  assert.equal(days[6].count, initial[6].count + 1);
+  assert.equal(days[5].count, initial[5].count + 1);
+});
+
 test("Reference migration backfills populated products without changing stock, prices, slugs or payments", async () => {
   const { spawnSync } = await import("node:child_process");
   const before = await p.product.findMany({
