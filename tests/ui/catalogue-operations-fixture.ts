@@ -6,7 +6,7 @@ import { matchesCatalogueSearch } from "../../apps/web/app/admin/catalogue-searc
 export async function catalogueOperationsRead(
   route: Route,
   products: Product[],
-  orders: { status: string; totalAmount: number; deletedAt?: string | null }[] = [],
+  orders: { status: string; totalAmount: number; deletedAt?: string | null; createdAt?: string }[] = [],
 ): Promise<boolean> {
   const req = route.request(),
     url = new URL(req.url());
@@ -70,10 +70,13 @@ export async function catalogueOperationsRead(
   if (url.pathname === "/api/products/admin/overview") {
     const rows = orders.filter((o) => !o.deletedAt),
       variants = inventoryVariants(products);
+    const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+    const today = day(new Date());
     const days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
+      const d = new Date(today + "T12:00:00Z");
       d.setUTCDate(d.getUTCDate() - 6 + i);
-      return { date: d.toISOString().slice(0, 10), count: 0 };
+      const date = d.toISOString().slice(0, 10);
+      return { date, count: rows.filter((o) => o.createdAt && day(new Date(o.createdAt)) === date).length };
     });
     await route.fulfill({
       json: {

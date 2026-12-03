@@ -84,6 +84,7 @@ for (const width of [390, 1440]) {
         await section(page, "Produits");
         await page.goBack();
         await expect(search).toHaveValue("Rabat");
+        await openOrderTools(page);
         await expect(page.getByRole("combobox", { name: "Trier par", exact: true })).toHaveValue(
             "amount",
         );

@@ -26,7 +26,7 @@ export default function InventoryTab({
     const { t, locale } = useAdminLocale();
     const { search, page, stock } = selection;
     const result = useRef<HTMLParagraphElement>(null);
-    const pageNavigation = useRef(false);
+    const pageNavigation = useRef<string | null>(null);
     const [data,setData]=useState<InventoryPage|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState("");
     const [loadedKey,setLoadedKey]=useState("");
     const [retry,setRetry]=useState(0);
@@ -50,12 +50,16 @@ export default function InventoryTab({
     }
     useEffect(() => {
         if (!pageNavigation.current) return;
-        pageNavigation.current = false;
+        if (pageNavigation.current !== key) { pageNavigation.current = null; return; }
+        // Wait for the requested rows: scrolling while the list is empty is
+        // undone by the browser's scroll anchoring when those rows arrive.
+        if (pending || !visible) return;
+        pageNavigation.current = null;
         result.current?.focus({ preventScroll: true });
         result.current?.scrollIntoView({ block: "start", behavior: "instant" });
-    }, [current]);
+    }, [key, pending, visible]);
     function changePage(next: number) {
-        pageNavigation.current = true;
+        pageNavigation.current = JSON.stringify([search, stock, next]);
         onFilters({ ...selection, page: next });
     }
     function pagination(label: string) {
