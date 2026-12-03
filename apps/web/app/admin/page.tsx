@@ -506,6 +506,7 @@ export default function AdminPage() {
     }
     async function refreshProducts() {
         const request = startAdminRead(readState.current);
+        let refreshedFocus: Product | null = null;
         const r = await getAdminProducts({ limit: 100 });
         if (request.session !== readState.current.session) return [];
         if (acceptAdminRead(readState.current, "products", request)) {
@@ -514,10 +515,16 @@ export default function AdminPage() {
             setProductTotal(r.total);
             if (inventoryProduct?.identity===token) {
                 const product=await getAdminProduct(inventoryProduct.product.id);
-                if (request.session===readState.current.session)setInventoryProduct({identity:token!,product});
+                if (request.session===readState.current.session && request.sequence>=readState.current.applied.products) {
+                    setInventoryProduct({identity:token!,product});
+                    refreshedFocus=product;
+                }
             }
         }
-        return productSnapshot.current;
+        // The editor can reload an older focused record without adding it to
+        // the loaded catalogue list or changing that list's counters.
+        return refreshedFocus && !productSnapshot.current.some(p=>p.id===refreshedFocus!.id)
+            ? [...productSnapshot.current,refreshedFocus] : productSnapshot.current;
     }
     async function refreshOrders() {
         const request = startAdminRead(readState.current);
