@@ -1,0 +1,9 @@
+{
+  "name": "@imad-store/tar-compat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "node-gyp extraction API backed by maintained node-tar",
+  "main": "index.cjs",
+  "dependencies": { "tar-modern": "npm:tar@8.1.0" },
+  "engines": { "node": ">=22" }
+}

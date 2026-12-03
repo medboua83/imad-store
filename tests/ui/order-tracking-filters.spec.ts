@@ -1,3 +1,4 @@
+import { openOrderTools } from "./catalogue-operations-fixture";
 import { test, expect, type Page } from "@playwright/test";
 
 async function fixture(page: Page, remote: boolean, locale = "fr") {
@@ -100,8 +101,10 @@ for (const width of [390, 1440])
             await page.setViewportSize({ width, height: 900 });
             const f = await fixture(page, remote);
             await page.goto("/admin?tab=orders");
+            await openOrderTools(page);
             const tracking = page.getByLabel("Suivi de livraison", { exact: true });
-            await tracking.selectOption("REPORTED");
+            await openOrderTools(page);
+    await tracking.selectOption("REPORTED");
             await expect(page.locator(".order-results")).toContainText(
                 remote ? "32 résultats" : "1 résultat",
             );
@@ -169,6 +172,7 @@ test("A stale or unacknowledged server view cannot masquerade as filtered result
     await page.goto("/admin?tab=orders");
     await expect(page.locator(".admin-order-card")).toHaveCount(25);
     f.control.acknowledge = false;
+    await openOrderTools(page);
     await page.getByLabel("Suivi de livraison", { exact: true }).selectOption("REPORTED");
     await expect(
         page.getByRole("alert").filter({ hasText: "Recherche dans l’historique impossible" }),
@@ -197,6 +201,7 @@ test("A resolved tracking issue leaves the view automatically without changing p
     const f = await fixture(page, true, "ar");
     await page.goto("/admin?tab=orders");
     const tracking = page.getByLabel("متابعة التوصيل", { exact: true });
+    await openOrderTools(page);
     await tracking.selectOption("REPORTED");
     await page.clock.runFor(400);
     await page.getByLabel("البحث عن طلب").fill("#DEADBEEF");

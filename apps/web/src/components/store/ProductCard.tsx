@@ -99,6 +99,7 @@ export function ProductCard({
                 </span>
             </Link>
             <div className="catalog-card-body">
+                {p.reference && <p className="product-reference" dir="ltr">{p.reference}</p>}
                 <p className="card-category">{p.category?.nameAr || p.category?.nameFr}</p>
                 <div className="card-title-row">
                     <Heading>

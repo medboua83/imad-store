@@ -198,6 +198,7 @@ export interface ProductVariant {
 
 export interface Product {
     id: string;
+    reference?: string;
     slug: string;
     nameFr: string;
     nameAr: string;
@@ -785,3 +786,21 @@ function brandingSnapshot(value: BrandingSnapshot): BrandingSnapshot {
 }
 export const getBranding = async (): Promise<BrandingSnapshot> => brandingSnapshot((await api.get("/settings/branding")).data.data);
 export const saveBranding = async (payload: BrandingSnapshot): Promise<BrandingSnapshot> => brandingSnapshot((await api.put("/settings/branding", payload)).data.data);
+
+export type InventoryPage = {data: {product: Product; variant: ProductVariant}[]; total:number; page:number; totalPages:number; counts:Record<"ALL"|"LOW"|"OUT",number>};
+export async function getInventoryPage(params:{search:string;stock:string;page:number}, signal?:AbortSignal):Promise<InventoryPage> {
+ const data=(await api.get("/products/admin/inventory",{params,signal})).data;
+ if (!Array.isArray(data?.data) || !Number.isInteger(data.total) || !Number.isInteger(data.page) || !Number.isInteger(data.totalPages) || !["ALL","LOW","OUT"].every(key=>Number.isInteger(data.counts?.[key]))) throw new Error("Invalid inventory response");
+ return data;
+}
+export async function getAdminProduct(id:string):Promise<Product> {
+ const product=(await api.get(`/products/admin/by-id/${encodeURIComponent(id)}`)).data.data;
+ if (product?.id!==id || !Array.isArray(product.variants)) throw new Error("Invalid product response");
+ return product;
+}
+export type OperationsSummary = {orderTotal:number|null;pending:number|null;confirmed:number|null;deliveredAmount:number|null;activeProducts:number|null;low:number|null;out:number|null;days:{date:string;count:number}[]|null};
+export async function getOperationsSummary(signal?:AbortSignal):Promise<OperationsSummary> {
+ const data=(await api.get("/products/admin/overview",{signal})).data.data;
+ if (!data || !["orderTotal","pending","confirmed","deliveredAmount","activeProducts","low","out"].every(key=>data[key]===null || typeof data[key]==="number" && Number.isFinite(data[key]) && data[key]>=0) || data.days!==null && (!Array.isArray(data.days) || data.days.length!==7 || !data.days.every((d:{date:string;count:number})=>/^\d{4}-\d{2}-\d{2}$/.test(d.date) && Number.isInteger(d.count) && d.count>=0))) throw new Error("Invalid operations summary");
+ return data;
+}

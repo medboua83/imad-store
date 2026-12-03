@@ -1167,3 +1167,11 @@ dialog::backdrop {
 .pixel-choice button { padding:10px 16px; border:1px solid #4c3d24; border-radius:7px; margin:4px; }
 .pixel-choice button:first-of-type { background:#4c3d24; color:white; }
 .pixel-preference { display:block; margin:12px auto; padding:8px; text-decoration:underline; font-size:12px; }
+
+/* Stable reference labels and compact secondary order filters. */
+.product-reference { font-size: .75rem; letter-spacing: .04em; color: var(--text-muted, #6e604c); margin: .25rem 0; overflow-wrap: anywhere; }
+.order-secondary-filters > summary { cursor: pointer; padding: .65rem 0; font-weight: 600; }
+@media (min-width: 768px) {
+ .order-secondary-filters > summary { display: none; }
+ .order-secondary-filters > .order-filter-controls { display: flex !important; }
+}

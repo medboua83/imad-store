@@ -182,6 +182,7 @@ model Category {
 model Product {
   id             String           @id @default(dbgenerated("substr(replace(gen_random_uuid()::text, '-', ''), 1, 24)"))
   slug           String           @unique
+  reference      String           @unique @default(dbgenerated("next_product_reference()"))
   nameFr         String
   nameAr         String
   nameEn         String

@@ -1,3 +1,4 @@
+import { catalogueOperationsRead } from "./catalogue-operations-fixture";
 import { expect, test, type Page } from "@playwright/test";
 
 const category = { id: "111111111111111111111111", slug: "accessoires", nameFr: "Accessoires", nameAr: "إكسسوارات", nameEn: "Accessories" };
@@ -24,6 +25,7 @@ for (const width of [320, 390, 1440]) {
         await page.route("**/api/**", async route => {
             const req = route.request(), path = new URL(req.url()).pathname;
             if (req.method() !== "GET") { writes.push(path); return route.fulfill({ status: 405 }); }
+            if (await catalogueOperationsRead(route, [scarf, cotton])) return;
             const data = path === "/api/products/admin/catalog" ? [scarf, cotton] : path === "/api/categories" ? [category] : [];
             return route.fulfill({ json: { success: true, data, total: data.length, unread: 0 } });
         });
@@ -99,3 +101,25 @@ for (const width of [320, 390, 1440]) {
         expect(writes).toEqual([]);
     });
 }
+
+test("An older focused product reloads even when absent from the loaded catalogue", async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem("adminToken", "isolated-older-product-reload");
+        localStorage.setItem("imad-admin-language", "fr");
+    });
+    let product = scarf;
+    const writes: string[] = [];
+    await page.route("**/api/**", async route => {
+        if (route.request().method() !== "GET") { writes.push(route.request().url()); return route.fulfill({ status: 405 }); }
+        if (await catalogueOperationsRead(route, [product])) return;
+        return route.fulfill({ json: { success: true, data: [], total: 151, unread: 0 } });
+    });
+    await page.goto(`/admin?tab=products&product=${scarf.id}`);
+    await page.getByRole("button", { name: "Modifier Écharpe d’été", exact: true }).click();
+    await expect(page.getByLabel("Nom français", { exact: true })).toHaveValue("Écharpe d’été");
+    product = { ...scarf, nameFr: "Écharpe actualisée côté serveur" };
+    await page.getByRole("button", { name: "Recharger cette fiche", exact: true }).click();
+    await expect(page.getByLabel("Nom français", { exact: true })).toHaveValue(product.nameFr);
+    await expect(page.getByText("Cette fiche ne figure plus dans la sélection chargée.", { exact: true })).toHaveCount(0);
+    expect(writes).toEqual([]);
+});

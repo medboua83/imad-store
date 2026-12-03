@@ -1,3 +1,7 @@
+## Références et opérations globales — candidat 3 décembre 2026
+
+Référence produit permanente P-000001 distincte du SKU, migration additive et immutabilité PostgreSQL ; lien /p/<référence> après renommage, affichage fiche/cartes/admin et recherche référence/SKU littérale. Inventaire paginé côté serveur, compteurs globaux de la vue d’ensemble respectant les permissions et tri/livraison repliés sur téléphone. Aucun paiement, stock, photo, commande ou envoi modifié par les nouvelles lectures. Migration à sauvegarder et tester avant activation ; ne jamais effacer les références déjà diffusées au retour de code. Guide CATALOGUE_OPERATIONS.md. Tests, aperçu et publication doivent être attestés séparément. L’automatisation DATA reste en pause ; messagerie Meta et portail support non inclus.
+
 ## Cadrage couture desktop — 1 décembre 2026
 
 Correction demandée après l’aperçu : réduire les bandes latérales inutilisées. À partir de 1024 px et avec au moins trois produits, scène plus haute recadrée dans le hero et silhouettes latérales écartées ; proportions natives, photos, texte, ordre et défilement conservés. Le bas des vêtements peut être hors cadre, les visages restent visibles ; aperçu à valider avant activation réelle. Téléphone/tablette et sélections courtes inchangés. Aucun réglage ou donnée de production modifié.

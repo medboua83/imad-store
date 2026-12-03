@@ -111,6 +111,11 @@ createServer((req, res) => {
     if (url.searchParams.get("limit") === "8" && url.searchParams.get("availability") === "in-stock")
       return res.end(JSON.stringify({success:true,data:homeProducts,total:3,totalPages:1,page:1}));
     const search = url.searchParams.get("search");
+    if (url.searchParams.has("reference") || search === "reference-fixture") {
+      const matches = search === "reference-fixture" || url.searchParams.get("reference") === "P-000001";
+      return res.end(JSON.stringify({success:true,data:matches?[{...product,slug:"fixture-reference",reference:"P-000001"}]:[],total:matches?1:0,page:1,totalPages:matches?1:0}));
+    }
+
     if (search === "framed-fixture") {
       const size=url.searchParams.get("size"),color=url.searchParams.get("color");
       const items=framedProducts.filter(p => p.variants.some(v=>v.stock>0 &&
@@ -200,6 +205,7 @@ createServer((req, res) => {
   else if (pathname.endsWith("/recommendations")) data = {upsell:[],crossSell:[]};
   else if (pathname === "/api/products/fixture-one-size") data = oneSizeProduct;
   else if (pathname === "/api/products/fixture-sold-size") data = {...product,slug:"fixture-sold-size",variants:product.variants.map(v => v.size === "40" ? {...v,stock:0} : v)};
+  else if (pathname === "/api/products/fixture-reference") data = {...product,slug:"fixture-reference",reference:"P-000001"};
   else if (pathname === "/api/products/fixture-sabot") data = product;
   else if (pathname === "/api/products/fixture-readable") data = {
     ...product, slug: "fixture-readable", images: ["/images/catalogue-test/abaya.webp"],

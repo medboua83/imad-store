@@ -1,3 +1,4 @@
+import { openOrderTools } from "./catalogue-operations-fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSizeIfRequired } from "./choose-size";
 
@@ -73,6 +74,7 @@ for (const width of [390, 1440]) {
             .locator(".order-quick-filters button")
             .filter({ hasText: "À confirmer" })
             .click();
+        await openOrderTools(page);
         await page.getByRole("combobox", { name: "Trier par", exact: true }).selectOption("amount");
         await page.getByText("Dates et paiement", { exact: true }).click();
         await page.getByLabel("Du", { exact: true }).fill("2026-11-01");
@@ -82,6 +84,7 @@ for (const width of [390, 1440]) {
         await section(page, "Produits");
         await page.goBack();
         await expect(search).toHaveValue("Rabat");
+        await openOrderTools(page);
         await expect(page.getByRole("combobox", { name: "Trier par", exact: true })).toHaveValue(
             "amount",
         );

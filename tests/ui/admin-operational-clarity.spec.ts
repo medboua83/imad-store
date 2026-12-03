@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { catalogueOperationsRead } from "./catalogue-operations-fixture";
 
 async function fixture(page: Page) {
     const writes: string[] = [];
@@ -18,6 +19,7 @@ async function fixture(page: Page) {
             status, paymentStatus: "PENDING", paymentMethod: "COD",
             totalAmount: 230, shippingCost: 30, createdAt: new Date().toISOString(), items: [],
         }));
+        if (await catalogueOperationsRead(route, [], orders)) return;
         const data = new URL(req.url()).pathname === "/api/orders" ? orders : [];
         return route.fulfill({ json: { success: true, data, total: data.length, unread: 0 } });
     });

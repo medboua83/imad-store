@@ -89,9 +89,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
                 {product.category.nameAr || product.category.nameFr}
               </Link>
               <ProductShare key={product.id} name={name}
-                url={new URL(`/products/${encodeURIComponent(product.slug)}`, origin).href} />
+                url={new URL(product.reference ? `/p/${product.reference}` : `/products/${encodeURIComponent(product.slug)}`, origin).href} />
             </div>
             <h1>{name}</h1>
+            {product.reference && <p className="product-reference">المرجع: <bdi>{product.reference}</bdi></p>}
             {product.freeShipping && (
               <p className="product-shipping-badge">التوصيل مجاني لهذا المنتج</p>
             )}
