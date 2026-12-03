@@ -1,4 +1,8 @@
-## Références et opérations globales — candidat 3 décembre 2026
+## Recherche globale de la gestion Produits — candidat du 3 décembre 2026
+
+Extension du socle publié PR #202 : pagination 24 fiches et recherche/filtres sur toutes les fiches quand le catalogue dépasse la lecture initiale de 100. Compteurs globaux indépendants des filtres, variantes recherchées ensemble, conservation des brouillons, erreurs sans faux zéro et réponses obsolètes ignorées. Aucune migration, dépendance ou écriture commerciale. Guide CATALOGUE_OPERATIONS.md ; preuves privées outputs/admin-catalogue-global-20261203. Tester puis attester la révision exacte avant publication. L’automatisation DATA reste en pause.
+
+## Références et opérations globales — publiées PR #202, 3 décembre 2026
 
 Référence produit permanente P-000001 distincte du SKU, migration additive et immutabilité PostgreSQL ; lien /p/<référence> après renommage, affichage fiche/cartes/admin et recherche référence/SKU littérale. Inventaire paginé côté serveur, compteurs globaux de la vue d’ensemble respectant les permissions et tri/livraison repliés sur téléphone. Aucun paiement, stock, photo, commande ou envoi modifié par les nouvelles lectures. Migration à sauvegarder et tester avant activation ; ne jamais effacer les références déjà diffusées au retour de code. Guide CATALOGUE_OPERATIONS.md. Tests, aperçu et publication doivent être attestés séparément. L’automatisation DATA reste en pause ; messagerie Meta et portail support non inclus.
 

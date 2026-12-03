@@ -682,6 +682,25 @@ export default api;
 export async function getAdminProducts(params: Record<string, unknown> = {}) {
     return (await api.get<ProductsResponse>("/products/admin/catalog", { params })).data;
 }
+export interface CatalogueQuery {
+    search: string; publication: string; stock: string; sort: string; page: number;
+}
+export interface CataloguePage {
+    data: Product[]; total: number; totalPages: number; page: number; pageSize: number;
+    summary: { active: number; units: number; low: number };
+}
+export async function getAdminCataloguePage(params: CatalogueQuery, signal?: AbortSignal): Promise<CataloguePage> {
+    const { data: value } = await api.get<CataloguePage & {success:boolean}>("/products/admin/search", {params,signal});
+    const integer = (n: number) => Number.isSafeInteger(n) && n >= 0;
+    if (!value || value.success !== true || !Array.isArray(value.data) || value.pageSize !== 24 ||
+        !integer(value.total) || value.totalPages !== Math.max(1,Math.ceil(value.total/24)) ||
+        value.page !== Math.min(params.page,value.totalPages) ||
+        value.data.length !== Math.min(24,value.total-(value.page-1)*24) ||
+        new Set(value.data.map(p=>p.id)).size !== value.data.length ||
+        !value.summary || ![value.summary.active,value.summary.units,value.summary.low].every(integer))
+        throw new Error("Résultat du catalogue incomplet.");
+    return value;
+}
 export async function getAdminProductBySlug(slug: string): Promise<Product | null> {
     const { data } = await api.get<{ success: boolean; data: Product | null }>(
         `/products/admin/catalog/${encodeURIComponent(slug)}`,

@@ -1397,4 +1397,10 @@ export const adminArabic: Record<string, string> = {
     "Par défaut · photo de couverture": "افتراضياً · صورة الغلاف",
     "Associez les couleurs du produit aux photos de sa galerie.": "اربطوا ألوان المنتج بصور معرضه.",
     "Choisissez une seule photo par couleur.": "اختاروا صورة واحدة لكل لون.",
+    "Recherche et filtres sur tout le catalogue.": "البحث والتصفية في جميع المنتجات.",
+    "Nom, référence, SKU, taille ou couleur": "الاسم أو المرجع أو SKU أو المقاس أو اللون",
+    "Actualisation du catalogue…": "جارٍ تحديث المنتجات…",
+    "Le catalogue n’a pas pu être actualisé. Les derniers résultats reçus sont conservés.": "تعذر تحديث المنتجات. يتم الاحتفاظ بآخر النتائج المستلمة.",
+    "Navigation des produits, début": "التنقل بين المنتجات، البداية",
+    "Navigation des produits, fin": "التنقل بين المنتجات، النهاية",
 };

@@ -1,6 +1,6 @@
 "use client";
 import { ProductInformationEditor } from "./product-information-editor";
-import { productInformationError, type ProductInformation } from "@imad-store/shared";
+import { canonicalProductReference, productInformationError, type ProductInformation } from "@imad-store/shared";
 import { useAdminLocale } from "./admin-locale";
 
 import { useEffect, useRef, useState } from "react";
@@ -8,11 +8,12 @@ import { isAmbiguousSize, validColorPhotos, type ProductColorPhoto } from "@imad
 import { QuantityOfferEditor, packOffers, type DraftQuantityOffer } from "./quantity-offer-editor";
 import { AdminProductPhoto } from "./admin-product-photo";
 import { Plus, Search, Package, RefreshCw, Copy, Trash2 } from "lucide-react";
-import { getAdminProductBySlug, type Product, type Category } from "@/lib/api";
+import { getAdminProduct, getAdminProductBySlug, type Product, type Category } from "@/lib/api";
 import { ProductPhotos } from "./product-photos";
 import { ProductPreview } from "./product-preview";
 import { ProductColorPhotos } from "./product-color-photos";
 import { matchesCatalogueSearch } from "./catalogue-search";
+import { useCataloguePage } from "./use-catalogue-page";
 import { ProductRecommendationEditor } from "./product-recommendations";
 import {
     type DraftVariant,
@@ -90,6 +91,12 @@ export function ProductsTab({
         [publication, setPublication] = useState("ALL"),
         [stock, setStock] = useState("ALL"),
         [sort, setSort] = useState("recent");
+    const [page,setPage]=useState(1);
+    const [editingReference,setEditingReference]=useState<string>();
+    const results=useRef<HTMLParagraphElement>(null),pageNavigation=useRef<string|null>(null);
+    // A complete small catalogue can filter locally; partial reads must query the server.
+    const serverSearch=total>products.length;
+    const catalogue=useCataloguePage(serverSearch,active,{search,publication,stock,sort,page},products);
     const [open, setOpen] = useState(false),
         [id, setId] = useState<string | null>(null),
         [form, setForm] = useState(blank),
@@ -117,17 +124,15 @@ export function ProductsTab({
     const recoveredProduct = creationRecovery?.existing;
     const checkingRequired = creationRecovery !== null && recoveredProduct === undefined;
     const saveBlocked = uncertain || (creationRecovery !== null && recoveredProduct !== null);
-    const summary = stockSummary(products);
-    const sourceProducts = focusedProductRecord && focusedProductRecord.id === focusedProduct ? [focusedProductRecord] : products;
-    const editingReference = [...products, ...(focusedProductRecord ? [focusedProductRecord] : [])].find(p => p.id === id)?.reference;
-    const visible = sourceProducts
+    const summary = serverSearch ? catalogue.summary : stockSummary(products);
+    const focused = focusedProductRecord?.id===focusedProduct ? focusedProductRecord : products.find(p=>p.id===focusedProduct);
+    const local = products
         .filter(
-            (p) => focusedProduct ? p.id === focusedProduct :
-                (publication === "ALL" || p.status === publication) &&
+            (p) => (publication === "ALL" || p.status === publication) &&
                 stockMatches(p, stock) &&
-                (matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug, p.reference,
+                (canonicalProductReference(search)===p.reference && !!p.reference || matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug, p.reference,
                     p.category.nameFr, p.category.nameAr, p.category.nameEn], search) ||
-                    p.variants.some(v => matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug,
+                    p.variants.some(v => matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug, p.reference,
                         p.category.nameFr, p.category.nameAr, p.category.nameEn,
                         v.sku, v.size, v.color, v.colorNameFr, v.colorNameAr, v.colorNameEn], search))),
         )
@@ -140,6 +145,28 @@ export function ProductsTab({
                     b.variants.reduce((n, v) => n + v.stock, 0)
                   : 0,
         );
+    const totalResults=focusedProduct ? (focused?1:0) : serverSearch ? catalogue.data?.total : local.length;
+    const pages=focusedProduct?1:serverSearch ? catalogue.data?.totalPages??1 : Math.max(1,Math.ceil(local.length/24));
+    const current=serverSearch ? catalogue.data?.page??page : Math.min(page,pages);
+    const visible=focusedProduct ? (focused?[focused]:[]) : serverSearch ? catalogue.data?.data??[] : local.slice((current-1)*24,current*24);
+    const listPending=!focusedProduct && serverSearch && catalogue.pending;
+    const resultKey=JSON.stringify([search,publication,stock,sort,page]);
+    useEffect(()=>{
+        if(!pageNavigation.current)return;
+        if(pageNavigation.current!==resultKey){pageNavigation.current=null;return;}
+        if(listPending || serverSearch&&!catalogue.data)return;
+        pageNavigation.current=null;
+        results.current?.focus({preventScroll:true});
+        results.current?.scrollIntoView({block:"start",behavior:"instant"});
+    },[resultKey,listPending,serverSearch,catalogue.data]);
+    function changePage(next:number){
+        pageNavigation.current=JSON.stringify([search,publication,stock,sort,next]);setPage(next);
+    }
+    function pagination(label:string){return !focusedProduct && pages>1 && <nav className="admin-inventory-pages" aria-label={t(label)}>
+        <button type="button" className="admin-button" disabled={listPending||current===1} onClick={()=>changePage(current-1)}>{t("Page précédente")}</button>
+        <span>{t("Page {page} sur {total}",{page:current,total:pages})}</span>
+        <button type="button" className="admin-button" disabled={listPending||current===pages} onClick={()=>changePage(current+1)}>{t("Page suivante")}</button>
+    </nav>;}
     useEffect(() => {
         if (!dirty) return;
         const prevent = (e: BeforeUnloadEvent) => {
@@ -163,6 +190,7 @@ export function ProductsTab({
     }
     function edit(p?: Product, force = false) {
         if (disabled || (!force && (lock.current || !discard()))) return;
+        setEditingReference(p?.reference);
         const next = p
             ? {
                   slug: p.slug,
@@ -253,8 +281,9 @@ export function ProductsTab({
         setError("");
         try {
             const next = await onRefresh();
+            catalogue.reload();
             if (reload) {
-                const p = next.find((p) => (id ? p.id === id : p.slug === form.slug));
+                const p = next.find((p) => (id ? p.id === id : p.slug === form.slug)) ?? (id ? await getAdminProduct(id) : undefined);
                 if (p) {
                     setBusy(false);
                     edit(p, true);
@@ -353,6 +382,7 @@ export function ProductsTab({
         setSuccess("");
         try {
             const refreshed = id ? await onUpdate(id, data) : await onCreate(data);
+            catalogue.reload();
             setOpen(false);
             setSuccess(
                 refreshed
@@ -392,10 +422,7 @@ export function ProductsTab({
                         {t("Produits et stocks")}
                     </h2>
                     <p>
-                        {products.length}
-                        {t(" fiches chargées sur ")}
-                        {total}
-                        {t(". Recherche, filtres et compteurs sur cette sélection (100 maximum).")}
+                        {t("Recherche et filtres sur tout le catalogue.")}
                     </p>
                 </div>
                 <div className="product-heading-actions">
@@ -416,15 +443,15 @@ export function ProductsTab({
             <div className="product-stock-summary">
                 <div>
                     <span>{t("Produits en vente")}</span>
-                    <strong>{summary.active}</strong>
+                    <strong>{summary?.active??"—"}</strong>
                 </div>
                 <div>
                     <span>{t("Unités en vente")}</span>
-                    <strong>{summary.units}</strong>
+                    <strong>{summary?.units??"—"}</strong>
                 </div>
                 <div>
                     <span>{t("Variantes à 3 unités ou moins en vente")}</span>
-                    <strong>{summary.low}</strong>
+                    <strong>{summary?.low??"—"}</strong>
                 </div>
             </div>
             {success && (
@@ -1137,8 +1164,9 @@ export function ProductsTab({
                                         dir="auto"
                                         type="search"
                                         value={search}
-                                        placeholder={t("Nom, adresse, SKU, taille ou couleur")}
-                                        onChange={(e) => setSearch(e.target.value)}
+                                        maxLength={120}
+                                        placeholder={t("Nom, référence, SKU, taille ou couleur")}
+                                        onChange={(e) => {setPage(1);setSearch(e.target.value);}}
                                     />
                                 </div>
                             </label>
@@ -1146,7 +1174,7 @@ export function ProductsTab({
                                 {t("Publication")}
                                 <select
                                     value={publication}
-                                    onChange={(e) => setPublication(e.target.value)}
+                                    onChange={(e) => {setPage(1);setPublication(e.target.value);}}
                                 >
                                     <option value="ALL">{t("Tous les statuts")}</option>
                                     <option value="ACTIVE">{t("En vente")}</option>
@@ -1158,7 +1186,7 @@ export function ProductsTab({
                         <div className="product-list-filters">
                             <label>
                                 {t("Stock")}
-                                <select value={stock} onChange={(e) => setStock(e.target.value)}>
+                                <select value={stock} onChange={(e) => {setPage(1);setStock(e.target.value);}}>
                                     <option value="ALL">{t("Tous les stocks")}</option>
                                     <option value="LOW">{t("Une variante à 3 unités ou moins")}</option>
                                     <option value="OUT">{t("Toutes les variantes épuisées")}</option>
@@ -1167,7 +1195,7 @@ export function ProductsTab({
                             </label>
                             <label>
                                 {t("Trier par")}
-                                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                                <select value={sort} onChange={(e) => {setPage(1);setSort(e.target.value);}}>
                                     <option value="recent">{t("Ordre du catalogue")}</option>
                                     <option value="name">{t("Nom A–Z")}</option>
                                     <option value="stock">{t("Stock total croissant")}</option>
@@ -1180,6 +1208,7 @@ export function ProductsTab({
                                     !search && publication === "ALL" && stock === "ALL" && sort === "recent"
                                 }
                                 onClick={() => {
+                                    setPage(1);
                                     setSearch("");
                                     setPublication("ALL");
                                     setStock("ALL");
@@ -1191,11 +1220,13 @@ export function ProductsTab({
                         </div>
                     </>
                 )}
-                <p className="admin-result-count" role="status">
-                    {visible.length}
-                    {t(" résultat")}
-                    {visible.length !== 1 ? t("s") : ""}
+                <p ref={results} className="admin-result-count admin-catalogue-results" role="status" tabIndex={-1}>
+                    {totalResults??"—"}{t(" résultat")}{totalResults!==1?t("s"):""}
+                    {visible.length>0 && <> · {t("Affichage")} <bdi dir="ltr">{focusedProduct?1:(current-1)*24+1}–{focusedProduct?1:(current-1)*24+visible.length}</bdi></>}
                 </p>
+                {listPending && <p role="status">{t("Actualisation du catalogue…")}</p>}
+                {serverSearch && catalogue.error && <p className="admin-alert" role="alert">{t("Le catalogue n’a pas pu être actualisé. Les derniers résultats reçus sont conservés.")} <button type="button" className="admin-button" onClick={catalogue.reload}>{t("Réessayer")}</button></p>}
+                {pagination("Navigation des produits, début")}
                 <div className="admin-product-list">
                     {visible.map((p) => (
                         <article key={p.id}>
@@ -1264,6 +1295,7 @@ export function ProductsTab({
                                         setError("");
                                         try {
                                             const refreshed = await onDelete(p.id);
+                                            catalogue.reload();
                                             if (id === p.id) setOpen(false);
                                             setSuccess(
                                                 refreshed
@@ -1284,7 +1316,8 @@ export function ProductsTab({
                         </article>
                     ))}
                 </div>
-                {!visible.length && (
+                {pagination("Navigation des produits, fin")}
+                {!listPending && !(serverSearch && catalogue.error) && !visible.length && (
                     <div className="admin-empty">
                         <Package size={28} />
                         <h3>{t("Aucun produit trouvé")}</h3>

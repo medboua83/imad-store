@@ -2316,3 +2316,5 @@
  .admin-app .admin-orders-workspace .order-tools { grid-template-columns:repeat(3,minmax(0,1fr)); }
  .admin-app .admin-orders-workspace .order-tools > .dispatch-blacklist:not([open]) { grid-column:auto; }
 }
+
+.admin-catalogue-results { scroll-margin-block-start: 24px; }

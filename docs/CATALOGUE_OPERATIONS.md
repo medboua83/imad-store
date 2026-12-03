@@ -1,6 +1,6 @@
 # Références et gestion globale du catalogue
 
-Candidat du 3 décembre 2026. La présence de ce guide ne prouve pas une publication.
+Socle publié le 3 décembre 2026 via la PR #202 (source dae2af1875f1c2391b1d7336808b3121550f414f). Extension de la page Produits en préparation ; sa publication doit être attestée séparément.
 
 ## Référence publique
 
@@ -33,3 +33,15 @@ L’automatisation Instagram/Facebook et le portail super-admin restent des lots
 ## Dépendances de compilation
 
 Le contrôle GitHub du 3 décembre a signalé `tar` 7.5.22, utilisé par node-gyp. La résolution est maintenant épinglée sur node-tar 8.1.0, avec un adaptateur limité aux deux formes d’extraction des en-têtes employées par node-gyp (fichier et téléchargement en flux). Les tests couvrent les filtres, le retrait du premier répertoire et la propagation des erreurs de téléchargement et d’archive. L’extraction et sa validation restent effectuées par node-tar. Node.js 22 minimum reste requis. Aucune dépendance d’exécution de la boutique n’est mise à niveau.
+
+## Recherche complète dans Produits
+
+La liste de gestion affiche 24 fiches par page, avec le nombre de résultats et la plage affichée. Si les 100 premières fiches ne couvrent pas tout le catalogue, les recherches et filtres sont exécutés côté serveur sur toutes les fiches, y compris les brouillons et archives autorisés. Un petit catalogue entièrement chargé reste filtré localement. Aucun chargement de toutes les fiches n’est nécessaire pour un grand catalogue.
+
+Les filtres publication, stock et tri sont combinables avec le nom, la référence, le SKU, la taille et la couleur. Les accents, signes arabes et chiffres arabes sont normalisés uniquement pour la recherche. Les caractères %, _ et les antislashs restent littéraux. Tous les termes propres à une variante doivent correspondre à la même variante. La référence peut être saisie sans tiret.
+
+Les compteurs du haut décrivent tous les produits actifs, indépendamment des filtres : produits, unités et variantes ayant au plus trois unités, zéro inclus. La liste de gestion conserve les variantes de tailles ambiguës pour permettre leur correction ; la rubrique Stock les exclut de ses opérations, et son filtre de stock faible distingue les quantités positives des ruptures.
+
+Une recherche lente devenue obsolète ne remplace pas une recherche plus récente. Une réponse incomplète ou une erreur ne devient jamais un faux total de zéro ; une nouvelle lecture est proposée. Les changements de page, filtres et actualisations ne remplacent pas la fiche ouverte ni son brouillon. « Recharger cette fiche » conserve la confirmation d’abandon et relit une ancienne fiche par son identifiant. Ces lectures ne changent aucun produit, photo, stock, paiement ou commande.
+
+Recette isolée : 151 produits, contrôle des permissions, pagination stable, filtres combinés, recherche littérale et arabe, cohérence des compteurs, absence d’écriture ; interfaces à 320, 390 et 1440 pixels, brouillons, réponses tardives et indisponibles. La recette avec données fictives et une largeur de téléphone ne remplace pas une validation sur appareil physique.
