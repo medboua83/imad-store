@@ -1,6 +1,17 @@
 import { posArabic } from "./pos-translations";
 import { teamArabic } from "./team-translations";
 export const adminArabic: Record<string, string> = {
+    "Recherche dans toutes les variantes des produits en vente.": "البحث في جميع خيارات المنتجات المعروضة للبيع.",
+    "Actualisation du stock…": "جار تحديث المخزون…",
+    "Le stock n’a pas pu être actualisé. Réessayez.": "تعذر تحديث المخزون. حاولوا مجدداً.",
+    "La fiche n’a pas pu être ouverte. Réessayez.": "تعذر فتح المنتج. حاولوا مجدداً.",
+    "Tout l’historique hors corbeille": "كل السجل خارج سلة المحذوفات",
+    "Catalogue complet": "الكتالوج الكامل",
+    "Toutes les commandes livrées · livraison comprise": "كل الطلبات المسلّمة · تشمل التوصيل",
+    "Les indicateurs globaux n’ont pas pu être actualisés. Les derniers chiffres reçus sont conservés.": "تعذر تحديث المؤشرات الإجمالية. تم الاحتفاظ بآخر أرقام مستلمة.",
+    "Historique complet hors corbeille. Les annulations restent dans l’activité ; elles sont exclues du montant livré.": "السجل الكامل خارج المحذوفات. الإلغاءات ضمن النشاط، وهي مستثناة من المبلغ المسلّم.",
+    "Lien permanent du produit": "الرابط الدائم للمنتج",
+    "Tri et livraison": "الترتيب والتوصيل",
     "Détourer automatiquement les produits choisis pour le bandeau": "إزالة خلفية صور المنتجات المختارة للبانر تلقائياً",
     "Le fond est retiré sur le serveur. Les originaux sont conservés et les résultats restent dans le brouillon.": "تُزال الخلفية على الخادم، وتبقى الصور الأصلية كما هي. تُضاف النتائج إلى المسودة فقط.",
     "Détourage automatique indisponible. L’import d’une photo transparente reste possible.": "إزالة الخلفية تلقائياً غير متاحة حالياً. يمكن استيراد صورة بخلفية شفافة.",

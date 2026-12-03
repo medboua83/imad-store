@@ -1,3 +1,4 @@
+import { catalogueOperationsRead } from "./catalogue-operations-fixture";
 import { expect, test, type Page } from "@playwright/test";
 
 const category = { id: "111111111111111111111111", slug: "accessoires", nameFr: "Accessoires", nameAr: "إكسسوارات", nameEn: "Accessories" };
@@ -24,6 +25,7 @@ for (const width of [320, 390, 1440]) {
         await page.route("**/api/**", async route => {
             const req = route.request(), path = new URL(req.url()).pathname;
             if (req.method() !== "GET") { writes.push(path); return route.fulfill({ status: 405 }); }
+            if (await catalogueOperationsRead(route, [scarf, cotton])) return;
             const data = path === "/api/products/admin/catalog" ? [scarf, cotton] : path === "/api/categories" ? [category] : [];
             return route.fulfill({ json: { success: true, data, total: data.length, unread: 0 } });
         });

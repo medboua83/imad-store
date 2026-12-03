@@ -64,6 +64,7 @@ type Props = {
     total: number;
     categories: Category[];
     focusedProduct?: string;
+    focusedProductRecord?: Product;
     clearProductFocus: () => void;
     onRefresh: () => Promise<Product[]>;
     onCreate: (data: Record<string, unknown>) => Promise<boolean>;
@@ -77,6 +78,7 @@ export function ProductsTab({
     total,
     categories,
     focusedProduct,
+    focusedProductRecord,
     clearProductFocus,
     onCreate,
     onUpdate,
@@ -116,12 +118,14 @@ export function ProductsTab({
     const checkingRequired = creationRecovery !== null && recoveredProduct === undefined;
     const saveBlocked = uncertain || (creationRecovery !== null && recoveredProduct !== null);
     const summary = stockSummary(products);
-    const visible = products
+    const sourceProducts = focusedProductRecord && focusedProductRecord.id === focusedProduct ? [focusedProductRecord] : products;
+    const editingReference = [...products, ...(focusedProductRecord ? [focusedProductRecord] : [])].find(p => p.id === id)?.reference;
+    const visible = sourceProducts
         .filter(
             (p) => focusedProduct ? p.id === focusedProduct :
                 (publication === "ALL" || p.status === publication) &&
                 stockMatches(p, stock) &&
-                (matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug,
+                (matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug, p.reference,
                     p.category.nameFr, p.category.nameAr, p.category.nameEn], search) ||
                     p.variants.some(v => matchesCatalogueSearch([p.nameFr, p.nameAr, p.nameEn, p.slug,
                         p.category.nameFr, p.category.nameAr, p.category.nameEn,
@@ -482,6 +486,10 @@ export function ProductsTab({
                             />
                         )}
                         <h4>{form.nameFr || t("Votre nouveau produit")}</h4>
+                        {editingReference && <p>
+                            {t("Référence produit")} : <bdi>{editingReference}</bdi><br />
+                            <a href={`/p/${editingReference}`} target="_blank" rel="noreferrer">{t("Lien permanent du produit")}</a>
+                        </p>}
                         <p dir="rtl">{form.nameAr || t("Le nom arabe apparaîtra ici")}</p>
                         <strong>
                             {Number(form.price) > 0

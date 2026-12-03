@@ -1,3 +1,4 @@
+import { openOrderTools } from "./catalogue-operations-fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
@@ -68,6 +69,7 @@ for (const width of [320, 390, 1440]) test(`Export downloads the complete filter
     expect(f.exports[0].searchParams.has("page")).toBe(false);
     expect(f.exports[0].searchParams.has("limit")).toBe(false);
     await expect(page.getByRole("status").filter({ hasText: "Export prêt : 125" })).toBeVisible();
+    await openOrderTools(page);
     await page.getByLabel("Suivi de livraison", { exact: true }).selectOption("REPORTED");
     await page.getByLabel("Rechercher une commande", { exact: true }).fill("#DEADBEEF");
     await page.getByText("Dates et paiement", { exact: true }).click();

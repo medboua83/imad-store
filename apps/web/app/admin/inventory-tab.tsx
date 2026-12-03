@@ -1,12 +1,11 @@
 "use client";
 
 import { ArrowUpRight, Search } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
-import type { Product } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { getInventoryPage, getAdminProduct, type InventoryPage, type Product } from "@/lib/api";
 import { useAdminLocale } from "./admin-locale";
-import { inventoryStatus, inventoryVariants } from "./product-utils";
+import { inventoryStatus } from "./product-utils";
 import { initialInventoryListFilters, type InventoryListFilters } from "./inventory-list-context";
-import { matchesCatalogueSearch } from "./catalogue-search";
 
 const pageSize = 30;
 const filters = [
@@ -16,28 +15,39 @@ const filters = [
 ] as const;
 
 export default function InventoryTab({
-    products, total, filters: selection, onFilters, onProduct,
+    products, filters: selection, onFilters, onProduct,
 }: {
     products: Product[];
     total: number;
     filters: InventoryListFilters;
     onFilters: (value: InventoryListFilters) => void;
-    onProduct: (id: string) => void;
+    onProduct: (product: Product) => void;
 }) {
     const { t, locale } = useAdminLocale();
     const { search, page, stock } = selection;
     const result = useRef<HTMLParagraphElement>(null);
     const pageNavigation = useRef(false);
-    const variants = useMemo(() => inventoryVariants(products), [products]);
-    const matching = variants.filter(({ product, variant }) =>
-        (stock === "ALL" || inventoryStatus(variant.stock) === stock) &&
-        matchesCatalogueSearch([product.nameFr, product.nameAr, product.nameEn,
-            product.category.nameFr, product.category.nameAr, product.category.nameEn,
-            variant.sku, variant.size, variant.color, variant.colorNameFr, variant.colorNameAr,
-            variant.colorNameEn], search),
-    ).sort((a, b) => a.variant.stock - b.variant.stock);
-    const pages = Math.max(1, Math.ceil(matching.length / pageSize));
-    const current = Math.min(page, pages);
+    const [data,setData]=useState<InventoryPage|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState("");
+    const [loadedKey,setLoadedKey]=useState("");
+    const [retry,setRetry]=useState(0);
+    const key=JSON.stringify([search,stock,page]);
+    useEffect(()=>{
+        const controller=new AbortController();
+        const timer=setTimeout(()=>{setBusy(true);setError("");void getInventoryPage({search,stock,page},controller.signal).then(value=>{
+            if (!controller.signal.aborted){setData(value);setLoadedKey(key);}
+        }).catch(()=>{if(!controller.signal.aborted)setError("Le stock n’a pas pu être actualisé. Réessayez.");})
+        .finally(()=>{if(!controller.signal.aborted)setBusy(false);});},180);
+        return ()=>{clearTimeout(timer);controller.abort();};
+    },[search,stock,page,key,products,retry]);
+    const visible=loadedKey===key?data:null;
+    const matching=visible?.data??[],total=visible?.total??0;
+    const pages=visible?.totalPages??1,current=visible?.page??page;
+    const pending=busy || (!visible && !error);
+    const mounted=useRef(true);
+    useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+    async function openProduct(id:string){
+        try {const product=await getAdminProduct(id);if(mounted.current)onProduct(product);}catch {if(mounted.current)setError("La fiche n’a pas pu être ouverte. Réessayez.");}
+    }
     useEffect(() => {
         if (!pageNavigation.current) return;
         pageNavigation.current = false;
@@ -50,10 +60,10 @@ export default function InventoryTab({
     }
     function pagination(label: string) {
         return pages > 1 && <nav className="admin-inventory-pages" aria-label={t(label)}>
-            <button type="button" className="admin-button" disabled={current === 1}
+            <button type="button" className="admin-button" disabled={pending || current === 1}
                 onClick={() => changePage(current - 1)}>{t("Page précédente")}</button>
             <span>{t("Page {page} sur {total}", { page: current, total: pages })}</span>
-            <button type="button" className="admin-button" disabled={current === pages}
+            <button type="button" className="admin-button" disabled={pending || current === pages}
                 onClick={() => changePage(current + 1)}>{t("Page suivante")}</button>
         </nav>;
     }
@@ -63,9 +73,7 @@ export default function InventoryTab({
             <div className="admin-panel-heading">
                 <div>
                     <h2>{t("Inventaire par variante")}</h2>
-                    <p>{t("Variantes des produits en vente · {count} fiches chargées sur {total}.", {
-                        count: products.length, total,
-                    })}</p>
+                    <p>{t("Recherche dans toutes les variantes des produits en vente.")}</p>
                 </div>
             </div>
             <div className="order-quick-filters" role="group" aria-label={t("État du stock")}>
@@ -73,9 +81,7 @@ export default function InventoryTab({
                     <button type="button" className="order-filter" key={value} aria-pressed={stock === value}
                         onClick={() => onFilters({ ...selection, stock: value, page: 1 })}>
                         {t(label)}
-                        <span>{value === "ALL" ? variants.length : variants.filter(
-                            ({ variant }) => inventoryStatus(variant.stock) === value,
-                        ).length}</span>
+                        <span>{visible?.counts[value]??"—"}</span>
                     </button>
                 ))}
             </div>
@@ -95,15 +101,17 @@ export default function InventoryTab({
                 </button>
             </div>
             <p ref={result} className="admin-muted admin-inventory-results" role="status" tabIndex={-1}>
-                {t("{count} variante(s) trouvée(s)", { count: matching.length })}
+                {visible ? t("{count} variante(s) trouvée(s)", { count: total }) : "—"}
                 {matching.length > 0 && <> · {t("Affichage")} <bdi dir="ltr">
-                    {(current - 1) * pageSize + 1}–{Math.min(current * pageSize, matching.length)}
+                    {(current - 1) * pageSize + 1}–{Math.min(current * pageSize, total)}
                 </bdi></>}
             </p>
+            {pending && <p role="status">{t("Actualisation du stock…")}</p>}
+            {error && <p role="alert">{t(error)} <button type="button" className="admin-button" onClick={()=>setRetry(n=>n+1)}>{t("Réessayer")}</button></p>}
             {pagination("Navigation du stock, début")}
             {matching.length > 0 ? (
                 <ul className="admin-inventory-list">
-                    {matching.slice((current - 1) * pageSize, current * pageSize).map(({ product, variant }) => {
+                    {matching.map(({ product, variant }) => {
                         const name = locale === "ar" ? product.nameAr || product.nameFr : product.nameFr;
                         const color = locale === "ar" ? variant.colorNameAr || variant.colorNameFr : variant.colorNameFr;
                         return (
@@ -118,7 +126,7 @@ export default function InventoryTab({
                                 <span className="admin-stock-value" data-stock={inventoryStatus(variant.stock)}>
                                     {t("{count} disponible(s)", { count: variant.stock })}
                                 </span>
-                                <button type="button" className="admin-button" onClick={() => onProduct(product.id)}
+                                <button type="button" className="admin-button" onClick={() => void openProduct(product.id)}
                                     aria-label={t("Voir le produit {name}", { name })}>
                                     {t("Voir la fiche")}
                                     <ArrowUpRight size={15} aria-hidden="true" />
@@ -127,7 +135,7 @@ export default function InventoryTab({
                         );
                     })}
                 </ul>
-            ) : <p className="admin-empty">{t("Aucune variante dans cette sélection.")}</p>}
+            ) : !pending && !error && <p className="admin-empty">{t("Aucune variante dans cette sélection.")}</p>}
             {pagination("Navigation du stock, fin")}
         </section>
     );

@@ -45,6 +45,7 @@ import {
     markNotificationRead,
     getAllOrders,
     getAdminProducts,
+    getAdminProduct,
     getCategories,
     createProduct,
     updateProduct,
@@ -218,6 +219,7 @@ export default function AdminPage() {
     const [orderFilters, setOrderFilters] = useState(initialOrderListFilters);
     const [inventoryFilters, setInventoryFilters] = useState(initialInventoryListFilters);
     const [focusedProduct, setFocusedProduct] = useState<string>();
+    const [inventoryProduct, setInventoryProduct] = useState<{identity:string;product:Product}|null>(null);
     const [focusedOrder, setFocusedOrder] = useState<string | null>(null);
     const [analyticsDays, setAnalyticsDays] = useState(7);
     const readState = useRef<AdminReadState>({
@@ -226,6 +228,14 @@ export default function AdminPage() {
         applied: { orders: 0, products: 0, categories: 0, notifications: 0 },
     });
     const productSnapshot = useRef<Product[]>([]);
+    useEffect(()=>{
+        if (!token || !focusedProduct || activeTab!=="products" || inventoryProduct?.identity===token && inventoryProduct.product.id===focusedProduct) return;
+        let alive=true;const session=readState.current.session;
+        getAdminProduct(focusedProduct).then(product=>{if(alive && session===readState.current.session)setInventoryProduct({identity:token,product});})
+            .catch(()=>{if(alive && session===readState.current.session)setSyncError("La fiche n’a pas pu être ouverte. Réessayez.");});
+        return ()=>{alive=false;};
+    },[token,focusedProduct,activeTab,inventoryProduct]);
+
     const mainTitle = useRef<HTMLHeadingElement>(null);
     const menuButton = useRef<HTMLButtonElement>(null),
         nav = useRef<HTMLElement>(null);
@@ -502,6 +512,10 @@ export default function AdminPage() {
             productSnapshot.current = r.data;
             setProducts(r.data);
             setProductTotal(r.total);
+            if (inventoryProduct?.identity===token) {
+                const product=await getAdminProduct(inventoryProduct.product.id);
+                if (request.session===readState.current.session)setInventoryProduct({identity:token!,product});
+            }
         }
         return productSnapshot.current;
     }
@@ -795,7 +809,7 @@ export default function AdminPage() {
                     ) : (
                         <>
                             {allowed("overview") && activeTab === "overview" && (
-                                <OverviewTab
+                                <OverviewTab key={token}
                                     orders={orders}
                                     products={products}
                                     orderTotal={orderTotal}
@@ -830,9 +844,9 @@ export default function AdminPage() {
                                 />
                             )}
                             {activeTab === "inventory" && (
-                                <InventoryTab products={products} total={productTotal}
+                                <InventoryTab key={token} products={products} total={productTotal}
                                     filters={inventoryFilters} onFilters={setInventoryFilters}
-                                    onProduct={(id) => selectTab("products", id)} />
+                                    onProduct={(product) => { setInventoryProduct({identity:token!,product}); selectTab("products", product.id); }} />
                             )}
                             {allowed("products") && openedTabs.includes("products") && (
                                 <div hidden={activeTab !== "products"}>
@@ -842,7 +856,8 @@ export default function AdminPage() {
                                         categories={categories}
                                         total={productTotal}
                                         focusedProduct={focusedProduct}
-                                        clearProductFocus={() => selectTab("products")}
+                                        focusedProductRecord={inventoryProduct?.identity===token?inventoryProduct.product:undefined}
+                                        clearProductFocus={() => {setInventoryProduct(null);selectTab("products");}}
                                         onRefresh={refreshProducts}
                                         onCreate={async (d) => {
                                             const session = readState.current.session;

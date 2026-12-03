@@ -1,12 +1,12 @@
 "use client";
 import { useAdminLocale } from "./admin-locale";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { inventoryStatus, inventoryVariants, productSlug, type InventoryStatus } from "./product-utils";
+import { productSlug, type InventoryStatus } from "./product-utils";
 import { ArrowUpRight, Boxes, Package, RefreshCw, ShoppingBag, Truck } from "lucide-react";
-import type { Product, Category } from "@/lib/api";
-import { money, statusLabels, summarize } from "./admin-utils";
+import { getOperationsSummary, type OperationsSummary, type Product, type Category } from "@/lib/api";
+import { money, statusLabels } from "./admin-utils";
 type Order = {
     id: string;
     customerName: string | null;
@@ -21,8 +21,6 @@ type Order = {
 export function OverviewTab({
     orders,
     products,
-    orderTotal,
-    productTotal,
     onOrders,
     onOrder,
     onInventory,
@@ -37,67 +35,50 @@ export function OverviewTab({
 }) {
     const { t, locale } = useAdminLocale();
     const dateLocale = locale === "ar" ? "ar-MA" : "fr-MA";
-    const summary = summarize(orders, products);
-    const days = useMemo(() => {
-        const fmt = new Intl.DateTimeFormat(dateLocale, {
-            timeZone: "Africa/Casablanca",
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-        });
-        const now = new Date();
-        return Array.from({ length: 7 }, (_, i) => {
-            const d = new Date(now);
-            d.setDate(now.getDate() - 6 + i);
-            const key = fmt.format(d);
-            return {
-                date: key,
-                label: d.toLocaleDateString(dateLocale, {
-                    timeZone: "Africa/Casablanca",
-                    weekday: "short",
-                }),
-                count: orders.filter((o) => fmt.format(new Date(o.createdAt)) === key).length,
-            };
-        });
-    }, [orders, dateLocale]);
+    const [overview,setOverview]=useState<OperationsSummary|null>(null),[overviewError,setOverviewError]=useState(false);
+    useEffect(()=>{
+        const controller=new AbortController();
+        getOperationsSummary(controller.signal).then(value=>{if(!controller.signal.aborted){setOverview(value);setOverviewError(false);}})
+            .catch(()=>{if(!controller.signal.aborted)setOverviewError(true);});
+        return ()=>controller.abort();
+    },[orders,products]);
+    const days = useMemo(()=>(overview?.days??[]).map(d=>({
+        ...d,label:new Date(d.date+"T12:00:00Z").toLocaleDateString(dateLocale,{timeZone:"Africa/Casablanca",weekday:"short"})
+    })),[overview,dateLocale]);
     const max = Math.max(1, ...days.map((d) => d.count));
     const cards = [
         {
             label: "Commandes au total",
-            value: String(orderTotal),
-            sub: t("{count} dernières analysées", { count: orders.length }),
+            value: String(overview?.orderTotal??"—"),
+            sub: t("Tout l’historique hors corbeille"),
             icon: Package,
         },
         {
             label: "À confirmer",
-            value: String(summary.pending),
-            sub: "Dans les commandes chargées",
+            value: String(overview?.pending??"—"),
+            sub: "Tout l’historique hors corbeille",
             icon: RefreshCw,
         },
         {
             label: "Montant des commandes livrées",
-            value: money(summary.deliveredAmount),
-            sub: "Commandes chargées · livraison comprise",
+            value: overview?.deliveredAmount == null ? "—" : money(overview.deliveredAmount),
+            sub: "Toutes les commandes livrées · livraison comprise",
             icon: Truck,
         },
         {
             label: "Produits en vente",
-            value: String(summary.activeProducts),
-            sub: t("Sur {count} fiches chargées ({total} au total)", {
-                count: products.length,
-                total: productTotal,
-            }),
+            value: String(overview?.activeProducts??"—"),
+            sub: t("Catalogue complet"),
             icon: ShoppingBag,
         },
     ];
-    const stock = inventoryVariants(products);
     const tasks = [
-        { label: "Commandes à confirmer", count: summary.pending, icon: RefreshCw, open: () => onOrders("PENDING") },
-        { label: "Commandes à expédier", count: orders.filter((order) => order.status === "CONFIRMED").length,
+        { label: "Commandes à confirmer", count: overview?.pending??"—", icon: RefreshCw, open: () => onOrders("PENDING") },
+        { label: "Commandes à expédier", count: overview?.confirmed??"—",
             icon: Truck, open: () => onOrders("CONFIRMED") },
-        { label: "Variantes en stock faible", count: stock.filter(({ variant }) => inventoryStatus(variant.stock) === "LOW").length,
+        { label: "Variantes en stock faible", count: overview?.low??"—",
             icon: Boxes, open: () => onInventory("LOW") },
-        { label: "Variantes en rupture", count: stock.filter(({ variant }) => inventoryStatus(variant.stock) === "OUT").length,
+        { label: "Variantes en rupture", count: overview?.out??"—",
             icon: ShoppingBag, open: () => onInventory("OUT") },
     ];
     return (
@@ -119,9 +100,8 @@ export function OverviewTab({
                         </button>
                     ))}
                 </div>
-                {(orders.length < orderTotal || products.length < productTotal) && (
-                    <p className="admin-scope">{t("Ces compteurs portent sur les commandes et produits chargés.")}</p>
-                )}
+                {overviewError && <p role="alert">{t("Les indicateurs globaux n’ont pas pu être actualisés. Les derniers chiffres reçus sont conservés.")}</p>}
+
             </section>
             <div className="admin-kpi-grid">
                 {cards.map(({ label, value, sub, icon: Icon }) => (
@@ -167,13 +147,7 @@ export function OverviewTab({
                         </div>
                     ))}
                 </div>
-                <p className="admin-scope">
-                    {t("Calculé sur les ")}
-                    {orders.length}
-                    {t(
-                        " commandes chargées, toutes situations confondues. Les annulations restent dans l’activité; elles sont exclues du montant livré.",
-                    )}
-                </p>
+                <p className="admin-scope">{t("Historique complet hors corbeille. Les annulations restent dans l’activité ; elles sont exclues du montant livré.")}</p>
             </section>
             <section className="admin-panel">
                 <div className="admin-panel-heading">

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import {
+    canonicalProductReference,
     catalogSectionKeys,
     catalogColorValues,
     catalogSections,
@@ -111,6 +112,7 @@ const literalLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 async function list(queryInput: unknown, admin: boolean) {
     const query = paginationSchema
         .extend({
+            reference: z.string().max(32).transform(canonicalProductReference).pipe(z.string()).optional(),
             category: slugSchema.optional(),
             section: z.enum(catalogSectionKeys).optional(),
             status: z.enum(["ACTIVE", "DRAFT", "ARCHIVED"]).optional(),
@@ -163,6 +165,7 @@ async function list(queryInput: unknown, admin: boolean) {
               : query.sort === "name"
                 ? [{ nameFr: "asc" }, { id: "asc" }]
                 : [{ createdAt: "desc" }, { id: "desc" }];
+    if (query.reference) where.reference = query.reference;
     if (admin && query.status) where.status = query.status;
     if (admin && query.ids) where.id = { in: query.ids };
     const categoryFilter = query.section
@@ -177,9 +180,11 @@ async function list(queryInput: unknown, admin: boolean) {
           : undefined;
     if (categoryFilter) where.category = categoryFilter;
     if (query.search)
-        where.OR = ["nameFr", "nameAr", "nameEn"].map((field) => ({
-            [field]: { contains: literalLike(query.search!), mode: "insensitive" },
-        }));
+        where.OR = [
+            ...["nameFr", "nameAr", "nameEn"].map((field) => ({ [field]: { contains: literalLike(query.search!), mode: "insensitive" } })),
+            { reference: { equals: canonicalProductReference(query.search) ?? query.search.toUpperCase() } },
+            { variants: { some: { sku: { equals: literalLike(query.search), mode: "insensitive" } } } },
+        ];
     const [products, total, facets] = await Promise.all([
         prisma.product.findMany({
             where,

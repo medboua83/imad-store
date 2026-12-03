@@ -73,6 +73,7 @@ const result = spawnSync(
         "tests/deskcomm-form.test.ts",
         "tests/checkout-assistance.test.ts",
         "tests/admin-summary.test.ts",
+        "tests/catalogue-operations.test.ts",
         "tests/admin-locale.test.ts",
         "tests/admin-products.test.ts",
         "tests/auto-cutout.test.ts",

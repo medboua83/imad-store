@@ -6,7 +6,7 @@ import { orderTrackingMatches, productVariantImages } from "@imad-store/shared";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { initialOrderListFilters, type OrderListFilters } from "./order-list-context";
-import { ArrowUpRight, Package, RefreshCw, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Package, RefreshCw, Search, X } from "lucide-react";
 import { type AdminOrder, type OrderCalendar, type OrderPeriodDays, getOrderCalendar, updateOrderStatus, trashOrders, syncOrderCarrierStatus, approveOrderCarrierDispatch, closeOrderCarrierIncident } from "@/lib/api";
 import { OrderCarrierStatus } from "./order-carrier-status";
 import { OrderTrash } from "./order-trash";
@@ -48,6 +48,13 @@ export function OrdersTab({
     const { t, locale } = useAdminLocale();
     const canWrite = useAdminPermission("orders.write"), canExport = useAdminPermission("orders.export");
     const [showTrash, setShowTrash] = useState(false);
+    const [secondaryOpen, setSecondaryOpen] = useState(false);
+    useEffect(() => {
+        const desktop = matchMedia("(min-width: 768px)");
+        const update = () => setSecondaryOpen(desktop.matches);
+        update(); desktop.addEventListener("change", update);
+        return () => desktop.removeEventListener("change", update);
+    }, []);
     const [customerHistoryId, setCustomerHistoryId] = useState<string | null>(null);
     const showingCustomerHistory = !!selected && customerHistoryId === selected;
     function openOrder(id: string | null) { setCustomerHistoryId(null); onSelect(id); }
@@ -118,10 +125,10 @@ export function OrdersTab({
     }
     const pagination = (label: string) => pages > 1 && <nav className="admin-inventory-pages order-pagination" aria-label={t(label)}>
         <button type="button" className="admin-button" disabled={page <= 1 || history.loading}
-            onClick={() => changePage(page - 1)}>{t("Page précédente")}</button>
+            onClick={() => changePage(page - 1)}><ChevronLeft className="order-page-icon" aria-hidden="true" size={18}/><span className="order-page-label">{t("Page précédente")}</span></button>
         <span>{t("Page {page} sur {total}", { page, total: pages })}</span>
         <button type="button" className="admin-button" disabled={page >= pages || history.loading}
-            onClick={() => changePage(page + 1)}>{t("Page suivante")}</button>
+            onClick={() => changePage(page + 1)}><span className="order-page-label">{t("Page suivante")}</span><ChevronRight className="order-page-icon" aria-hidden="true" size={18}/></button>
     </nav>;
     useEffect(() => {
         if (!pageNavigation.current || history.loading) return;
@@ -340,6 +347,8 @@ export function OrdersTab({
                     </div>
                 </label>
             </div>
+            <details className="order-secondary-filters" open={secondaryOpen} onToggle={e => setSecondaryOpen(e.currentTarget.open)}>
+                <summary>{t("Tri et livraison")}{sort !== "newest" || tracking !== "ALL" ? t(" · filtres actifs") : ""}</summary>
             <div className="order-filter-controls">
                 <label>
                     {t("Trier par")}
@@ -360,6 +369,7 @@ export function OrdersTab({
                     {tracking === "ATTENTION" && <p>{t("Reports, destinataires injoignables, retours et suivis nécessitant une vérification.")}</p>}
                 </div>
             </div>
+            </details>
             <div className="order-quick-filters" aria-label={t("Filtrer par statut")}>
                 {[["ALL", "Toutes"], ...Object.entries(statusLabels)].map(([key, label]) => (
                     <button

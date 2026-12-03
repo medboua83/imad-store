@@ -1,3 +1,4 @@
+import { catalogueOperationsRead } from "./catalogue-operations-fixture";
 import { expect, test, type Page } from "@playwright/test";
 
 const category = {
@@ -68,6 +69,7 @@ for (const width of [390, 1440]) {
                 writes.push(pathname);
                 return route.fulfill({ status: 405 });
             }
+            if (await catalogueOperationsRead(route, [lowProduct, otherProduct], [order, {...order,status:"CONFIRMED"}])) return;
             const data = pathname === "/api/products/admin/catalog"
                 ? [lowProduct, otherProduct]
                 : pathname === "/api/categories"

@@ -1,3 +1,7 @@
+## Références et opérations globales — candidat 3 décembre 2026
+
+Référence produit permanente P-000001 distincte du SKU, migration additive et immutabilité PostgreSQL ; lien /p/<référence> après renommage, affichage fiche/cartes/admin et recherche référence/SKU littérale. Inventaire paginé côté serveur, compteurs globaux de la vue d’ensemble respectant les permissions et tri/livraison repliés sur téléphone. Aucun paiement, stock, photo, commande ou envoi modifié par les nouvelles lectures. Migration à sauvegarder et tester avant activation ; ne jamais effacer les références déjà diffusées au retour de code. Guide CATALOGUE_OPERATIONS.md. Tests, aperçu et publication doivent être attestés séparément. L’automatisation DATA reste en pause ; messagerie Meta et portail support non inclus.
+
 ## Détourage sous service protégé — correctif du 1 décembre 2026
 
 Le test d’une photo sans cache dans le dashboard réel révèle le cache hors ReadWritePaths et la limite mémoire de 2 Gio du service web. Les recettes précédentes hors unité et les photos déjà en cache ne prouvaient pas ce parcours. Correctif candidat : calcul dans un service dédié sous le même utilisateur, socket Unix 0600 dans un cache privé déjà autorisé au service web, plafond séparé de 8 Gio/2 CPU. Production Linux sans socket : détourage indisponible, aucun calcul direct dans le processus web. Photos publiées, données commerciales et autres champs du contenu conservés. Guide docs/AUTO_CUTOUT.md ; preuves privées outputs/auto-cutout-20261201/real-test.
