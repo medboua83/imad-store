@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { Product } from "../../apps/web/src/lib/api";
-import { inventoryStatus, inventoryVariants } from "../../apps/web/app/admin/product-utils";
+import { inventoryStatus, inventoryVariants, stockMatches, stockSummary } from "../../apps/web/app/admin/product-utils";
+import { canonicalProductReference } from "@imad-store/shared";
 import { matchesCatalogueSearch } from "../../apps/web/app/admin/catalogue-search";
 /** Read-only contract adapter for existing UI fixtures after server pagination was introduced. */
 export async function catalogueOperationsRead(
@@ -11,6 +12,17 @@ export async function catalogueOperationsRead(
   const req = route.request(),
     url = new URL(req.url());
   if (req.method() !== "GET") return false;
+  if (url.pathname === "/api/products/admin/search") {
+    const search=url.searchParams.get("search")??"", publication=url.searchParams.get("publication")??"ALL";
+    const sort=url.searchParams.get("sort")??"recent",stock=url.searchParams.get("stock")??"ALL";
+    const labels=(p:Product)=>[p.nameFr,p.nameAr,p.nameEn,p.slug,p.reference,p.category.nameFr,p.category.nameAr,p.category.nameEn];
+    const rows=products.filter(p=>(publication==="ALL"||p.status===publication)&&stockMatches(p,stock)&&
+      (canonicalProductReference(search)===p.reference&&!!p.reference||matchesCatalogueSearch(labels(p),search)||p.variants.some(v=>matchesCatalogueSearch([...labels(p),v.sku,v.size,v.color,v.colorNameFr,v.colorNameAr,v.colorNameEn],search))))
+      .slice().sort((a,b)=>sort==="name"?a.nameFr.localeCompare(b.nameFr,"fr"):sort==="stock"?a.variants.reduce((n,v)=>n+v.stock,0)-b.variants.reduce((n,v)=>n+v.stock,0):0);
+    const total=rows.length,totalPages=Math.max(1,Math.ceil(total/24)),page=Math.min(Number(url.searchParams.get("page")??1),totalPages);
+    await route.fulfill({json:{success:true,data:rows.slice((page-1)*24,page*24),total,totalPages,page,pageSize:24,summary:stockSummary(products)}});
+    return true;
+  }
   if (url.pathname === "/api/products/admin/inventory") {
     const search = url.searchParams.get("search") ?? "",
       stock = url.searchParams.get("stock") ?? "ALL";

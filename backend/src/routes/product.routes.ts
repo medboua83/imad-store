@@ -13,6 +13,7 @@ import {
 import { authenticate, requirePermission } from "../middleware/auth.middleware";
 
 import { inventory, overview } from "../controllers/operations-summary.controller";
+import { catalogueSearch } from "../controllers/catalogue-search.controller";
 
 export const productRoutes: IRouter = Router();
 productRoutes.param("id", validateObjectId);
@@ -20,6 +21,7 @@ productRoutes.param("id", validateObjectId);
 // Public
 productRoutes.get("/", getProducts);
 productRoutes.get("/admin/inventory", authenticate, requirePermission("catalogue.manage", "content.manage"), inventory);
+productRoutes.get("/admin/search", authenticate, requirePermission("catalogue.manage", "content.manage"), catalogueSearch);
 productRoutes.get("/admin/overview", authenticate, requirePermission("orders.read", "catalogue.manage", "content.manage"), overview);
 productRoutes.get("/admin/by-id/:id", authenticate, requirePermission("catalogue.manage", "content.manage"), async (req, res) => {
     const { prisma } = await import("../lib/prisma");
