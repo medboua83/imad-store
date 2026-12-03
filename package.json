@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "tinyglobby": "file:./packages/glob-compat",
+    "tar": "file:./packages/tar-compat",
     "@playwright/test": "1.56.1",
     "@types/supertest": "^6.0.3",
     "autoprefixer": "^10.4.17",
@@ -63,6 +64,7 @@
     "qs": "6.16.1",
     "source-map-js": "1.2.2",
     "brace-expansion@^1.1.7": "1.1.21",
-    "brace-expansion@^2.0.1": "2.1.7"
+    "brace-expansion@^2.0.1": "2.1.7",
+    "tar": "$tar"
   }
 }

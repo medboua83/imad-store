@@ -40,6 +40,32 @@ test("node-gyp file discovery remains compatible with the safe matcher", async (
   );
   assert.throws(() => globSync("**/*", { cwd: directory, unreviewedOption: true }), /Unsupported/);
 });
+test("node-gyp header extraction remains compatible with patched tar", async () => {
+  const tar = nativeRequire("tar");
+  const { pipeline } = require("node:stream/promises");
+  const archive = path.join(directory, "headers.tgz");
+  const modern = createRequire(require.resolve("tar/package.json"))("tar-modern");
+  write("node-headers/include/node/node.h", "fixture header");
+  write("node-headers/README", "excluded");
+  await modern.create({ cwd: directory, file: archive, gzip: true }, ["node-headers"]);
+  for (const streamed of [false, true]) {
+    const destination = path.join(directory, streamed ? "streamed" : "file");
+    fs.mkdirSync(destination);
+    const options = { cwd: destination, strip: 1, filter: (name) => name.endsWith(".h") };
+    if (streamed) await pipeline(fs.createReadStream(archive), tar.extract(options));
+    else await tar.extract({ ...options, file: archive });
+    assert.equal(fs.readFileSync(path.join(destination, "include/node/node.h"), "utf8"), "fixture header");
+    assert.equal(fs.existsSync(path.join(destination, "README")), false);
+  }
+});
+test("header extraction propagates download and malformed-archive failures", async () => {
+  const { pipeline } = require("node:stream/promises");
+  const { Readable } = require("node:stream");
+  const tar = nativeRequire("tar");
+  const brokenDownload = Readable.from((async function* () { throw new Error("fixture download interrupted"); })());
+  await assert.rejects(pipeline(brokenDownload, tar.extract({ cwd: directory })), /fixture download interrupted/);
+  await assert.rejects(pipeline(Readable.from([Buffer.from("invalid archive")]), tar.extract({ cwd: directory, strict: true })));
+});
 test("TypeScript project discovery excludes node_modules and provides real type services", () => {
   const lintRequire = createRequire(
     require.resolve("typescript-eslint", { paths: [path.join(__dirname, "../apps/web")] }),
@@ -80,6 +106,7 @@ test("the lockfile removes vulnerable matcher and unused email SDK and pins corr
   const resend = lock.packages["node_modules/resend"];
   if (resend) assert.ok(semver.gte(resend.version, "6.38.1"));
   assert.ok(semver.gte(lock.packages["node_modules/next"].version, "16.4.6"));
+  assert.ok(semver.gte(lock.packages["node_modules/tar-modern"].version, "8.1.0"));
   for (const [name, entry] of Object.entries(lock.packages)) {
     if (/(^|\/)cross-spawn$/.test(name)) {
       // GHSA-ghv9-86vm-4v8m: protect Windows installer/build users as well.

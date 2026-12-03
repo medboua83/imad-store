@@ -29,3 +29,7 @@ Le tri et le suivi de livraison sont regroupés dans « Tri et livraison », rep
 `tests/catalogue-operations.test.ts` utilise exclusivement une base jetable : 151 fiches, plus de 200 commandes, recherche hors première page, doublons de référence refusés, renommage, caractères spéciaux, droits séparés, compteurs globaux et migration d’une base déjà remplie. Les prix, photos, stock, paiements et files sont comparés avant/après la migration. La recette de livraison vérifie le fonctionnement avec le rôle applicatif limité.
 
 L’automatisation Instagram/Facebook et le portail super-admin restent des lots distincts : ce changement ne les annonce pas comme disponibles. Les sauvegardes automatiques DATA restent en pause.
+
+## Dépendances de compilation
+
+Le contrôle GitHub du 3 décembre a signalé `tar` 7.5.22, utilisé par node-gyp. La résolution est maintenant épinglée sur node-tar 8.1.0, avec un adaptateur limité aux deux formes d’extraction des en-têtes employées par node-gyp (fichier et téléchargement en flux). Les tests couvrent les filtres, le retrait du premier répertoire et la propagation des erreurs de téléchargement et d’archive. L’extraction et sa validation restent effectuées par node-tar. Node.js 22 minimum reste requis. Aucune dépendance d’exécution de la boutique n’est mise à niveau.
