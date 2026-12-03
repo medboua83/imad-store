@@ -1,3 +1,6 @@
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
 -- Stable product references, independent of names, slugs and variant SKUs.
 CREATE SEQUENCE "product_reference_seq";
 ALTER TABLE "products" ADD COLUMN "reference" TEXT;
@@ -19,3 +22,5 @@ DO $$ DECLARE entry record; BEGIN
  FOR entry IN SELECT DISTINCT r.rolname FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE c.oid='products'::regclass AND a.privilege_type='INSERT'
  LOOP EXECUTE format('GRANT USAGE ON SEQUENCE product_reference_seq TO %I', entry.rolname); END LOOP;
 END $$;
+
+COMMIT;

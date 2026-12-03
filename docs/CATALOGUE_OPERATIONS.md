@@ -10,7 +10,7 @@ Les cartes, la fiche et le résumé d’édition affichent la référence. Le pa
 
 La recherche publique accepte la référence, y compris sa casse et ses chiffres arabes, et un SKU complet. Les caractères `%` et `_` d’un SKU sont littéraux. Le filtre exact `reference` est séparé de la recherche par nom pour éviter une collision entre une référence et le nom d’un autre produit.
 
-La migration `20261203100000_product_references` est additive. Elle préserve les droits d’insertion des rôles applicatifs existants en leur accordant l’usage de la nouvelle séquence. Le kit neuf inclut ce droit dans `runtime-permissions.sql`. Ne jamais appliquer le script de permissions initiales à une boutique remplie. Sauvegarder la version et la base avant migration ; une ancienne version reste compatible avec la colonne supplémentaire. Ne pas supprimer les références déjà communiquées aux clientes lors d’un retour de code.
+La migration `20261203100000_product_references` est additive et transactionnelle. Un verrou indisponible pendant cinq secondes ou une opération dépassant une minute arrête la migration sans laisser un schéma intermédiaire. Elle préserve les droits d’insertion des rôles applicatifs existants en leur accordant l’usage de la nouvelle séquence. Le kit neuf inclut ce droit dans `runtime-permissions.sql`. Ne jamais appliquer le script de permissions initiales à une boutique remplie. Sauvegarder la version et la base avant migration ; une ancienne version reste compatible avec la colonne supplémentaire. Ne pas supprimer les références déjà communiquées aux clientes lors d’un retour de code.
 
 ## Stock et vue d’ensemble
 
