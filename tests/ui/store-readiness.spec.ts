@@ -96,7 +96,7 @@ for(const width of [390,1440])test(`SMTP shortcut reaches the mail settings ${wi
  await page.setViewportSize({width,height:900});const c=await fixture(context);await page.goto('/admin?tab=commerce#store-readiness');
  await page.locator('#store-readiness').getByRole('link',{name:'Ouvrir le réglage — Connexion SMTP enregistrée'}).click();
  await expect(page).toHaveURL(/\/admin\?tab=mail$/);await expect(page.getByRole('heading',{name:'E-mails et SMTP',exact:true})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Gmail SMTP',exact:true})).toBeVisible();expect(c.writes).toEqual([]);
+ await expect(page.getByRole('heading',{name:'E-mails SMTP',exact:true})).toBeVisible();expect(c.writes).toEqual([]);
 });
 test('All satisfied checks remain accessible without an empty action list',async({page,context})=>{
  const c=await fixture(context);c.allReady=true;await page.goto('/admin?tab=commerce#store-readiness');const section=page.locator('#store-readiness');
