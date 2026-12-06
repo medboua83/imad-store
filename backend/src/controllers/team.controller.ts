@@ -22,7 +22,7 @@ function validPermissions(role: string, permissions: string[]) {
 }
 async function mailReady() {
     const cfg = await prisma.gmailConfig.findUnique({ where: { id: "gmail" } });
-    if (!cfg?.enabled || !cfg.passwordCiphertext) throw new AppError("Configurez Gmail SMTP avant d’envoyer une invitation.", 409);
+    if (!cfg?.enabled || !cfg.passwordCiphertext) throw new AppError("Configurez l’envoi SMTP avant d’envoyer une invitation.", 409);
 }
 export async function listTeam(req: AuthRequest, res: Response) {
     const q = z.object({ page: z.coerce.number().int().min(1).max(1000000).default(1) }).strict().parse(req.query);

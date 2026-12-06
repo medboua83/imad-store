@@ -1,3 +1,7 @@
+## SMTP des e-mails d’accès — candidat du 6 décembre 2026
+
+Prise en charge des serveurs SMTP autorisés par l’exploitant, Gmail conservé par défaut, adresse d’expéditeur identique au compte authentifié et secrets chiffrés. Migration additive smtpHost uniquement ; nouveau secret obligatoire au changement de serveur/adresse. Permissions, confirmation, révision et liens à usage unique existants conservés. Guide ACCESS_SMTP.md. Ne pas activer Mailu avant validation de son relais sortant et test de réception réel. Preuves privées outputs/mailu-access-20261206 ; aucune validation SES ou publication déduite du seul code.
+
 ## Recherche globale de la gestion Produits — candidat du 3 décembre 2026
 
 Extension du socle publié PR #202 : pagination 24 fiches et recherche/filtres sur toutes les fiches quand le catalogue dépasse la lecture initiale de 100. Compteurs globaux indépendants des filtres, variantes recherchées ensemble, conservation des brouillons, erreurs sans faux zéro et réponses obsolètes ignorées. Aucune migration, dépendance ou écriture commerciale. Guide CATALOGUE_OPERATIONS.md ; preuves privées outputs/admin-catalogue-global-20261203. Tester puis attester la révision exacte avant publication. L’automatisation DATA reste en pause.
