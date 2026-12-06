@@ -126,7 +126,7 @@ test('The reset secret stays out of HTTP URLs, matching passwords are required a
 test('Arabic SMTP settings remain readable on mobile with masked credentials', async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 900 }); await fixture(page, 'ADMIN', [], 'ar');
     await page.goto('/admin?tab=mail');
-    await expect(page.locator('#gmail-smtp-settings').getByRole('heading')).toContainText('E-mails SMTP');
+    await expect(page.locator('#gmail-smtp-settings').getByRole('heading')).toContainText('البريد الإلكتروني SMTP');
     await expect(page.getByLabel('كلمة مرور التطبيق من Google', { exact: true })).toHaveAttribute('type','password');
     await page.screenshot({ path: info.outputPath('gmail-arabic-mobile.png') });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -151,7 +151,7 @@ test('Changing accounts in another tab clears the previous private data and repl
 for (const width of [390,1440]) test(`Mailu SMTP preserves a mailbox password and the sender selection at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:900}); const f=await fixture(page);
     await page.goto('/admin?tab=mail'); const panel=page.locator('#gmail-smtp-settings');
-    await panel.getByLabel('Serveur SMTP',{exact:true}).selectOption('mail.fixture.example');
+    await panel.getByRole('combobox',{name:'Serveur SMTP',exact:true}).selectOption('mail.fixture.example');
     await panel.getByLabel('Adresse e-mail d’envoi').fill('noreply@fixture.example');
     await panel.getByLabel('Mot de passe de la boîte e-mail',{exact:true}).fill('Fictitious mailbox secret !');
     await panel.getByLabel('Activer l’envoi des e-mails').check();
