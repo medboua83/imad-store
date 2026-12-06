@@ -362,7 +362,7 @@ export const recoverAdminMfa = async (email: string, password: string, code: str
 });
 
 export interface GmailSettings {
-    enabled: boolean; gmailUser: string; host: string; port: 465 | 587; hasPassword: boolean; revision: number;
+    enabled: boolean; gmailUser: string; host: string; allowedHosts?: string[]; port: 465 | 587; hasPassword: boolean; revision: number;
 }
 export interface TeamUser {
     id: string; email: string; firstName: string; lastName: string; role: "ADMIN" | "STAFF";
@@ -370,7 +370,7 @@ export interface TeamUser {
     mailState?: string | null;
 }
 export const readGmailSettings = async () => (await api.get<{ data: GmailSettings }>("/team/gmail")).data.data;
-export const saveGmailSettings = async (body: Omit<GmailSettings, "host" | "hasPassword"> & { appPassword: string; clearPassword: boolean; currentPassword: string }) =>
+export const saveGmailSettings = async (body: Omit<GmailSettings, "allowedHosts" | "hasPassword"> & { appPassword: string; clearPassword: boolean; currentPassword: string }) =>
     (await api.put<{ data: GmailSettings }>("/team/gmail", body, { timeout: 30000 })).data.data;
 export const verifyGmailSettings = async () => (await api.post("/team/gmail/test", {}, { timeout: 30000 })).data;
 export const listTeamUsers = async (page: number, signal?: AbortSignal) =>

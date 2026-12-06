@@ -105,6 +105,7 @@ model GmailConfig {
   id String @id @default("gmail")
   enabled Boolean @default(false)
   gmailUser String
+  smtpHost String @default("smtp.gmail.com")
   port Int @default(465)
   passwordCiphertext String?
   revision Int @default(1)

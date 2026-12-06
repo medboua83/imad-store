@@ -3,7 +3,7 @@ const ownerId = '123456789012345678901234';
 const fakeToken = (role = 'ADMIN', permissions: string[] = []) => 'fixture.' + Buffer.from(JSON.stringify({ id: ownerId, role, permissions })).toString('base64url') + '.fixture';
 async function fixture(page: Page, role = 'ADMIN', permissions: string[] = [], locale = 'fr') {
     const calls: { method: string; path: string; body: any }[] = [];
-    const cfg = { gmailUser: 'owner@example.invalid', enabled: false, host: 'smtp.gmail.com', port: 465, hasPassword: false, revision: 0 };
+    const cfg = { gmailUser: 'owner@example.invalid', enabled: false, host: 'smtp.gmail.com', allowedHosts: ['smtp.gmail.com', 'mail.fixture.example'], port: 465, hasPassword: false, revision: 0 };
     const state = { failSave: false, delay: 0, creates: 0 };
     const users = [{ id: ownerId, email: 'owner@example.invalid', firstName: 'Owner', lastName: 'Test', role: 'ADMIN', permissions: [], isActive: true, mustSetPassword: false, createdAt: '2026-11-22T10:00:00Z' }];
     await page.addInitScript(({ token, locale }) => { localStorage.setItem('adminToken', token); localStorage.setItem('imad-admin-language', locale); }, { token: fakeToken(role, permissions), locale });
@@ -14,7 +14,7 @@ async function fixture(page: Page, role = 'ADMIN', permissions: string[] = [], l
             if (method === 'PUT') {
                 if (state.delay) await new Promise(r => setTimeout(r, state.delay));
                 if (state.failSave) return route.fulfill({ status: 400, json: { error: 'Votre mot de passe actuel est incorrect.' } });
-                Object.assign(cfg, { gmailUser: body.gmailUser, enabled: body.enabled, port: body.port, hasPassword: !!body.appPassword || cfg.hasPassword, revision: cfg.revision + 1 });
+                Object.assign(cfg, { host: body.host, gmailUser: body.gmailUser, enabled: body.enabled, port: body.port, hasPassword: !!body.appPassword || cfg.hasPassword, revision: cfg.revision + 1 });
             }
             return route.fulfill({ json: { success: true, data: cfg } });
         }
@@ -37,14 +37,14 @@ async function fixture(page: Page, role = 'ADMIN', permissions: string[] = [], l
 for (const width of [320,390,1440]) test(`Gmail SMTP can be configured with a masked secret and tested without sending email at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 }); const f = await fixture(page);
     await page.goto('/admin?tab=mail');
-    const panel = page.locator('#gmail-smtp-settings'); await expect(panel).toContainText('Gmail SMTP désactivé');
-    await expect(panel.getByLabel('Adresse Gmail d’envoi')).toHaveValue('owner@example.invalid');
+    const panel = page.locator('#gmail-smtp-settings'); await expect(panel).toContainText('Envoi SMTP désactivé');
+    await expect(panel.getByLabel('Adresse e-mail d’envoi')).toHaveValue('owner@example.invalid');
     await panel.getByLabel('Mot de passe d’application Google', { exact: true }).fill('abcdefghijklmnop');
     await panel.getByLabel('Activer l’envoi des e-mails').check();
     await panel.getByLabel('Votre mot de passe actuel pour confirmer').fill('Fictitious-current-password');
     f.state.delay = 200;
-    await panel.getByRole('button', { name: 'Enregistrer Gmail SMTP', exact: true }).dblclick();
-    await expect(panel.getByRole('status')).toContainText('Configuration Gmail enregistrée');
+    await panel.getByRole('button', { name: 'Enregistrer SMTP', exact: true }).dblclick();
+    await expect(panel.getByRole('status')).toContainText('Configuration SMTP enregistrée');
     expect(f.calls.filter(r => r.path === '/api/team/gmail' && r.method === 'PUT')).toHaveLength(1);
     await expect(panel.getByLabel('Mot de passe d’application Google', { exact: true })).toHaveValue('');
     await expect(panel.getByLabel('Votre mot de passe actuel pour confirmer')).toHaveValue('');
@@ -58,13 +58,13 @@ for (const width of [320,390,1440]) test(`Gmail SMTP can be configured with a ma
 test('A failed SMTP save preserves the entered settings, requires fresh confirmation and does not log out the administrator', async ({ page }) => {
     const f = await fixture(page); f.state.failSave = true; await page.goto('/admin?tab=mail');
     const panel = page.locator('#gmail-smtp-settings');
-    await panel.getByLabel('Adresse Gmail d’envoi').fill('new.sender@example.invalid');
+    await panel.getByLabel('Adresse e-mail d’envoi').fill('new.sender@example.invalid');
     await panel.getByLabel('Connexion sécurisée').selectOption('587');
     await panel.getByLabel('Mot de passe d’application Google', { exact: true }).fill('abcdefghijklmnop');
     await panel.getByLabel('Votre mot de passe actuel pour confirmer').fill('wrong');
-    await panel.getByRole('button', { name: 'Enregistrer Gmail SMTP', exact: true }).click();
+    await panel.getByRole('button', { name: 'Enregistrer SMTP', exact: true }).click();
     await expect(panel.getByRole('alert')).toContainText('incorrect');
-    await expect(panel.getByLabel('Adresse Gmail d’envoi')).toHaveValue('new.sender@example.invalid');
+    await expect(panel.getByLabel('Adresse e-mail d’envoi')).toHaveValue('new.sender@example.invalid');
     await expect(panel.getByLabel('Connexion sécurisée')).toHaveValue('587');
     await expect(panel.getByLabel('Votre mot de passe actuel pour confirmer')).toHaveValue('');
     expect(await page.evaluate(() => localStorage.getItem('adminToken'))).not.toBeNull();
@@ -126,7 +126,7 @@ test('The reset secret stays out of HTTP URLs, matching passwords are required a
 test('Arabic SMTP settings remain readable on mobile with masked credentials', async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 900 }); await fixture(page, 'ADMIN', [], 'ar');
     await page.goto('/admin?tab=mail');
-    await expect(page.locator('#gmail-smtp-settings').getByRole('heading')).toContainText('Gmail SMTP');
+    await expect(page.locator('#gmail-smtp-settings').getByRole('heading')).toContainText('البريد الإلكتروني SMTP');
     await expect(page.getByLabel('كلمة مرور التطبيق من Google', { exact: true })).toHaveAttribute('type','password');
     await page.screenshot({ path: info.outputPath('gmail-arabic-mobile.png') });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -146,4 +146,21 @@ test('Changing accounts in another tab clears the previous private data and repl
     await expect(page.getByRole('button', { name: 'Commandes', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'E-mails et SMTP', exact: true })).toHaveCount(0);
     expect(f.calls.slice(previousCalls).some(r => r.path === '/api/orders')).toBe(false);
+});
+
+for (const width of [390,1440]) test(`Mailu SMTP preserves a mailbox password and the sender selection at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:900}); const f=await fixture(page);
+    await page.goto('/admin?tab=mail'); const panel=page.locator('#gmail-smtp-settings');
+    await panel.getByRole('combobox',{name:'Serveur SMTP',exact:true}).selectOption('mail.fixture.example');
+    await panel.getByLabel('Adresse e-mail d’envoi').fill('noreply@fixture.example');
+    await panel.getByLabel('Mot de passe de la boîte e-mail',{exact:true}).fill('Fictitious mailbox secret !');
+    await panel.getByLabel('Activer l’envoi des e-mails').check();
+    await panel.getByLabel('Votre mot de passe actuel pour confirmer').fill('Fictitious-current-password');
+    await panel.getByRole('button',{name:'Enregistrer SMTP',exact:true}).click();
+    await expect(panel.getByRole('status')).toContainText('Configuration SMTP enregistrée');
+    expect(f.cfg.host).toBe('mail.fixture.example');
+    await expect(panel.getByLabel('Mot de passe de la boîte e-mail',{exact:true})).toHaveValue('');
+    await panel.getByRole('button',{name:'Tester la connexion SMTP'}).click();
+    await expect(panel.getByRole('status')).toContainText('Aucun e-mail envoyé');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

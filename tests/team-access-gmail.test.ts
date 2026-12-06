@@ -197,3 +197,51 @@ test("Changing one's password invalidates legacy and current sessions and leaves
     await request(app).post('/api/auth/login').send({ email: owner.email, password: 'Fictitious-Changed-Password-2026' }).expect(200);
     assert.equal(await commerceSnapshot(), commerce);
 });
+
+
+test("Mailu SMTP only uses operator-approved hosts, requires a new credential on a host change and preserves mailbox password bytes", async () => {
+    const previous=process.env.IMAD_SMTP_ALLOWED_HOSTS;
+    process.env.IMAD_SMTP_ALLOWED_HOSTS='mail.fixture.example';
+    const cfg=await p.gmailConfig.findUnique({where:{id:'gmail'}});
+    const smtpOwner=await p.user.create({data:{email:'smtp-owner@example.invalid',firstName:'SMTP',lastName:'Test',role:'ADMIN',passwordHash:await bcrypt.hash(pwd,10)}});
+    const auth=bearer(access(smtpOwner));
+    const payload={enabled:true,gmailUser:'noreply@fixture.example',host:'mail.fixture.example',port:465,appPassword:' Fictitious-Mailbox-password ! ',revision:cfg.revision,currentPassword:pwd};
+    const nodemailer=require('nodemailer'),original=nodemailer.createTransport;
+    const transports:any[]=[], messages:any[]=[];
+    nodemailer.createTransport=(o:any)=>{transports.push(o);return {sendMail:async (m:any)=>{messages.push(m);return {};},verify:async()=>true,close:()=>{}}};
+    try {
+        await request(app).put('/api/team/gmail').set(auth).send({...payload,host:'127.0.0.1'}).expect(400);
+        await request(app).put('/api/team/gmail').set(auth).send({...payload,host:'unapproved.example'}).expect(400);
+        await request(app).put('/api/team/gmail').set(auth).send({...payload,appPassword:''}).expect(400);
+        const r=await request(app).put('/api/team/gmail').set(auth).send(payload).expect(200);
+        assert.equal(r.body.data.host,'mail.fixture.example');
+        assert.deepEqual(r.body.data.allowedHosts,['smtp.gmail.com','mail.fixture.example']);
+        assert.equal(JSON.stringify(r.body).includes(payload.appPassword),false);
+        const saved=await p.gmailConfig.findUnique({where:{id:'gmail'}});
+        assert.equal(decryptDeskcommValue(saved.passwordCiphertext),payload.appPassword);
+        await request(app).post('/api/team/gmail/test').set(auth).send({}).expect(200);
+        assert.equal(transports[0].host,'mail.fixture.example');
+        assert.equal(transports[0].tls.servername,'mail.fixture.example');
+        assert.equal(transports[0].secure,true); assert.equal(transports[0].requireTLS,true);
+        assert.equal(transports[0].auth.pass,payload.appPassword); assert.equal(messages.length,0);
+        const {sendAccessMail}=await import('../backend/src/lib/gmail-smtp');
+        const site=process.env.SITE_URL; process.env.SITE_URL='https://fixture-store.example.invalid';
+        try {await sendAccessMail('recipient@example.invalid','token-test','INVITE',resetHash('token-test'));}
+        finally {if(site===undefined)delete process.env.SITE_URL;else process.env.SITE_URL=site;}
+        assert.equal(messages[0].from.address,'noreply@fixture.example');
+        assert.ok(messages[0].subject.startsWith('Votre accès')); assert.equal(messages[0].text.includes(payload.appPassword),false);
+        await request(app).post('/api/team').set(auth).send({email:'smtp-invite@example.invalid',firstName:'Mail',lastName:'Test',role:'STAFF',permissions:['orders.read'],currentPassword:pwd}).expect(201);
+        await processAccessMail(); await processAccessMail();
+        const invitations=messages.filter(m=>m.to==='smtp-invite@example.invalid');
+        assert.equal(invitations.length,1); assert.equal(invitations[0].from.address,'noreply@fixture.example');
+        const beforeReject=transports.length;
+        delete process.env.IMAD_SMTP_ALLOWED_HOSTS;
+        await assert.rejects(()=>sendAccessMail('recipient@example.invalid','token-test','RESET',resetHash('token-test')));
+        assert.equal(transports.length,beforeReject);
+    }finally{
+        nodemailer.createTransport=original;
+        if(previous===undefined)delete process.env.IMAD_SMTP_ALLOWED_HOSTS;else process.env.IMAD_SMTP_ALLOWED_HOSTS=previous;
+        await p.gmailConfig.update({where:{id:'gmail'},data:{smtpHost:cfg.smtpHost,gmailUser:cfg.gmailUser,port:cfg.port,passwordCiphertext:cfg.passwordCiphertext,enabled:cfg.enabled,revision:cfg.revision}});
+    }
+    assert.equal(await commerceSnapshot(),commerce);
+});

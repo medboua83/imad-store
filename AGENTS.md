@@ -1,3 +1,7 @@
+## SMTP des e-mails d’accès — candidat du 6 décembre 2026
+
+Prise en charge des serveurs SMTP autorisés par l’exploitant, Gmail conservé par défaut, adresse d’expéditeur identique au compte authentifié et secrets chiffrés. Migration additive smtpHost uniquement ; nouveau secret obligatoire au changement de serveur/adresse. Permissions, confirmation, révision et liens à usage unique existants conservés. Guide ACCESS_SMTP.md. Ne pas activer Mailu avant validation de son relais sortant et test de réception réel. Preuves privées outputs/mailu-access-20261206 ; aucune validation SES ou publication déduite du seul code.
+
 ## Finition mobile et prix — 26 novembre 2026
 
 Candidat : contexte Femme/Homme conservé après effacement des critères, titre compact sur mobile, disponibilité explicitement libellée et contrôles tactiles à 320 px. Prix publics harmonisés par un formateur d’affichage seul ; ne pas localiser les nombres d’API, de paiements, de champs numériques ou des événements Meta. Statistiques : parcours détaillé repliable, réponses incomplètes rejetées, dernière lecture de même période conservée après échec. Photos et palette actuelles conservées, aucune migration ou modification de données commerciales. Guide docs/STOREFRONT_DISPLAY.md ; recettes/publication privées suivies dans outputs/mobile-delivery-finish-20261126. L’existence des fonctions ne vaut pas validation des e-mails réels, d’un coffre indépendant, des informations juridiques ou d’un vrai téléphone.
