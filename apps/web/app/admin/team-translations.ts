@@ -1,4 +1,11 @@
 export const teamArabic: Record<string, string> = {
+    "Configurez et activez l’envoi SMTP.": "اضبطوا إعدادات SMTP وفعّلوا الإرسال.",
+    "La connexion SMTP doit être reconfigurée.": "يجب إعادة ضبط اتصال SMTP.",
+    "Connexion SMTP impossible. Vérifiez l’adresse, le mot de passe et le serveur SMTP.": "تعذر الاتصال. تحققوا من العنوان وكلمة المرور وخادم SMTP.",
+    "Ce serveur SMTP n’est pas autorisé pour cette boutique.": "خادم SMTP هذا غير مسموح به لهذا المتجر.",
+    "Renseignez un nouveau mot de passe SMTP pour cette adresse ou ce serveur.": "أدخلوا كلمة مرور SMTP جديدة لهذا العنوان أو الخادم.",
+    "Renseignez le mot de passe SMTP avant d’activer l’envoi.": "أدخلوا كلمة مرور SMTP قبل تفعيل الإرسال.",
+    "Configurez l’envoi SMTP avant d’envoyer une invitation.": "اضبطوا إرسال SMTP قبل إرسال الدعوة.",
     "E-mails SMTP": "البريد الإلكتروني SMTP",
     "Adresse e-mail d’envoi": "عنوان البريد الإلكتروني المرسِل",
     "Envoi SMTP activé": "إرسال البريد مفعّل",
