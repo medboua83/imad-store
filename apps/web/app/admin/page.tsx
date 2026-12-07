@@ -88,6 +88,7 @@ const TeamTab = dynamic(() => import("./team-tab"), { loading: PendingView });
 const GmailSettingsPanel = dynamic(() => import("./gmail-settings"), { loading: PendingView });
 const PosTab = dynamic(() => import("./pos-tab"), { loading: PendingView });
 const AccountTab = dynamic(() => import("./account-tab"), { loading: PendingView });
+const SupportTab = dynamic(() => import("./support-tab"), { loading: PendingView });
 type Tab =
     | "overview"
     | "orders"
@@ -98,7 +99,7 @@ type Tab =
     | "deskcomm"
     | "notifications"
     | "analytics" | "media"
-    | "commerce" | "pos" | "team" | "mail" | "account";
+    | "commerce" | "pos" | "team" | "mail" | "account" | "support";
 type Notice = { id: string; title: string; message: string; read: boolean; createdAt: string };
 const sections = [
     {
@@ -166,6 +167,7 @@ const sections = [
     { id: "team" as Tab, label: "Équipe et accès", description: "Les comptes et les permissions de votre équipe.", icon: Settings2 },
     { id: "mail" as Tab, label: "E-mails et SMTP", description: "Invitations et récupération des mots de passe.", icon: Settings2 },
     { id: "account" as Tab, label: "Mon compte", description: "Protégez votre accès à la boutique.", icon: Settings2 },
+    { id: "support" as Tab, label: "Accès de support", description: "Autorisez et suivez les interventions techniques.", icon: Settings2 },
 ];
 function tabFromLocation(): Tab {
     const values = new URLSearchParams(window.location.search).getAll("tab");
@@ -839,6 +841,7 @@ export default function AdminPage() {
                             {activeTab === "team" && <TeamTab />}
                             {activeTab === "mail" && <GmailSettingsPanel />}
                             {activeTab === "account" && <AccountTab />}
+                            {activeTab === "support" && <SupportTab />}
                             {activeTab === "orders" && (
                                 <OrdersTab
                                     orders={orders}

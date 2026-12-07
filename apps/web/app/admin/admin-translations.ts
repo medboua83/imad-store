@@ -1,5 +1,6 @@
 import { posArabic } from "./pos-translations";
 import { teamArabic } from "./team-translations";
+import { supportArabic } from "./support-translations";
 export const adminArabic: Record<string, string> = {
     "Recherche dans toutes les variantes des produits en vente.": "البحث في جميع خيارات المنتجات المعروضة للبيع.",
     "Actualisation du stock…": "جار تحديث المخزون…",
@@ -249,6 +250,7 @@ export const adminArabic: Record<string, string> = {
     "Numéro sur liste noire — envoi Olivraison manuel": "الرقم في القائمة السوداء — إرسال يدوي إلى Olivraison",
     "Ce numéro est sur liste noire. Autoriser uniquement l’envoi de la commande #{reference} à Olivraison ? Cette validation ne débloque pas ses autres commandes.": "هذا الرقم في القائمة السوداء. هل تسمحون فقط بإرسال الطلب #{reference} إلى Olivraison؟ لا تشمل هذه الموافقة طلباته الأخرى.",
     ...teamArabic,
+    ...supportArabic,
     ...posArabic,
     "Validation de l’envoi Olivraison": "الموافقة على الإرسال إلى Olivraison",
     "Validation requise avant Olivraison": "الموافقة مطلوبة قبل الإرسال إلى Olivraison",

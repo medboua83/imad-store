@@ -1,0 +1,34 @@
+# Adapt paths and install only after isolated acceptance and private provisioning.
+[Unit]
+Description=Independent merchant operator portal
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=imadoperator
+Group=imadoperator
+WorkingDirectory=/srv/imad-operator/current
+ExecStart=/usr/bin/node /srv/imad-operator/current/scripts/run-operator.cjs /etc/imad-operator/operator.env start
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+InaccessiblePaths=-/etc/imadmode -/srv/imadmode -/srv/mailu
+MemoryMax=1G
+CPUQuota=100%
+TasksMax=128
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

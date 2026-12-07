@@ -1,3 +1,9 @@
+## Portail opérateur séparé — candidat du 7 décembre 2026
+
+Processus, base PostgreSQL, comptes et clés dédiés ; aucun accès universel aux boutiques. Profils privés hors code, rôle SQL sans écriture commerciale, bootstrap sur base vide et MFA obligatoire. Le marchand admin vérifie une demande nominative signée de cinq minutes, choisit diagnostics/catalogue/états des commandes et 15/30/60 minutes, décrit le motif et confirme avec mot de passe et MFA. Jeton aléatoire hashé côté boutique et chiffré côté portail ; preuves signées courtes non rejouables, lecture seule, limites réseau/TLS et liste d’origines autorisées. Révocation transactionnelle et historique en ajout seulement. Aucun contact client ni montant transmis, aucune écriture sur commande/paiement/stock/colis.
+
+Migration additive 20261207140000_operator_support et droits nouveaux nécessaires avant activation du code. Guide docs/OPERATOR_PORTAL.md. Recette entre deux boutiques et un portail sur trois bases fictives passée ; validations UI, CI, domaine, DNS/TLS et mise en service à attester séparément. Aucun compte opérateur, secret MFA copié ni autorisation réelle créé par les tests. L’automatisation DATA reste en pause. Preuves privées : outputs/operator-support-20261207.
+
 ## Installation de boutiques clientes — 7 décembre 2026
 
 Le lanceur de profils privés refuse, avant toute commande enfant ou connexion, les identifiants PostgreSQL absents et le mot de passe provisoire CHANGE_ME (y compris encodé), ainsi qu’un SITE_URL différent de l’origine HTTPS CORS_ORIGIN. Les profils générés restent des brouillons jusqu’à leur adaptation ; le lanceur exige une authentification PostgreSQL explicite par utilisateur/mot de passe. La maintenance par socket Unix reste hors de ce lanceur. Les installations autonomes et CRM conservent leurs identités, clés et stockage séparés.

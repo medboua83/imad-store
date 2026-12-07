@@ -19,6 +19,8 @@ export function storeIdentity() {
 
 /** This application is one company per deployment, never a shared tenant database. */
 export async function assertStoreInstallation() {
+    if (await prisma.operatorInstallation.findUnique({where:{id:"operator"}}))
+        throw new AppError("Cette base est réservée au portail opérateur.",503);
     const identity = storeIdentity();
     if (!identity) {
         if (await prisma.storeInstallation.findUnique({ where: { id: "installation" } }))
@@ -29,6 +31,10 @@ export async function assertStoreInstallation() {
     if (!saved) {
         // Never adopt a copied commerce database as a new company's installation.
         const delegates = [
+            prisma.operatorLink,
+            prisma.supportIdentity,
+            prisma.supportGrant,
+            prisma.supportAudit,
             prisma.user,
             prisma.passwordReset,
             prisma.gmailConfig,

@@ -798,6 +798,34 @@ export const retryOlivraison = async (id: string) => (await api.post(`/integrati
 
 export const deleteOlivraisonConfig = async (): Promise<OlivraisonConfig> => (await api.delete("/integrations/olivraison")).data.data;
 
+export type SupportScope = "diagnostics"|"catalogue"|"orders";
+export type SupportGrant = {id:string;operatorName:string;operatorEmail:string;scopes:SupportScope[];reason:string;createdByName:string;createdAt:string;expiresAt:string;revokedAt:string|null};
+export type SupportSnapshot = {configured:boolean;mfaEnabled:boolean;portal:{id:string;name:string;origin:string;fingerprint:string}|null;grants:SupportGrant[]};
+export type SupportPreview = {request:{operatorName:string;operatorEmail:string;requestId:string;exp:number;storeOrigin:string};portal:{name:string;origin:string;fingerprint:string}};
+export type SupportHistory = {items:{id:string;actorName:string;action:string;resource:string|null;createdAt:string}[];nextCursor:string|null};
+const validSupportDate=(v:unknown)=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+const validSupportId=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{24}$/.test(v);
+const validSupportScopes=(v:unknown)=>Array.isArray(v)&&v.length>0&&v.length<=3&&new Set(v).size===v.length&&v.every(s=>["diagnostics","catalogue","orders"].includes(s));
+function validSupportGrant(g:SupportGrant){return !!g&&validSupportId(g.id)&&validSupportScopes(g.scopes)&&validSupportDate(g.createdAt)&&validSupportDate(g.expiresAt)
+    &&(g.revokedAt===null||validSupportDate(g.revokedAt))&&[g.operatorName,g.operatorEmail,g.reason,g.createdByName].every(v=>typeof v==="string");}
+export async function readSupport():Promise<SupportSnapshot> {
+    const d=(await api.get("/support")).data.data;
+    if(!d||typeof d.configured!=="boolean"||typeof d.mfaEnabled!=="boolean"||!Array.isArray(d.grants)
+        ||d.configured&&(!d.portal||typeof d.portal.origin!=="string"||typeof d.portal.fingerprint!=="string")
+        ||d.grants.some((g:SupportGrant)=>!validSupportGrant(g)))throw new Error("Invalid support response");
+    return d;
+}
+export async function previewSupport(requestCode:string):Promise<SupportPreview>{
+    const d=(await api.post("/support/preview",{requestCode})).data.data;
+    if(!d?.request||typeof d.request.operatorName!=="string"||typeof d.request.operatorEmail!=="string"||!Number.isFinite(d.request.exp)||!d.portal||typeof d.portal.origin!=="string"||typeof d.portal.fingerprint!=="string")throw new Error("Invalid support preview");return d;
+}
+export async function grantSupport(body:{requestCode:string;reason:string;scopes:SupportScope[];durationMinutes:number;currentPassword:string;code:string;confirmed:true}):Promise<{grant:SupportGrant;deliveryCode:string}>{return (await api.post("/support/grants",body)).data.data;}
+export async function revokeSupport(id:string){const d=(await api.post("/support/grants/"+encodeURIComponent(id)+"/revoke",{})).data;if(d?.success!==true)throw new Error("Invalid revoke reply");return d;}
+export async function supportHistory(before?:string):Promise<SupportHistory>{
+    const d=(await api.get("/support/history",{params:before?{before}:undefined})).data.data;
+    if(!d||!Array.isArray(d.items)||!(d.nextCursor===null||validSupportId(d.nextCursor))||d.items.some((r:SupportHistory["items"][number])=>!r||!validSupportId(r.id)||!validSupportDate(r.createdAt)||typeof r.actorName!=="string"||typeof r.action!=="string"||!(r.resource===null||["diagnostics","catalogue","orders"].includes(r.resource))))throw new Error("Invalid support history");return d;
+}
+
 export interface BrandingSnapshot { revision: number; branding: import("@imad-store/shared").StoreBranding }
 function brandingSnapshot(value: BrandingSnapshot): BrandingSnapshot {
     if (!value || !Number.isInteger(value.revision) || value.revision < 0 || !value.branding || typeof value.branding.name !== "string") throw new Error("Invalid identity response");

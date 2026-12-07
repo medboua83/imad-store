@@ -1,0 +1,25 @@
+# Substitute the approved domain and certificate paths. Verify with nginx -t.
+# No merchant configuration, credential, upstream, or advertising tag is reused.
+server {
+    listen 80;
+    server_name operateur.example;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://operateur.example$request_uri; }
+}
+server {
+    listen 443 ssl;
+    server_name operateur.example;
+    ssl_certificate /etc/letsencrypt/live/operateur.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/operateur.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 16k;
+    location / {
+        proxy_pass http://127.0.0.1:3100;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 60s;
+        proxy_redirect off;
+    }
+}

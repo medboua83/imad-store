@@ -1,0 +1,85 @@
+# Portail opérateur et support autorisé
+
+Chaque marchand garde sa propre base PostgreSQL, ses images, son domaine, ses comptes et ses clés. Le portail possède une autre base, d’autres comptes, des clés de session indépendantes et une clé RSA de signature privée. Un administrateur de boutique ne devient pas automatiquement opérateur.
+
+## Fonctions et limites
+
+Le marchand retrouve **Accès de support** dans son dashboard (`/admin?tab=support`), réservé aux administrateurs. L’installation du portail et de sa clé publique n’accorde aucun accès. Chaque intervention demande son consentement explicite, un motif, son mot de passe et un facteur MFA valide. Le code de demande, signé et nominatif, expire après cinq minutes. L’autorisation dure 15, 30 ou 60 minutes au choix et peut être révoquée immédiatement.
+
+| Rubrique | Données consultables en lecture seule |
+| --- | --- |
+| Diagnostic technique | Disponibilité, fraîcheur du reçu de sauvegarde, indicateur d’incident d’envoi |
+| Catalogue et stock | Nombre de produits et références, noms français, publication et quantités des 20 derniers produits |
+| État des commandes | Répartition des statuts et références, dates, statut de commande et statut de paiement des 20 dernières commandes |
+
+Aucun nom, téléphone ou adresse de client, montant, moyen de paiement, secret SMTP ou Meta n’est transmis. Aucun colis, remboursement, envoi de message ou mouvement de stock n’est déclenché. Le portail ne peut pas utiliser l’autorisation sur les API normales de la boutique. Les commandes ne sont pas copiées dans sa base ; elles sont affichées au moment de la lecture. Les accès sont liés à l’opérateur exact et ne sont pas partagés entre les comptes.
+
+Cette première version ne comprend pas la modification à distance, la facturation des marchands, la création automatique de VPS, le SSO, ni la gestion d’une équipe d’opérateurs depuis l’interface. Le premier propriétaire est créé par bootstrap sur une base vide. Ne pas présenter ces fonctions futures comme disponibles.
+
+## Installation séparée
+
+Prérequis : Node 22+, PostgreSQL avec un propriétaire de migrations et un rôle applicatif distinct sans privilège, un domaine HTTPS dédié, un proxy local, des sauvegardes et une procédure de récupération de la clé de signature. Le domaine proposé est `operateur.imadmode.com` ; il doit être confirmé et configuré avant mise en service. Ne pas réutiliser le profil, la base ou les clés d’Imad Mode.
+
+```sh
+npm run operator:create -- 'Console marchands' https://operateur.example /chemin/prive/nouveau-portail
+```
+
+Le dossier doit être neuf et hors du code, avec des droits privés. Le générateur crée :
+
+- `operator.env` : identité, clés de session/chiffrement et configuration ; remplacer les identifiants PostgreSQL provisoires.
+- `operator-signing.pem` : clé privée RSA 3072 bits. Ne jamais la remettre aux marchands ou au navigateur.
+- `merchant-support-policy.json` : identité et **clé publique seulement**, à installer dans chaque boutique approuvée.
+- `INSTALLATION.txt` : séquence de mise en service.
+
+Définir `OPERATOR_ALLOWED_STORE_ORIGINS` avec les origines HTTPS exactes des boutiques approuvées, séparées par virgules, sans chemin ni barre finale. Les adresses privées/réservées, certificats invalides et redirections sont refusés. La réponse DNS IPv4 publique est épinglée et le temps et la taille de réponse sont limités. Les boutiques accessibles uniquement en IPv6 ne sont pas prises en charge par cette version.
+
+Créer une copie privée du profil pour les migrations, visant **la même nouvelle base** avec le compte propriétaire. Ne pas donner ce profil au service applicatif.
+
+```sh
+npm run operator:run -- /chemin/prive/operator-migrate.env migrate
+psql -X -v app_role=role_operateur -f scripts/operator-runtime-permissions.sql
+npm run operator:run -- /chemin/prive/operator.env check
+npm run operator:run -- /chemin/prive/operator.env build
+```
+
+La commande `psql` doit viser explicitement cette base via une configuration privée de connexion, sans afficher ses secrets. Le script de droits est réservé à l’installation initiale **vide**. Il donne l’écriture aux seules tables d’authentification, registre des interventions et historique nécessaire ; aucune écriture commerciale. Appliquer les droits avant de créer le premier compte.
+
+Dans un terminal privé, définir `OPERATOR_BOOTSTRAP_EMAIL` et `OPERATOR_BOOTSTRAP_PASSWORD` (mot de passe choisi par le propriétaire, au moins 16 caractères et au plus 72 octets), lancer puis retirer les variables :
+
+```sh
+npm run operator:run -- /chemin/prive/operator.env admin
+npm run operator:run -- /chemin/prive/operator.env start
+```
+
+Le bootstrap refuse toute base contenant déjà des comptes ou données et ne réinitialise aucun utilisateur. Le service écoute sur `127.0.0.1:3100` par défaut. Le proxy HTTPS doit transmettre l’hôte et le protocole et remplacer les en-têtes de proxy. Utiliser un utilisateur système dédié, accès au seul profil opérateur, aucun profil marchand, aucune clé de migration. Garder les cookies HttpOnly/Secure/SameSite Strict et les en-têtes de sécurité. Ne pas servir la boutique et le portail sous une même origine.
+
+Les modèles `scripts/imad-operator.service.example` et `scripts/operator-nginx.conf.example` préparent un service système cloisonné et un proxy séparé. Ils doivent être adaptés et validés sur la machine cible avant activation ; ils ne configurent ni le DNS ni un certificat.
+
+Le propriétaire configure personnellement Authenticator et ses codes de secours après connexion. Aucun support n’est possible avant l’activation MFA. Le portail n’inclut pas de SMTP ni d’inscription publique ; conserver les codes de récupération dans un coffre indépendant et la procédure de rotation de clés. Le dernier code de secours est réservé au parcours explicite de récupération MFA, avec le mot de passe. Aucune copie d’un secret MFA marchand n’est nécessaire.
+
+## Préparation de chaque boutique
+
+Après une sauvegarde cohérente et les tests, déployer les migrations additives et le nouveau code. Pour un rôle applicatif existant, appliquer **uniquement** `scripts/support-runtime-grants.sql`, avec le propriétaire de schéma, `-v app_role=role_boutique` et la connexion privée de la boutique. Ne pas rejouer le script d’installation initiale sur une base remplie.
+
+Placer `merchant-support-policy.json` hors du code et des uploads (fichier régulier, pas de lien symbolique, non modifiable par groupe/autres). Définir `IMAD_SUPPORT_POLICY_FILE` vers ce fichier puis redémarrer le service marchand. Sans ce réglage, la fonction reste désactivée. L’exploitant doit comparer l’empreinte avec l’identité du portail.
+
+## Intervention réelle
+
+1. L’opérateur se connecte avec MFA et prépare une demande pour une boutique approuvée.
+2. Le marchand colle le code dans **Accès de support → Vérifier la demande** et vérifie le portail, l’empreinte, le nom et l’e-mail de l’opérateur.
+3. Il choisit les rubriques et la durée, décrit le motif et confirme avec son mot de passe et un facteur MFA. Le serveur sérialise cette décision avec les changements de comptes et les codes MFA à usage unique.
+4. Le code d’autorisation s’affiche **une seule fois**. Le marchand le remet uniquement à l’opérateur nommé, qui le colle dans le portail vérifié. Ne pas le coller dans GitHub, un journal, un chat public ou une capture. Le code est une capacité temporaire, même si une preuve signée du portail reste aussi nécessaire.
+5. Le portail vérifie l’autorisation auprès de la boutique et chiffre son jeton dans sa propre base. Chaque lecture nécessite une nouvelle preuve signée de 45 secondes, non rejouable, et apparaît dans les historiques.
+6. Le marchand peut **Révoquer cet accès**. Une lecture déjà autorisée peut finir avant la révocation ; après validation de la révocation, toute nouvelle lecture est refusée. L’expiration, la désactivation du compte marchand ayant accordé l’accès, la perte de son rôle administrateur ou la désactivation de sa MFA bloquent aussi la lecture.
+
+Une réponse perdue ne déclenche jamais une répétition automatique de création. Actualiser les autorisations ; si le code unique a été perdu, révoquer l’accès puis demander une nouvelle intervention. Une demande déjà traitée ne peut pas produire deux autorisations. Les historiques sont paginés, protégés contre modification, suppression et `TRUNCATE` par des triggers SQL. Cela ne protège pas contre un superutilisateur PostgreSQL capable de retirer les triggers : protéger les comptes système et sauvegarder les bases reste nécessaire.
+
+## Incident de sécurité et récupération
+
+Le retrait de `IMAD_SUPPORT_POLICY_FILE` et le redémarrage marchand refusent tous les accès support sans altérer les ventes. La rotation de la clé publique invalide les anciennes autorisations. Révoquer les accès concernés, fermer les sessions opérateur si nécessaire et conserver les historiques. En cas de clé privée perdue, préparer une nouvelle identité/signature et faire approuver la nouvelle clé publique sur chaque boutique.
+
+## Recette avant livraison
+
+Tester sur des bases fictives séparées : bootstrap et permissions SQL, demande/consentement, mot de passe et MFA, chiffrement, identités croisées, domaines non approuvés, rubriques interdites, relecture de preuve, expiration, révocation, historique immuable et absence de changements des commandes/paiements/stocks/colis. Tester à 320/390 px, tablette 768 px et ordinateur 1440 px, ainsi que le dashboard français/arabe. Les parcours HTTP isolés utilisent un transport injecté en test ; le transport HTTPS de production est vérifié séparément. Une recette locale n’atteste pas le DNS/TLS, les permissions réseau ou une intervention réelle en production.
+
+L’automatisation de sauvegarde DATA conserve son état choisi par l’exploitant. Le portail ne la réactive pas et ne remplace pas une sauvegarde indépendante de la base et des clés opérateur.

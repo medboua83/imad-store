@@ -1,0 +1,105 @@
+.support-workspace {
+  display: grid;
+  gap: 1rem;
+}
+.support-workspace label:not(.support-scope) {
+  display: grid;
+  gap: 0.45rem;
+  margin-block: 1rem;
+}
+.support-workspace textarea,
+.support-workspace select,
+.support-workspace input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line, #ded7ca);
+  border-radius: 0.6rem;
+  background: var(--paper, #fcfaf6);
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+}
+.support-workspace textarea {
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.support-workspace fieldset {
+  border: 1px solid var(--line, #ded7ca);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  min-width: 0;
+}
+.support-identity {
+  display: grid;
+  gap: 0.45rem;
+  padding: 1rem;
+  background: rgba(120, 85, 31, 0.06);
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.support-identity small bdi {
+  word-break: break-all;
+}
+.support-scope {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.support-scope input {
+  margin-top: 0.25rem;
+  flex: none;
+  min-width: 20px;
+  min-height: 20px;
+  accent-color: #78551f;
+}
+.support-scope span {
+  display: grid;
+  gap: 0.25rem;
+}
+.support-scope small {
+  line-height: 1.6;
+}
+.support-grants,
+.support-history {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.support-grants li,
+.support-history li {
+  padding: 1rem;
+  border: 1px solid var(--line, #ded7ca);
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.55rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.support-grants li > div {
+  display: grid;
+  gap: 0.3rem;
+}
+.support-grants p {
+  margin: 0;
+}
+.support-active {
+  color: #236046;
+  font-weight: 700;
+}
+.support-workspace button {
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .support-workspace .admin-button {
+    width: 100%;
+  }
+  .support-workspace .admin-panel {
+    padding: 1rem;
+  }
+}
