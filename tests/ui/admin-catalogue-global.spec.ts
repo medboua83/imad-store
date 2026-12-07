@@ -127,7 +127,11 @@ for (const width of [320, 390, 1440])
     await page.getByRole("button", { name: "Recharger cette fiche", exact: true }).click();
     await expect(name).toHaveValue("Article ancien actualisé");
     await page.getByRole("button", { name: "Fermer la fiche", exact: true }).click();
+    // Closing restores focus on the next animation frame. Wait for that handoff
+    // before fill("") sends Delete, otherwise it can target the heading instead.
+    await expect(page.getByRole("heading", { name: "Produits et stocks", exact: true })).toBeFocused();
     await search.fill("");
+    await expect(search).toHaveValue("");
     await page.getByRole("combobox", { name: "Publication", exact: true }).selectOption("DRAFT");
     await expect(count).toContainText("1 résultat");
     await expect(list).toContainText("Article 149");

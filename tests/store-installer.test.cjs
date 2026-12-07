@@ -3,11 +3,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { createProfile } = require('../scripts/create-company-store.cjs');
 const { loadProfile } = require('../scripts/run-company-store.cjs');
 const root = path.resolve(__dirname, '..');
+function configureDatabase(file) {
+    const source = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(file, source.replace('CHANGE_ME', randomBytes(24).toString('hex')));
+}
 test('Delivery acceptance refuses foreign databases, inherited store targets and profile arguments without exposing credentials', () => {
     for (const value of ['postgresql://user:fictitious-secret@remote.example.invalid/postgres', 'postgresql://user:fictitious-secret@127.0.0.1/store_live', 'invalid-fictitious-secret']) {
         const r = spawnSync(process.execPath, ['scripts/test-client-delivery.cjs'], { cwd: root, env: { PATH: process.env.PATH, IMAD_TEST_POSTGRES_URL: value }, encoding: 'utf8' });
@@ -23,12 +27,14 @@ function fixture(fn) {
         const output = path.join(dir, 'private');
         const identity = createProfile({ companyId:randomUUID(),name:'Boutique "Été" $TEST `literal`',origin:'https://boutique.example',output });
         const file = path.join(output, 'store.env');
+        configureDatabase(file);
         fn({dir,output,file,identity});
     } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 }
 test('Two installations use independent identities, database names and private keys; CRM stays paused', () => fixture(({dir,output,file,identity}) => {
     const a = loadProfile(file), crm = JSON.parse(fs.readFileSync(path.join(output,'crm-registration.json')));
     const b = createProfile({companyId:randomUUID(),name:'B',origin:'https://b.example',output:path.join(dir,'b')});
+    configureDatabase(path.join(dir,'b/store.env'));
     const second = loadProfile(path.join(dir,'b/store.env'));
     assert.equal(a.vars.STORE_INSTANCE_ID,identity.storeId);
     assert.equal(a.vars.SITE_URL, 'https://boutique.example');
@@ -57,7 +63,8 @@ test('Standalone profiles require no CRM company or registration secret and cann
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'standalone-kit-'));
     try {
         const output=path.join(dir,'new'), result=createProfile({name:'Boutique autonome',origin:'https://autonome.example',output});
-        const file=path.join(output,'store.env'), profile=loadProfile(file), original=fs.readFileSync(file,'utf8');
+        const file=path.join(output,'store.env'); configureDatabase(file);
+        const profile=loadProfile(file), original=fs.readFileSync(file,'utf8');
         assert.equal(result.mode,'standalone'); assert.equal(result.companyId,null);
         assert.equal(profile.vars.CRM_COMPANY_ID,undefined); assert.equal(profile.vars.STORE_SETUP_MODE,'standalone');
         assert.equal(profile.vars.API_UPSTREAM_URL,'http://127.0.0.1:3000');
@@ -94,6 +101,60 @@ test('CLI errors never disclose malformed credentials or create an administrator
     const cli=spawnSync(process.execPath,['scripts/run-company-store.cjs',file,'admin'],{cwd:root,encoding:'utf8'});
     assert.equal(cli.status,1); assert.doesNotMatch(cli.stderr,/sensitive-invalid-url/);
 }));
+test('An unconfigured generated profile is refused before every installation action', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'store-draft-'));
+    try {
+        const output = path.join(dir, 'private');
+        createProfile({name:'Brouillon',origin:'https://draft.example',output});
+        const file = path.join(output, 'store.env');
+        assert.throws(() => loadProfile(file));
+        for (const action of ['check','migrate','build','admin','start']) {
+            const r = spawnSync(process.execPath,['scripts/run-company-store.cjs',file,action],{cwd:root,encoding:'utf8',timeout:5000});
+            assert.equal(r.status,1,action);assert.match(r.stderr,/Installation refusée/);
+            assert.doesNotMatch(r.stdout+r.stderr,/CHANGE_ME|postgresql:|draft\.example/);
+        }
+    } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+test('Database placeholder variants, absent credentials and malformed encoding are rejected without echoing them', () => fixture(({file}) => {
+    const original=fs.readFileSync(file,'utf8');
+    for (const credential of ['user:CHANGE_ME','user:change-me','user:%43HANGE%5FME','user:','user','', 'user:broken%ZZ']) {
+        fs.writeFileSync(file,original.replace(/^DATABASE_URL=.*$/m,'DATABASE_URL='+JSON.stringify(`postgresql://${credential}@127.0.0.1:9/store_fixture`)));
+        assert.throws(()=>loadProfile(file),credential);
+    }
+}));
+test('Access email origin must exactly match the shop origin, including its port', () => fixture(({file}) => {
+    const original=fs.readFileSync(file,'utf8');
+    for (const origin of ['', 'https://other-shop.example', 'https://boutique.example:8443', 'http://boutique.example',
+        'https://boutique.example/', 'https://boutique.example/path', 'https://boutique.example?source=wrong', 'https://user:secret@boutique.example']) {
+        fs.writeFileSync(file,original.replace(/^SITE_URL=.*$/m,'SITE_URL='+JSON.stringify(origin)));
+        assert.throws(()=>loadProfile(file),origin);
+    }
+    fs.writeFileSync(file,original.replaceAll('https://boutique.example','https://boutique.example:8443'));
+    assert.equal(loadProfile(file).vars.SITE_URL,'https://boutique.example:8443');
+}));
+test('Two autonomous shops retain independent keys, database credentials and storage, and reject a copied recovery origin', () => {
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'two-shops-'));
+    try {
+        const profiles=['a','b'].map(name=>{
+            const output=path.join(dir,name);
+            createProfile({name:'Boutique '+name,origin:`https://${name}.example.invalid`,output});
+            const file=path.join(output,'store.env');configureDatabase(file);
+            const profile=loadProfile(file);
+            const checked=spawnSync(process.execPath,['scripts/run-company-store.cjs',file,'check'],{cwd:root,encoding:'utf8'});
+            assert.equal(checked.status,0);assert.doesNotMatch(checked.stdout+checked.stderr,/JWT_SECRET|postgresql:|CHANGE_ME/);
+            return {file,...profile};
+        });
+        for (const key of ['STORE_INSTANCE_ID','DATABASE_URL','UPLOAD_DIR'])assert.notEqual(profiles[0].vars[key],profiles[1].vars[key],key);
+        const keys=profiles.flatMap(p=>['JWT_SECRET','JWT_REFRESH_SECRET','DESKCOMM_ENCRYPTION_KEY'].map(k=>p.vars[k]));
+        assert.equal(new Set(keys).size,6);
+        for (const p of profiles) {
+            assert.equal(p.vars.CRM_COMPANY_ID,undefined);assert.equal(p.vars.SITE_URL,p.vars.CORS_ORIGIN);
+            assert.equal(fs.existsSync(path.join(path.dirname(p.file),'crm-registration.json')),false);
+        }
+        fs.writeFileSync(profiles[0].file,fs.readFileSync(profiles[0].file,'utf8').replace(/^SITE_URL=.*$/m,'SITE_URL='+JSON.stringify(profiles[1].vars.SITE_URL)));
+        assert.throws(()=>loadProfile(profiles[0].file));assert.doesNotThrow(()=>loadProfile(profiles[1].file));
+    } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
 test('Distribution contains committed source only, never private profiles, dependencies or Git history', () => fixture(({dir}) => {
     const { execFileSync }=require('node:child_process'), {bundle}=require('../scripts/bundle-company-store.cjs');
     const code=path.join(dir,'distribution'); fs.mkdirSync(code);
@@ -104,6 +165,7 @@ test('Distribution contains committed source only, never private profiles, depen
     fs.mkdirSync(path.join(code,'packages/glob-compat'),{recursive:true});fs.writeFileSync(path.join(code,'packages/glob-compat/package.json'),'{}');
     fs.mkdirSync(path.join(code,'docs'));fs.writeFileSync(path.join(code,'docs/PROJECT_MEMORY.md'),'private operational history excluded');
     fs.writeFileSync(path.join(code,'docs/STORE_INSTALLATION_KIT.md'),'portable instructions');
+    fs.writeFileSync(path.join(code,'docs/ACCESS_SMTP.md'),'portable SMTP setup without merchant credentials');
     fs.writeFileSync(path.join(code,'.gitignore'),'*.env\nnode_modules/\n');
     git(['add','.']); git(['commit','-m','fixture']);
     fs.writeFileSync(path.join(code,'private.env'),'SECRET=never-export');
@@ -113,6 +175,7 @@ test('Distribution contains committed source only, never private profiles, depen
     const listing=execFileSync('tar',['-tzf',output],{encoding:'utf8'});
     assert.match(listing,/boutique\/backend\/app.js/); assert.match(listing,/packages\/glob-compat\/package.json/);
     assert.match(listing,/docs\/STORE_INSTALLATION_KIT.md/);assert.doesNotMatch(listing,/PROJECT_MEMORY/);
+    assert.match(listing,/docs\/ACCESS_SMTP.md/);
     assert.doesNotMatch(listing,/private|node_modules|\.git\//);
     assert.throws(()=>bundle(output,code));
     fs.appendFileSync(path.join(code,'package.json'),'\n'); assert.throws(()=>bundle(path.join(dir,'dirty.tar.gz'),code));
