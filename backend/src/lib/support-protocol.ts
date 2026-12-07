@@ -17,6 +17,12 @@ export const exactOrigin = (value: string) => {
   return u.origin;
 };
 export function publicSupportKey(pem: string) {
+  if (
+    !/^-----BEGIN (?:RSA )?PUBLIC KEY-----\r?\n[\s\S]+\r?\n-----END (?:RSA )?PUBLIC KEY-----\s*$/.test(
+      pem,
+    )
+  )
+    throw new Error("Public key PEM required; never distribute a private key");
   const key = createPublicKey(pem);
   if (key.asymmetricKeyType !== "rsa" || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048)
     throw new Error("RSA key required");
@@ -108,6 +114,6 @@ export const supportReplySchema = z
     resource: z.enum(supportScopes),
     expiresAt: z.iso.datetime(),
     checkedAt: z.iso.datetime(),
-    result: z.unknown(),
+    result: z.record(z.string(), z.unknown()),
   })
   .strict();

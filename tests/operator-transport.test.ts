@@ -17,6 +17,9 @@ const pair = generateKeyPairSync("rsa", { modulusLength: 2048 }),
   pub = publicSupportKey(pair.publicKey.export({ format: "pem", type: "spki" }).toString()),
   issuer = randomUUID();
 test("Signed requests bind algorithm, public key fingerprint, audience, issuer and expiry", () => {
+  assert.throws(() =>
+    publicSupportKey(pair.privateKey.export({ format: "pem", type: "pkcs8" }).toString()),
+  );
   const proof = signSupportJwt(
     { purpose: "fixture" },
     pair.privateKey,

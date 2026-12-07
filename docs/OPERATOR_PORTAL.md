@@ -33,7 +33,7 @@ Le dossier doit être neuf et hors du code, avec des droits privés. Le généra
 
 Définir `OPERATOR_ALLOWED_STORE_ORIGINS` avec les origines HTTPS exactes des boutiques approuvées, séparées par virgules, sans chemin ni barre finale. Les adresses privées/réservées, certificats invalides et redirections sont refusés. La réponse DNS IPv4 publique est épinglée et le temps et la taille de réponse sont limités. Les boutiques accessibles uniquement en IPv6 ne sont pas prises en charge par cette version.
 
-Créer une copie privée du profil pour les migrations, visant **la même nouvelle base** avec le compte propriétaire. Ne pas donner ce profil au service applicatif.
+Créer une copie privée du profil pour les migrations, visant **la même nouvelle base** avec le compte propriétaire. La conserver dans un répertoire appartenant à root, non modifiable par l’utilisateur système opérateur, par exemple sous `/root/.config/imad-operator/`. Ne pas donner ce profil au service applicatif.
 
 ```sh
 npm run operator:run -- /chemin/prive/operator-migrate.env migrate
