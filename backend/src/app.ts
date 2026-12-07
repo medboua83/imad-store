@@ -12,6 +12,7 @@ import { createOrderRateLimiters } from "./middleware/order-rate-limit";
 import "express-async-errors";
 
 import { posRoutes } from "./routes/pos.routes";
+import { supportRoutes } from "./routes/support.routes";
 import { olivraisonRoutes } from "./routes/olivraison.routes";
 
 import { uploadRoutes, uploadDirectory } from "./routes/upload.routes";
@@ -95,6 +96,7 @@ app.use("/api/media-buyer", mediaBuyerRoutes);
 app.use("/api/integrations/ai-media-buyer", aiMediaBuyerServiceRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/team", teamRoutes);
+app.use("/api/support", supportRoutes);
 app.use("/api/pos", posRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use(

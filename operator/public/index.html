@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Console marchands — Opérateur</title>
+    <link rel="stylesheet" href="/portal.css" />
+    <script src="/portal.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Aller au contenu</a>
+    <header>
+      <a class="wordmark" href="/">Console <em>marchands</em></a
+      ><span class="badge">Espace opérateur</span
+      ><button id="logout" class="secondary" hidden>Se déconnecter</button>
+    </header>
+    <main id="main">
+      <div class="page-title">
+        <p class="eyebrow">ASSISTANCE AUTORISÉE</p>
+        <h1>Vos boutiques, en confiance.</h1>
+        <p>
+          Des installations indépendantes. Des interventions nominatives, limitées et traçables.
+        </p>
+      </div>
+      <p id="message" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+      <section id="login-panel" class="panel narrow">
+        <h2>Connexion opérateur</h2>
+        <p>Utilisez votre compte personnel du portail.</p>
+        <form id="login-form">
+          <label
+            >Adresse e-mail<input
+              id="email"
+              type="email"
+              autocomplete="username"
+              required
+              maxlength="254" /></label
+          ><label
+            >Mot de passe<input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="128" /></label
+          ><label
+            >Code Authenticator ou code de secours<input
+              id="login-code"
+              autocomplete="one-time-code"
+              maxlength="80" /></label
+          ><button>Se connecter</button>
+        </form>
+        <button id="recover-toggle" type="button" class="secondary">
+          J’ai perdu mon téléphone
+        </button>
+        <form id="recover-form" hidden>
+          <h3>Récupérer ma protection</h3>
+          <p>
+            Cette action utilise un code de secours, ferme vos sessions et vous demandera de
+            configurer à nouveau Authenticator.
+          </p>
+          <label
+            >Adresse e-mail de récupération<input
+              id="recover-email"
+              type="email"
+              autocomplete="username"
+              required
+              maxlength="254" /></label
+          ><label
+            >Mot de passe de récupération<input
+              id="recover-password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="128" /></label
+          ><label
+            >Code de secours de récupération<input
+              id="recover-code"
+              autocomplete="one-time-code"
+              required
+              maxlength="80" /></label
+          ><label class="check"
+            ><input id="recover-confirmed" type="checkbox" required />Je confirme la
+            réinitialisation de ma double authentification.</label
+          ><button>Réinitialiser ma protection</button>
+        </form>
+      </section>
+      <section id="mfa-panel" class="panel narrow" hidden>
+        <h2>Protégez votre accès</h2>
+        <p>Activez votre application Authenticator avant de consulter les boutiques.</p>
+        <form id="mfa-setup-form">
+          <label
+            >Votre mot de passe actuel<input
+              id="setup-password"
+              type="password"
+              autocomplete="current-password"
+              required /></label
+          ><button>Préparer Authenticator</button>
+        </form>
+        <div id="mfa-secret" hidden>
+          <img
+            id="mfa-qr"
+            width="240"
+            height="240"
+            alt="QR code de configuration Authenticator"
+          /><label>Clé de configuration<input id="mfa-key" readonly /></label>
+          <h3>Codes de secours — à conserver séparément</h3>
+          <pre id="recovery-codes"></pre>
+          <form id="mfa-confirm-form">
+            <label
+              >Votre mot de passe actuel<input
+                id="confirm-password"
+                type="password"
+                autocomplete="current-password"
+                required /></label
+            ><label
+              >Code de l’application<input
+                id="confirm-code"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                required
+                pattern="[0-9]{6}" /></label
+            ><label class="check"
+              ><input id="recovery-saved" type="checkbox" required />J’ai conservé mes codes de
+              secours dans un endroit séparé.</label
+            ><button>Activer la double authentification</button>
+          </form>
+        </div>
+      </section>
+      <div id="workspace" hidden>
+        <section class="panel identity">
+          <div>
+            <p class="eyebrow">VOTRE IDENTITÉ VÉRIFIABLE</p>
+            <h2 id="operator-name"></h2>
+            <p id="operator-email"></p>
+            <p id="operator-origin"></p>
+          </div>
+          <details>
+            <summary>Empreinte de la clé publique</summary>
+            <code id="fingerprint"></code>
+            <p>
+              Le marchand compare cette identité avant toute autorisation. Aucune clé privée n’est
+              remise à une boutique.
+            </p>
+          </details>
+        </section>
+        <div class="columns">
+          <section class="panel">
+            <span class="step">1</span>
+            <h2>Demander une intervention</h2>
+            <p>
+              Le domaine doit avoir été approuvé dans le profil privé du portail. La demande est
+              nominative et expire après cinq minutes.
+            </p>
+            <form id="request-form">
+              <label>Nom de la boutique<input id="store-label" required maxlength="120" /></label
+              ><label
+                >Domaine HTTPS exact<input
+                  id="store-origin"
+                  type="url"
+                  placeholder="https://boutique.example"
+                  required /></label
+              ><button>Préparer la demande</button>
+            </form>
+            <div id="request-result" hidden>
+              <label
+                >Code de demande à faire vérifier par le marchand<textarea
+                  id="request-code"
+                  readonly
+                  rows="4"
+                ></textarea>
+              </label>
+              <p>
+                Le marchand le colle dans son dashboard → Accès de support, choisit les rubriques et
+                confirme personnellement avec son mot de passe et sa MFA.
+              </p>
+            </div>
+          </section>
+          <section class="panel">
+            <span class="step">2</span>
+            <h2>Recevoir son autorisation</h2>
+            <p>
+              Après son accord, le marchand vous remet un code d’autorisation. Il ne doit jamais
+              communiquer son mot de passe.
+            </p>
+            <form id="connect-form">
+              <label
+                >Code d’autorisation de la boutique<textarea
+                  id="delivery-code"
+                  rows="4"
+                  required
+                  maxlength="3500"
+                ></textarea></label
+              ><button>Vérifier et connecter</button>
+            </form>
+            <p class="note">
+              Les accès restent en lecture seule. Aucun paiement, stock, colis ou budget
+              publicitaire ne peut être modifié par ce portail.
+            </p>
+          </section>
+        </div>
+        <section class="panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ACCÈS ACCORDÉS À VOTRE COMPTE</p>
+              <h2>Boutiques et interventions</h2>
+            </div>
+            <button id="refresh-stores" class="secondary">Actualiser la liste</button>
+          </div>
+          <div id="stores" class="store-grid"></div>
+        </section>
+        <section id="reading-panel" class="panel" hidden>
+          <h2 id="reading-title">Résultat de la lecture</h2>
+          <p id="reading-at"></p>
+          <div id="reading-result"></div>
+        </section>
+        <section class="panel">
+          <div class="section-heading">
+            <h2>Votre historique d’intervention</h2>
+            <button id="history-button" class="secondary">Actualiser l’historique</button>
+          </div>
+          <ol id="history"></ol>
+          <button id="history-more" class="secondary" hidden>Voir les événements précédents</button>
+        </section>
+      </div>
+    </main>
+    <footer>
+      Les boutiques conservent leurs bases et leurs clés. Chaque marchand garde la maîtrise de ses
+      accès.
+    </footer>
+  </body>
+</html>

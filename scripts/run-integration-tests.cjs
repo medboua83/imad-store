@@ -43,6 +43,8 @@ const result = spawnSync(
         "tests/admin-browser-session.test.ts",
         "tests/admin-session-controls.test.ts",
         "tests/admin-mfa.test.ts",
+        "tests/operator-support.test.ts",
+        "tests/operator-transport.test.ts",
         "tests/admin-browser-identity.test.ts",
         "tests/admin-session-retry.test.ts",
         "tests/pos.test.ts",

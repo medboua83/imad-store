@@ -9,6 +9,78 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// A portal uses its own database and authentication records, never a merchant DB.
+model OperatorInstallation {
+  id String @id
+  instanceId String @unique
+  createdAt DateTime @default(now())
+  @@map("operator_installation")
+}
+
+model OperatorLink {
+  id String @id @default(dbgenerated("substr(replace(gen_random_uuid()::text, '-', ''), 1, 24)"))
+  actorId String
+  origin String
+  label String
+  requestId String @unique
+  requestExpiresAt DateTime
+  storeId String?
+  grantId String?
+  tokenCiphertext String?
+  grantExpiresAt DateTime?
+  scopes String[] @default([])
+  createdAt DateTime @default(now())
+  @@index([actorId, createdAt], map: "operator_links_actor_created")
+  @@map("operator_links")
+}
+
+// Supports legacy stores without relabeling their commerce installation.
+model SupportIdentity {
+  id String @id
+  storeId String @unique
+  createdAt DateTime @default(now())
+  @@map("support_identity")
+}
+
+model SupportGrant {
+  id String @id @default(dbgenerated("substr(replace(gen_random_uuid()::text, '-', ''), 1, 24)"))
+  storeId String
+  portalId String
+  requestId String
+  portalOrigin String
+  keyFingerprint String
+  operatorId String
+  operatorName String
+  operatorEmail String
+  tokenHash String
+  scopes String[]
+  reason String
+  createdById String
+  createdByName String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  revokedById String?
+  @@unique([portalId, requestId])
+  @@index([createdAt, id], map: "support_grants_created")
+  @@map("support_grants")
+}
+
+model SupportAudit {
+  id String @id @default(dbgenerated("substr(replace(gen_random_uuid()::text, '-', ''), 1, 24)"))
+  grantId String?
+  storeId String?
+  actorId String
+  actorName String
+  action String
+  resource String?
+  requestId String?
+  createdAt DateTime @default(now())
+  @@unique([grantId, requestId])
+  @@index([createdAt, id], map: "support_audit_created")
+  @@map("support_audit")
+}
+
 // ─── Enums ───────────────────────────────────────────────────────────────────
 // Database constraints are installed by versioned SQL migrations.
 

@@ -4,10 +4,12 @@ Application de boutique indépendante : vitrine web, administration et caisse. C
 
 ## Fonctions actuelles
 
+Un [portail opérateur séparé](docs/OPERATOR_PORTAL.md) permet le support nominatif en lecture seule, autorisé par le marchand avec mot de passe et MFA, limité à 15/30/60 minutes et révocable. Il exige son propre domaine, sa propre base et ses propres clés ; il reste désactivé dans une boutique tant que sa clé publique n’est pas configurée. Le code disponible ne prouve pas sa mise en service sur un domaine réel.
+
 - Vitrine en arabe : catalogue, catégories, variantes couleur/taille, associations photo-couleur, panier et commande sans compte obligatoire.
 - Paiement web à la livraison. Le paiement en ligne par carte est désactivé côté serveur ; ne pas annoncer une intégration Stripe/CMI active.
 - Administration français/arabe : catalogue, stock, contenu, commandes, recherche dans l'historique, périodes, export filtré et statistiques de visites.
-- Équipe et permissions par module, invitations et récupération d'accès par Gmail SMTP après configuration par le propriétaire.
+- Équipe et permissions par module, invitations et récupération d'accès par SMTP après configuration par le propriétaire (Gmail ou serveur autorisé).
 - Liens sociaux, WhatsApp, vérification de domaine et Pixel Meta configurables par installation. Une configuration technique ne constitue pas une garantie d'attribution publicitaire ou de conformité juridique.
 - Olivraison : suivi automatique, garde-fous contre les doublons et validation manuelle pour les numéros associés aux annulations. Une connexion doit être configurée et activée explicitement.
 - Caisse : variantes, stock partagé, espèces, enregistrement d'un paiement déjà encaissé par TPE externe, tickets, historique, sessions personnelles, retours et échanges. Le site ne pilote pas un terminal de carte bancaire et ne fournit pas de caisse hors ligne ou de certification fiscale.

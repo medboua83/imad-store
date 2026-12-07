@@ -68,6 +68,10 @@ GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."store_installation" TO :"a
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."store_settings" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."telegram_customers" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."users" TO :"app_role";
+GRANT SELECT ON TABLE public.operator_installation, public.operator_links TO :"app_role";
+GRANT INSERT, SELECT ON TABLE public.support_identity, public.support_audit TO :"app_role";
+GRANT INSERT, SELECT ON TABLE public.support_grants TO :"app_role";
+GRANT UPDATE ("revokedAt", "revokedById") ON TABLE public.support_grants TO :"app_role";
 GRANT UPDATE ("activeSessionId") ON TABLE public.pos_cash_registers TO :"app_role";
 GRANT USAGE ON SEQUENCE public.product_reference_seq TO :"app_role";
 -- Future migrations must grant their new tables explicitly. Immutable POS records stay append-only.
