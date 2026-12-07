@@ -1,3 +1,9 @@
+## Installation de boutiques clientes — 7 décembre 2026
+
+Le lanceur de profils privés refuse, avant toute commande enfant ou connexion, les identifiants PostgreSQL absents et le mot de passe provisoire CHANGE_ME (y compris encodé), ainsi qu’un SITE_URL différent de l’origine HTTPS CORS_ORIGIN. Les profils générés restent des brouillons jusqu’à leur adaptation ; le lanceur exige une authentification PostgreSQL explicite par utilisateur/mot de passe. La maintenance par socket Unix reste hors de ce lanceur. Les installations autonomes et CRM conservent leurs identités, clés et stockage séparés.
+
+Le kit inclut ACCESS_SMTP et la remise décrit Gmail ou une boîte SMTP approuvée, sans imposer de relais commercial ni embarquer de secrets IMAD. Recette locale réussie : 12 tests d’installateur, dont deux profils autonomes fictifs, et 6 parcours PostgreSQL avec un rôle applicatif limité. Preuves privées dans outputs/client-installation-20261207 ; contrôles GitHub et remise du kit à attester séparément. Aucun code du serveur web, schéma ou réglage de la boutique Hostinger n’est modifié par ce lot. L’automatisation DATA reste en pause ; le portail super-admin et les accès de support ne sont pas inclus.
+
 ## Recherche globale de la gestion Produits — candidat du 3 décembre 2026
 
 Extension du socle publié PR #202 : pagination 24 fiches et recherche/filtres sur toutes les fiches quand le catalogue dépasse la lecture initiale de 100. Compteurs globaux indépendants des filtres, variantes recherchées ensemble, conservation des brouillons, erreurs sans faux zéro et réponses obsolètes ignorées. Aucune migration, dépendance ou écriture commerciale. Guide CATALOGUE_OPERATIONS.md ; preuves privées outputs/admin-catalogue-global-20261203. Tester puis attester la révision exacte avant publication. L’automatisation DATA reste en pause.

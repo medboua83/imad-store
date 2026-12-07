@@ -28,7 +28,13 @@ function loadProfile(file, root = path.resolve(__dirname, '..')) {
     if (vars.NODE_ENV !== 'production' || vars.IMAD_HOSTING_MODE !== 'combined') throw new Error('Mode combined de production requis.');
     const origin = new URL(vars.CORS_ORIGIN), db = new URL(vars.DATABASE_URL);
     if (origin.protocol !== 'https:' || origin.origin !== vars.CORS_ORIGIN || origin.username || origin.password) throw new Error('Origine HTTPS exacte requise.');
+    if (vars.SITE_URL !== origin.origin) throw new Error('Le domaine des liens d’accès doit correspondre exactement à celui de la boutique.');
     if (!['postgresql:', 'postgres:'].includes(db.protocol) || !/^\/[a-zA-Z0-9_-]+$/.test(db.pathname)) throw new Error('Base PostgreSQL dédiée requise.');
+    // A generated profile is a draft until its own database credentials are supplied.
+    // Decode before checking so percent-encoding cannot disguise the template password.
+    const databaseUser = decodeURIComponent(db.username), databasePassword = decodeURIComponent(db.password);
+    if (!databaseUser.trim() || !databasePassword.trim() || /^change[-_\s]*me$/i.test(databasePassword.trim()))
+        throw new Error('Identifiants PostgreSQL propres à cette boutique requis ; remplacer le mot de passe provisoire.');
     const keys = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'DESKCOMM_ENCRYPTION_KEY'].map(k => vars[k]);
     if (keys.some(v => !/^[a-f0-9]{64}$/i.test(v || '')) || new Set(keys).size !== 3) throw new Error('Trois clés privées distinctes requises.');
     if (!/^\d+$/.test(vars.PORT || '') || +vars.PORT < 1 || +vars.PORT > 65535) throw new Error('Port invalide.');

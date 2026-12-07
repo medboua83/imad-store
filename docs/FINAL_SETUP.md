@@ -4,7 +4,7 @@ Ce parcours complète le kit d’installation et le guide marchand. Une fonction
 
 ## 1. Rendre la récupération par e-mail opérationnelle
 
-Dans **E-mails et SMTP**, le propriétaire renseigne l’adresse Gmail et son mot de passe d’application Google, puis active et enregistre l’envoi. Il saisit les secrets uniquement dans les formulaires de son propre compte et de sa boutique. Un nouveau mot de passe d’application se prépare dans le compte Google correspondant à l’expéditeur, pas dans le compte Google d’un autre opérateur.
+Dans **E-mails et SMTP**, le propriétaire choisit le serveur autorisé par l’exploitant, renseigne l’adresse de la boîte et son secret, puis active et enregistre l’envoi. Le nom d’expéditeur vient de l’identité de sa boutique ; l’adresse d’expéditeur est celle de la boîte authentifiée. Il saisit les secrets uniquement dans les formulaires de son propre compte et de sa boutique. Pour Gmail, un mot de passe d’application se prépare dans le compte Google correspondant à l’expéditeur, pas dans le compte Google d’un autre opérateur. Pour Mailu ou un autre serveur SMTP approuvé, suivre [le guide SMTP](ACCESS_SMTP.md) et utiliser une boîte dédiée au marchand. Les identifiants, domaines mail et clés de signature d’IMAD MODE ne sont jamais fournis dans le kit commun.
 
 Le bouton **Tester la connexion SMTP** vérifie la connexion, sans envoyer d’e-mail. Son succès ne valide pas la réception. Après l’enregistrement, le propriétaire et l’installateur vérifient, sur une boutique de démonstration isolée et avec une boîte de réception expressément choisie :
 

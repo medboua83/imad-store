@@ -46,7 +46,9 @@ Ne pas les placer dans le code, `public/`, les images ou Git. Ne pas exécuter `
 
 Adapter `DATABASE_URL` à une base PostgreSQL **vide**, avec son utilisateur dédié. Appliquer les migrations avec un propriétaire de schéma réservé à cette opération, puis configurer un rôle applicatif limité pour le démarrage ; les deux connexions doivent viser la même base. Ne pas utiliser le rôle de test avec CREATEDB pour le service. Adapter `UPLOAD_DIR` au stockage persistant de cette seule boutique, hors du code et hors des secrets. Le domaine, les droits PostgreSQL, les sauvegardes et HTTPS sont à provisionner chez l’hébergeur ; le générateur ne les crée pas.
 
-Le mot de passe PostgreSQL `CHANGE_ME` doit être remplacé dans le fichier privé. Préparer aussi une copie privée `migrate.env` avec les mêmes identifiants de boutique et clés, mais une connexion de propriétaire de schéma. Utiliser `store.env` avec le rôle applicatif limité pour le service. Le contrôle statique ne prouve pas que la base est joignable ; ne jamais diffuser le profil de migration.
+Le mot de passe PostgreSQL `CHANGE_ME` doit être remplacé dans le fichier privé. Un profil généré reste un brouillon : toutes les actions du lanceur, y compris `check` et `build`, refusent des identifiants absents ou ce mot de passe provisoire, avant de démarrer un processus ou de contacter PostgreSQL. Le lanceur utilise des profils PostgreSQL avec utilisateur et mot de passe explicites ; les opérations de maintenance par socket Unix et authentification système restent hors de ce lanceur. Préparer aussi une copie privée `migrate.env` avec les mêmes identifiants de boutique et clés, mais une connexion de propriétaire de schéma. Utiliser `store.env` avec le rôle applicatif limité pour le service. Le contrôle statique ne prouve pas que la base est joignable ; ne jamais diffuser le profil de migration.
+
+`SITE_URL` (domaine des liens d’invitation et de récupération) doit être exactement égal à `CORS_ORIGIN`, sans chemin ni barre finale. En cas de changement de domaine, modifier ensemble ces deux valeurs dans les profils de cette seule boutique. Le lanceur refuse un domaine d’accès différent, même si les deux adresses utilisent HTTPS.
 
 ## Vérifier, compiler et démarrer
 
@@ -56,7 +58,7 @@ npm run store:run -- /chemin/prive/nouveau-profil/migrate.env migrate
 npm run store:run -- /chemin/prive/nouveau-profil/store.env build
 ```
 
-`check` ne se connecte à aucun service : il vérifie identités, mode combiné, HTTPS déclaré, format des clés, port, date limite et séparation des chemins. Il refuse aussi les fichiers `.env` hérités dans le code. Il ne prouve pas DNS, certificat, autorisations PostgreSQL ou disponibilité du stockage.
+`check` ne se connecte à aucun service : il vérifie identités, mode combiné, HTTPS déclaré, concordance des domaines, absence de mot de passe PostgreSQL provisoire, format des clés, port, date limite et séparation des chemins. Il refuse aussi les fichiers `.env` hérités dans le code. Il ne prouve pas DNS, certificat, autorisations PostgreSQL ou disponibilité du stockage.
 
 Créer le rôle applicatif distinct avec LOGIN, sans SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS ni appartenance à un autre rôle. Le propriétaire de migration possède la base et le schéma, pas le rôle applicatif. Après les migrations et avant les données, appliquer `scripts/runtime-permissions.sql` avec la connexion du propriétaire et `-v app_role=nom_du_role_applicatif`. Le script refuse un rôle privilégié ou une base déjà remplie. Il autorise les opérations applicatives et laisse les registres POS et l'historique des incidents transporteur en lecture/insertion, avec la seule mise à jour de session active prévue. Ne pas exécuter ce script d'initialisation sur une boutique existante pour « réparer » ses droits.
 
@@ -74,7 +76,7 @@ Retirer ces deux variables après création. Ce programme refuse de réinitialis
 npm run store:run -- /chemin/prive/nouveau-profil/store.env start
 ```
 
-Configurer le superviseur de l’hébergeur pour relancer cette commande. Un seul port public, 3000 par défaut ; pas de deuxième processus sur 4000 en mode combiné. Les migrations appliquent les contraintes uniques et les relations avant le démarrage ; le premier accès réserve l’identité de la base ; une base non vide sans identité ou liée à une autre boutique est refusée. Ne pas utiliser `prisma db push` sur une base active.
+Configurer le superviseur de l’hébergeur pour relancer cette commande. Un seul port applicatif local, 3000 par défaut ; pas de deuxième processus sur 4000 en mode combiné. Les migrations appliquent les contraintes uniques et les relations avant le démarrage ; le premier accès réserve l’identité de la base ; une base non vide sans identité ou liée à une autre boutique est refusée. Ne pas utiliser `prisma db push` sur une base active.
 
 Le profil neuf écoute sur `127.0.0.1` derrière le reverse proxy HTTPS de l'hébergeur, avec `IMAD_TRUST_LOOPBACK_PROXY=true` pour reconnaître ce seul proxy local. Si le port change, adapter aussi `API_UPSTREAM_URL`. Le proxy doit remplacer les en-têtes de transfert par ceux de la connexion vérifiée. Pour une architecture différente, réviser explicitement cette option ; ne pas faire confiance à un `X-Forwarded-For` fourni directement par Internet.
 
@@ -84,7 +86,7 @@ Dans Paramètres → Identité de la boutique, compléter les logos, couleurs et
 
 Consulter le [guide marchand](MERCHANT_GUIDE.md), le [modèle de remise](CLIENT_HANDOVER.md), la [recette de livraison](RESALE_DELIVERY.md), `LICENSE`, `DISTRIBUTION_RIGHTS.md` et les notices tierces avant toute remise externe.
 
-Le kit inclut les paquets locaux nécessaires, notamment `packages/glob-compat`, et des guides portables, sans journal privé d'exploitation IMAD. Réinstaller les dépendances pour la plateforme cible ; ne pas copier `node_modules` ou une compilation d'un autre système.
+Le kit inclut les paquets locaux nécessaires, notamment `packages/glob-compat`, et des guides portables, dont [la configuration Gmail ou SMTP de la boutique](ACCESS_SMTP.md), sans journal privé d'exploitation IMAD. Réinstaller les dépendances pour la plateforme cible ; ne pas copier `node_modules` ou une compilation d'un autre système.
 
 ## Remplir le module CRM — variante CRM seulement
 
