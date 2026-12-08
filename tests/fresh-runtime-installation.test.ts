@@ -85,6 +85,8 @@ test('Fresh application role serves public health and private readiness without 
     assert.equal(operational.hasFailedSends, false); assert.equal(operational.backupFresh, false);
     const ready = (await privateRequest('get', '/api/settings/readiness').expect(200)).body.data;
     assert.equal(ready.installationMode, 'standalone'); assert.equal(ready.emailDeliveryVerified, false);
+    assert.equal(ready.checks.find((c:any)=>c.id==='catalogue').ready,false);
+    assert.equal(ready.checks.find((c:any)=>c.id==='stock').ready,false);
     const settings = (await request(app).get('/api/settings').expect(200)).body.data;
     assert.equal(settings.branding.name, 'Atelier Démonstration'); assert.equal(settings.metaPixelEnabled, false); assert.equal(settings.metaPixelId, null);
     for (const key of ['whatsappPhone', 'whatsappUrl', 'instagramUrl', 'facebookUrl', 'tiktokUrl']) assert.equal(settings[key], '');

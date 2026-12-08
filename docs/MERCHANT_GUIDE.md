@@ -6,6 +6,8 @@ Dans Paramètres → Préparation de la boutique, « Incidents d’envoi » dist
 
 ## Démarrer
 
+Dans **Bien démarrer**, accessible depuis la vue d’ensemble et le menu, retrouvez le bilan de préparation, la prochaine étape conseillée et les essais personnels à réaliser avant remise. Les contrôles sont relus sur le serveur ; aucun réglage, produit ou stock n’est modifié par ce parcours. Voir le [guide de prise en main](MERCHANT_ONBOARDING.md).
+
 Ouvrir `/admin`, se connecter avec son compte personnel puis ouvrir **Mon compte**. Activer la double authentification avec son application et conserver les codes de secours dans un endroit séparé. Le propriétaire ne doit pas partager un compte administrateur entre les caissiers.
 
 Dans **Paramètres → Préparation de la boutique**, consulter les points à terminer, affichés en premier. Les contrôles satisfaits restent accessibles dans un volet replié, au clavier comme au toucher. Le bilan est en lecture seule ; il ne modifie ni réglage, ni commande, ni envoi. La date affichée correspond à la dernière lecture, à l’heure du Maroc fournie par le serveur, même si l’appareil utilise un autre fuseau ou des règles horaires anciennes. Un bilan non actualisé ne constitue pas une nouvelle validation. Le raccourci SMTP ouvre directement **E-mails et SMTP** pour les administrateurs.
@@ -44,7 +46,7 @@ Créer un compte personnel avec seulement les rubriques utiles. Les permissions 
 
 Dans **Mon compte → Sessions de connexion**, consulter les connexions du dashboard. **Fermer mes autres sessions** demande le mot de passe actuel et le code MFA si cette protection est active ; la session utilisée reste ouverte. Le formulaire concerne aussi les pages suivantes. Si le résultat est incertain, actualiser la liste avant de recommencer. Voir le [guide des sessions](ADMIN_SESSIONS.md).
 
-Dans **E-mails et SMTP**, enregistrer l'adresse Gmail, un mot de passe d'application Google et activer la connexion. La vérification de connexion ne transmet pas d'e-mail. Avant remise, vérifier aussi la réception d'une invitation et d'un lien de récupération, leur expiration et leur usage unique. Gmail exige la validation en deux étapes pour créer un mot de passe d'application : [aide Google](https://support.google.com/mail/answer/185833?hl=fr).
+Dans **E-mails et SMTP**, choisir Gmail ou un serveur SMTP autorisé pour la boutique, enregistrer l’adresse et son secret d’envoi, puis activer la connexion. Le [guide SMTP](ACCESS_SMTP.md) détaille les choix disponibles. La vérification de connexion ne transmet pas d'e-mail. Avant remise, vérifier aussi la réception d'une invitation et d'un lien de récupération, leur expiration et leur usage unique. Gmail exige la validation en deux étapes pour créer un mot de passe d'application : [aide Google](https://support.google.com/mail/answer/185833?hl=fr).
 
 Ne jamais recopier les mots de passe SMTP, les liens de récupération ou les codes MFA dans les journaux, un ticket de support ou le dépôt Git.
 

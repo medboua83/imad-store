@@ -88,6 +88,7 @@ const TeamTab = dynamic(() => import("./team-tab"), { loading: PendingView });
 const GmailSettingsPanel = dynamic(() => import("./gmail-settings"), { loading: PendingView });
 const PosTab = dynamic(() => import("./pos-tab"), { loading: PendingView });
 const AccountTab = dynamic(() => import("./account-tab"), { loading: PendingView });
+const GettingStartedTab = dynamic(() => import("./getting-started-tab"), { loading: PendingView });
 const SupportTab = dynamic(() => import("./support-tab"), { loading: PendingView });
 type Tab =
     | "overview"
@@ -99,7 +100,7 @@ type Tab =
     | "deskcomm"
     | "notifications"
     | "analytics" | "media"
-    | "commerce" | "pos" | "team" | "mail" | "account" | "support";
+    | "commerce" | "pos" | "team" | "mail" | "account" | "support" | "setup";
 type Notice = { id: string; title: string; message: string; read: boolean; createdAt: string };
 const sections = [
     {
@@ -167,6 +168,7 @@ const sections = [
     { id: "team" as Tab, label: "Équipe et accès", description: "Les comptes et les permissions de votre équipe.", icon: Settings2 },
     { id: "mail" as Tab, label: "E-mails et SMTP", description: "Invitations et récupération des mots de passe.", icon: Settings2 },
     { id: "account" as Tab, label: "Mon compte", description: "Protégez votre accès à la boutique.", icon: Settings2 },
+    { id: "setup" as Tab, label: "Bien démarrer", description: "Préparez votre boutique étape par étape avant sa remise.", icon: CheckCheck },
     { id: "support" as Tab, label: "Accès de support", description: "Autorisez et suivez les interventions techniques.", icon: Settings2 },
 ];
 function tabFromLocation(): Tab {
@@ -789,13 +791,14 @@ export default function AdminPage() {
                             <p>{t(current.description)}</p>
                         </div>
                         {allowed("overview") && activeTab === "overview" && (
-                            <button
-                                className="admin-button primary"
-                                onClick={() => selectTab("products")}
-                            >
-                                <ShoppingBag size={17} />
-                                {t("Gérer les produits")}
-                            </button>
+                            <div className="admin-start-actions">
+                                <button className="admin-button primary" onClick={() => selectTab("products")}>
+                                    <ShoppingBag size={17} />{t("Gérer les produits")}
+                                </button>
+                                {allowed("setup") && <button className="admin-button" onClick={() => selectTab("setup")}>
+                                    <CheckCheck size={17} />{t("Bien démarrer")}
+                                </button>}
+                            </div>
                         )}
                     </div>
                     {syncError && (
@@ -842,6 +845,7 @@ export default function AdminPage() {
                             {activeTab === "mail" && <GmailSettingsPanel />}
                             {activeTab === "account" && <AccountTab />}
                             {activeTab === "support" && <SupportTab />}
+                            {activeTab === "setup" && <GettingStartedTab />}
                             {activeTab === "orders" && (
                                 <OrdersTab
                                     orders={orders}

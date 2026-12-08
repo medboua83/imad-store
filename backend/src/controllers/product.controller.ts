@@ -1,3 +1,4 @@
+import { publicProductVisibility } from "../lib/public-product-visibility";
 import { Request, Response } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -130,11 +131,7 @@ async function list(queryInput: unknown, admin: boolean) {
     if (!admin && query.status && query.status !== "ACTIVE")
         throw new AppError("Accès refusé", 403);
     if (!admin && query.ids) throw new AppError("Accès refusé", 403);
-    const visibility: Prisma.ProductWhereInput = {
-              status: "ACTIVE",
-              images: { isEmpty: false },
-              NOT: [{ slug: { startsWith: "test-19a-" } }, { slug: "demo-bag-sample" }],
-          };
+    const visibility = publicProductVisibility();
     const where: any = admin ? {} : { ...visibility };
     if (
         query.minPrice !== undefined &&

@@ -4,6 +4,8 @@ Application de boutique indépendante : vitrine web, administration et caisse. C
 
 ## Fonctions actuelles
 
+Le parcours [Bien démarrer](docs/MERCHANT_ONBOARDING.md) guide le marchand dans la préparation de sa boutique : prochaine étape, catalogue et stock vérifiés, raccourcis selon ses permissions et essais de réception/appareils à réaliser personnellement.
+
 Un [portail opérateur séparé](docs/OPERATOR_PORTAL.md) permet le support nominatif en lecture seule, autorisé par le marchand avec mot de passe et MFA, limité à 15/30/60 minutes et révocable. Il exige son propre domaine, sa propre base et ses propres clés ; il reste désactivé dans une boutique tant que sa clé publique n’est pas configurée. Le code disponible ne prouve pas sa mise en service sur un domaine réel.
 
 - Vitrine en arabe : catalogue, catégories, variantes couleur/taille, associations photo-couleur, panier et commande sans compte obligatoire.
