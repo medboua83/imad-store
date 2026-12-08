@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { adminApi } from "@/lib/api";
 import { useAdminLocale } from "./admin-locale";
 import { AdminAccessContext, allowedAdminTab } from "./admin-access";
@@ -18,30 +18,33 @@ function validReport(value: unknown): value is Report {
         new Set(v.checks.map(c => c.id)).size === v.total && v.checks.filter(c => c.ready).length === v.completed &&
         v.checks.find(c => c.id === "integrations")?.ready === [v.incidents.carrier, v.incidents.crm, v.incidents.accessMail].every(count => count === 0);
 }
-export function StoreReadiness({ active }: { active: boolean }) {
+const onboardingOrder = ["mfa", "identity", "catalogue", "stock", "delivery", "policies", "mail", "backup", "integrations"];
+export function StoreReadiness({ active, onboarding = false }: { active: boolean; onboarding?: boolean }) {
     const { t, locale } = useAdminLocale();
     const access = useContext(AdminAccessContext);
     const canOpen = (href: string) => allowedAdminTab(access, /^\/admin\?tab=([a-z]+)/.exec(href)?.[1] ?? "");
     const [report, setReport] = useState<Report | null>(null), [error, setError] = useState(false), [busy, setBusy] = useState(false);
     const request = useRef<AbortController | null>(null);
-    async function load() {
+    const load = useCallback(async () => {
         request.current?.abort(); const controller = new AbortController(); request.current = controller;
         setBusy(true); setError(false);
         try {
             const result = await adminApi.get("/settings/readiness", { signal: controller.signal });
             if (controller.signal.aborted) return;
             if (!validReport(result.data.data)) throw new Error("Invalid readiness report");
+            if (onboarding && onboardingOrder.some(id => !result.data.data.checks.some((c: Report["checks"][number]) => c.id === id))) throw new Error("Incomplete onboarding checks");
             setReport(result.data.data);
         } catch { if (!controller.signal.aborted) setError(true); }
         finally { if (!controller.signal.aborted) setBusy(false); }
-    }
+    }, [onboarding]);
     useEffect(() => {
         if (!active) return;
         const task = setTimeout(() => void load(), 0);
         return () => { clearTimeout(task); request.current?.abort(); };
-    }, [active]);
+    }, [active, load]);
     const remaining = report?.checks.filter(check => !check.ready) ?? [];
     const completed = report?.checks.filter(check => check.ready) ?? [];
+    const next = onboardingOrder.map(id => remaining.find(c => c.id === id)).find(Boolean) ?? remaining[0];
     const incidentSources: Array<{ key: keyof Incidents; label: string; action: string; href: string }> = [
         { key: "carrier", label: "Colis à vérifier : {count}", action: "Voir le suivi Olivraison", href: "/admin?tab=commerce#carrier-settings" },
         { key: "crm", label: "Envois CRM en échec : {count}", action: "Ouvrir la connexion CRM", href: "/admin?tab=deskcomm" },
@@ -68,8 +71,17 @@ export function StoreReadiness({ active }: { active: boolean }) {
         {!report && !error && <p role="status">{t("Contrôle de la préparation…")}</p>}
         {report && <>
             <p className="admin-muted">{report.completed} / {report.total} {t("contrôles satisfaits")} · {t("Lecture du bilan")} : <time dateTime={report.checkedAt} title={t("Heure du Maroc")}>{report.checkedAtText[locale]}</time></p>
-            {remaining.length > 0 ? <ul className="store-readiness-list" aria-label={t("Points à terminer")}>{remaining.map(checkCard)}</ul>
-                : <p role="status">{t("Aucune action indiquée par ce bilan.")}</p>}
+            {onboarding && <progress className="store-onboarding-progress" value={report.completed} max={report.total} aria-label={t("Avancement des contrôles de préparation")} />}
+            {onboarding && !error && next && <aside className="store-onboarding-next" aria-labelledby="setup-next-title">
+                <p className="admin-eyebrow">{t("Prochaine étape conseillée")}</p><h3 id="setup-next-title">{t(next.label)}</h3><p>{t(next.detail)}</p>
+                {next.href && canOpen(next.href) ? <a className="admin-button primary" href={next.href}>{t("Commencer cette étape")}<span className="sr-only"> — {t(next.label)}</span></a>
+                    : <p className="admin-muted">{t(next.href ? "Un administrateur peut ouvrir ce réglage." : "Cette vérification se termine avec votre responsable technique.")}</p>}
+            </aside>}
+            {remaining.length > 0 ? onboarding ? <details className="store-readiness-completed store-onboarding-checks">
+                <summary>{t("Voir les points à terminer ({count})", { count: remaining.length })}</summary>
+                <ul className="store-readiness-list" aria-label={t("Points à terminer")}>{remaining.map(checkCard)}</ul>
+            </details> : <ul className="store-readiness-list" aria-label={t("Points à terminer")}>{remaining.map(checkCard)}</ul>
+                : <p role="status">{t(onboarding ? "Les contrôles techniques sont satisfaits. Terminez les vérifications personnelles ci-dessous." : "Aucune action indiquée par ce bilan.")}</p>}
             {completed.length > 0 && <details className="store-readiness-completed">
                 <summary>{t("Contrôles satisfaits ({count})", { count: completed.length })}</summary>
                 <ul className="store-readiness-list" aria-label={t("Contrôles satisfaits")}>{completed.map(checkCard)}</ul>

@@ -7,6 +7,7 @@ import { readPublicContent } from "./public-content";
 import { storeIdentity } from "./store-installation";
 import { decryptDeskcommValue } from "./deskcomm-config";
 import { readOpenCarrierIncidentCount } from "./carrier-incident-closure";
+import { publicProductVisibility } from "./public-product-visibility";
 
 export type ReadinessCheck = { id: string; ready: boolean; label: string; detail: string; href: string | null };
 const receiptSchema = z.object({
@@ -44,13 +45,17 @@ export async function readOperationalHealth() {
 }
 
 export async function readStoreReadiness(userId: string, isAdmin: boolean) {
-    const [identity, content, settings, gmail, mfa, backup, failedCarrier, failedCrm, failedMail] = await Promise.all([
+    const [identity, content, settings, gmail, mfa, backup, failedCarrier, failedCrm, failedMail, [published, stocked]] = await Promise.all([
         readStoreBranding(), readPublicContent(), prisma.storeSettings.findUnique({ where: { id: "settings" } }),
         prisma.gmailConfig.findUnique({ where: { id: "gmail" }, select: { enabled: true, passwordCiphertext: true } }),
         prisma.adminMfa.findUnique({ where: { userId }, select: { enabledAt: true } }), readOffsiteReceipt(),
         readOpenCarrierIncidentCount(),
         prisma.deskcommOutbox.count({ where: { status: "FAILED" } }),
         prisma.passwordReset.count({ where: { mailState: "FAILED", expiresAt: { gt: new Date() } } }),
+        prisma.$transaction([
+            prisma.product.findFirst({ where: publicProductVisibility(), select: { id: true } }),
+            prisma.product.findFirst({ where: { ...publicProductVisibility(), price: { gt: 0 }, variants: { some: { stock: { gt: 0 } } } }, select: { id: true } }),
+        ], { isolationLevel: "RepeatableRead" }),
     ]);
     const brand = identity.branding;
     const legal = content.data as unknown as Record<string, unknown>;
@@ -62,6 +67,10 @@ export async function readStoreReadiness(userId: string, isAdmin: boolean) {
     const checks: ReadinessCheck[] = [
         { id: "identity", ready: !!(brand.name && brand.contactEmail && brand.contactPhone && brand.contactAddress), label: "Coordonnées publiques",
             detail: "Vérifiez le nom, l’e-mail, le téléphone et l’adresse de votre boutique.", href: "/admin?tab=commerce#branding-settings" },
+        { id: "catalogue", ready: !!published, label: "Premier produit publié",
+            detail: "Publiez une fiche avec ses photos pour la rendre visible dans le catalogue.", href: "/admin?tab=products" },
+        { id: "stock", ready: !!stocked, label: "Premier produit en stock",
+            detail: "Au moins un produit publié doit avoir un prix positif et une variante avec du stock.", href: "/admin?tab=products" },
         { id: "policies", ready: legal.policiesVerified === true && ["businessName", "businessAddress", "deliveryText", "returnsText", "privacyText"].every(text), label: "Informations et conditions commerciales",
             detail: "Les coordonnées juridiques et les trois textes doivent être complétés et validés par le marchand.", href: "/admin?tab=content" },
         { id: "delivery", ready: !!settings?.deliveryMaxDays && !!settings?.returnWindowDays && !!settings?.returnFeePayer, label: "Livraison et retours",

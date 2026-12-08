@@ -49,9 +49,33 @@ test("Readiness is private, permission checked and cannot mark empty policies, m
     assert.equal(result.body.data.checkedAtText.fr,new Intl.DateTimeFormat('fr-MA',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Casablanca'}).format(new Date(result.body.data.checkedAt)));
     assert.equal(result.body.data.checkedAtText.ar,new Intl.DateTimeFormat('ar-MA',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Casablanca'}).format(new Date(result.body.data.checkedAt)));
     assert.equal(result.body.data.checks.find((c:any)=>c.id==='mail').href,'/admin?tab=mail');
-    for(const id of ['identity','policies','mail','mfa','backup'])assert.equal(result.body.data.checks.find((c:any)=>c.id===id).ready,false,id);
+    for(const id of ['identity','catalogue','stock','policies','mail','mfa','backup'])assert.equal(result.body.data.checks.find((c:any)=>c.id===id).ready,false,id);
+    assert.equal(result.body.data.total,9);
+    assert.equal(result.body.data.checks.find((c:any)=>c.id==='stock').href,'/admin?tab=products');
     const staff=await request(app).get('/api/settings/readiness').set(auth(manager)).expect(200);assert.equal(staff.body.data.checks.find((c:any)=>c.id==='mail').href,null);
     assert.doesNotMatch(JSON.stringify(result.body),/passwordHash|Ciphertext|JWT_SECRET|fictional-bootstrap|owner@example/);
+});
+test("Preparation matches the public catalogue and never changes prices, stock, orders or integrations",async()=>{
+    const category=await p.category.create({data:{slug:'setup-fixture',nameFr:'Fictif',nameAr:'تجريبي',nameEn:'Fixture'}});
+    const product=await p.product.create({data:{slug:'setup-fixture-product',categoryId:category.id,nameFr:'Article fictif',nameAr:'منتج تجريبي',nameEn:'Fixture',descriptionFr:'',descriptionAr:'',descriptionEn:'',price:230,images:[],status:'DRAFT',variants:{create:{sku:'SETUP-FIXTURE',color:'#000000',colorNameFr:'Noir',colorNameAr:'أسود',colorNameEn:'Black',size:'Unique',stock:5}}},include:{variants:true}});
+    const snapshot=async()=>JSON.stringify({products:await p.product.findMany(),stock:await p.productVariant.findMany(),orders:await p.order.findMany(),parcels:await p.olivraisonShipment.findMany(),outbox:await p.deskcommOutbox.findMany(),smtp:await p.gmailConfig.findMany()});
+    const check=async(catalogue:boolean,stock:boolean)=>{
+        const before=await snapshot(),data=(await request(app).get('/api/settings/readiness').set(auth(owner)).expect(200)).body.data;
+        assert.equal(data.checks.find((c:any)=>c.id==='catalogue').ready,catalogue);assert.equal(data.checks.find((c:any)=>c.id==='stock').ready,stock);
+        const visible=(await request(app).get('/api/products').expect(200)).body.data.some((item:any)=>item.id===product.id);assert.equal(visible,catalogue);
+        assert.equal(await snapshot(),before,'Preparation must be read-only');
+    };
+    try{
+        await check(false,false); // Draft, despite stock.
+        await p.product.update({where:{id:product.id},data:{status:'ACTIVE'}});await check(false,false); // No photo.
+        await p.product.update({where:{id:product.id},data:{images:['/images/catalogue-test/sac.webp']}});await check(true,true);
+        await p.productVariant.update({where:{id:product.variants[0].id},data:{stock:0}});await check(true,false);
+        await p.productVariant.update({where:{id:product.variants[0].id},data:{stock:5}});
+        await p.product.update({where:{id:product.id},data:{price:0}});await check(true,false);
+        await p.product.update({where:{id:product.id},data:{price:230,status:'ARCHIVED'}});await check(false,false);
+        await p.product.update({where:{id:product.id},data:{status:'ACTIVE',slug:'test-19a-setup-fixture'}});await check(false,false);
+        await p.product.update({where:{id:product.id},data:{slug:'demo-bag-sample'}});await check(false,false);
+    }finally{await p.product.delete({where:{id:product.id}});await p.category.delete({where:{id:category.id}});}
 });
 test("Offsite health accepts only a fresh verified private receipt and never exposes filesystem paths or counts",async()=>{
     const file=join(receiptDir,'receipt.json');process.env.IMAD_OFFSITE_STATUS_FILE=file;

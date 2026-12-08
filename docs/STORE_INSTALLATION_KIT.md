@@ -82,6 +82,8 @@ Le profil neuf écoute sur `127.0.0.1` derrière le reverse proxy HTTPS de l'hé
 
 ## Personnaliser et réceptionner
 
+Ouvrir **Bien démarrer** dans le dashboard pour suivre le [parcours de prise en main](MERCHANT_ONBOARDING.md), puis revenir au bilan après chaque configuration. Le catalogue doit contenir un premier produit public avec photo et un produit public à prix positif avec une variante en stock. Les brouillons et les anciens produits de démonstration exclus du catalogue ne valident pas ces points.
+
 Dans Paramètres → Identité de la boutique, compléter les logos, couleurs et coordonnées. Le nom du profil est utilisé avant la première personnalisation. Compléter les règles de livraison et retour, les textes commerciaux et la confidentialité. Le bilan « Préparation de la boutique » ne valide pas ces textes à la place du marchand et ne prouve pas la réception SMTP.
 
 Consulter le [guide marchand](MERCHANT_GUIDE.md), le [modèle de remise](CLIENT_HANDOVER.md), la [recette de livraison](RESALE_DELIVERY.md), `LICENSE`, `DISTRIBUTION_RIGHTS.md` et les notices tierces avant toute remise externe.
