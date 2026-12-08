@@ -139,7 +139,8 @@ for (const width of [320, 390, 768, 1440])
       ).toBeGreaterThanOrEqual(44);
       await summary.press("Enter");
       await expect(panel.locator(".store-onboarding-checks li").first()).toBeHidden();
-      await panel.screenshot({ path: info.outputPath("getting-started.png") });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: info.outputPath("getting-started.png"), fullPage: true });
       expect(state.writes).toEqual([]);
     });
 test("Overview opens preparation without starting extra reads or writes before the merchant chooses it", async ({
@@ -246,4 +247,23 @@ test("The stock step opens the editor where both the price and missing variants 
     page.getByRole("heading", { level: 1, name: "Produits", exact: true }),
   ).toBeVisible();
   expect(state.writes).toEqual([]);
+});
+
+test("Skip link remains visually out of the way until keyboard focus", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fixture(context);
+  await page.goto("/admin?tab=setup");
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  const summary = page.locator(".store-onboarding-checks summary");
+  await summary.focus();
+  await summary.press("Enter");
+  await summary.press("Enter");
+  const links = page.locator("a.skip-link");
+  await expect(links).toHaveCount(1);
+  await expect(links).not.toBeInViewport();
+  await links.focus();
+  await expect(links).toBeInViewport();
 });
