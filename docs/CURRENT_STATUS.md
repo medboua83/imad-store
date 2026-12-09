@@ -1,3 +1,19 @@
+## Dépendance obsolète retirée — candidat du 9 décembre 2026
+
+Le contrôle GitHub de la recette a détecté les avis GHSA-qmhq-mh7j-xr7c et GHSA-77w5-j825-v4qm sur le pilote MongoDB 6.21.0. Aucun import de ce pilote n'existe dans le code courant : les deux déclarations web/backend et leurs dépendances exclusives sont retirées, sans changer les versions des autres bibliothèques. PostgreSQL et les protections qui refusent les anciennes URL MongoDB sont conservés. L'inventaire des licences est régénéré. Ce candidat ne modifie ni le schéma ni les données, et n'est pas déployé en production. La recette réelle ci-dessous porte sur la release applicative existante ; les vérifications du candidat de dépendances sont suivies séparément.
+
+## Recette réelle de la démonstration — 9 décembre 2026
+
+Les espaces `demo.imadmode.com` et `operateur.imadmode.com` répondent en HTTPS. Les propriétaires ont activé personnellement la MFA. Le support nominatif a été autorisé sur la démonstration, utilisé en lecture seule puis révoqué ; une nouvelle lecture a été refusée en HTTP 403 sur la boutique et le portail. Une seule autorisation existe, révoquée, et aucun accès actif ne reste. La production n'est pas une destination approuvée du portail.
+
+La démonstration autonome a ensuite été sauvegardée et testée depuis le navigateur : première catégorie, produit avec visuel synthétique, brouillon absent de la vitrine puis publication, recherche par référence permanente et lien direct, panier, contrôle de quantité et checkout. Une seule commande fictive a été créée, puis passée manuellement de Confirmée à Expédiée et Livrée. Le stock fictif est passé de 5 à 4 unités, le total est resté à 130 MAD et le paiement à PENDING. Aucun colis Olivraison, envoi CRM ou e-mail externe n'a été créé. Le suivi était une simulation administrative, pas une validation de l'API du transporteur.
+
+Les affichages de checkout et de fiche commande ont été examinés à 390 et 1440 pixels, sans débordement horizontal observé. Aucun vrai téléphone n'a été testé. Six parcours supplémentaires ont réussi sur un cluster PostgreSQL local temporaire : installation et droits, commande répétée/annulation, caisse/retours, historique d'incident et récupération d'accès avec messagerie simulée. Le cluster temporaire a été arrêté et retiré.
+
+Le bilan de démonstration est passé de 2/9 à 4/9 : coordonnées publiques, identité et textes commerciaux validés par le marchand, délais et conditions de retour, SMTP avec réception réelle et reçu de restauration hors serveur restent à préparer pour chaque client. Ne pas cocher ces points artificiellement ni réutiliser les données privées IMAD pour les remplir. Les exemples fictifs sont conservés uniquement dans la démonstration. Release, profil et processus de production sont inchangés ; l'automatisation des sauvegardes DATA reste en pause.
+
+Cette recette n'a nécessité aucun changement du code applicatif ni déploiement en production. La révision applicative vérifiée reste `e4646d5660074d0909151cf86bd8d8ee8704301c`. Les relevés et rapports privés sont conservés sur DATA, hors du dépôt.
+
 ## Prise en main marchand — candidat du 8 décembre 2026
 
 Nouveau parcours Bien démarrer (/admin?tab=setup), accès settings.manage et raccourci depuis la vue d’ensemble. Réutilise le bilan serveur, recommande une étape, garde les autres contrôles repliables et distingue les essais personnels (e-mails, informations commerciales, appareils et démonstration isolée). Aucun réglage ne peut être coché artificiellement ni écrit depuis le parcours. Actions selon les permissions, ancienne réponse incomplète refusée en guidé, dernière lecture datée conservée après panne sans recommandation actualisée fictive. Français/arabe et charte existante.
