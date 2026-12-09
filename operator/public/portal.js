@@ -4,6 +4,29 @@ let identity = null,
   busy = false,
   setup = null,
   nextHistory = null;
+let storeTimers = [],
+  requestTimer = null;
+function clearExpiryTimers() {
+  storeTimers.forEach(clearTimeout);
+  storeTimers = [];
+  clearTimeout(requestTimer);
+  requestTimer = null;
+}
+// Use the server's snapshot and elapsed time, independently of the device's wall clock.
+function expiryClock(checkedAt) {
+  const serverTime = Date.parse(checkedAt);
+  const start = performance.now(),
+    base = Number.isFinite(serverTime) ? serverTime : Date.now();
+  return () => base + performance.now() - start;
+}
+function atExpiry(expiresAt, now, fn) {
+  const remaining = Date.parse(expiresAt) - now();
+  if (!Number.isFinite(remaining) || remaining <= 0) {
+    fn();
+    return null;
+  }
+  return setTimeout(fn, Math.min(Math.ceil(remaining), 2147483647));
+}
 function notice(text, error = false) {
   $(error ? "error" : "message").textContent = text;
   $(error ? "error" : "message").hidden = !text;
@@ -24,12 +47,15 @@ function clearSensitive() {
   ])
     $(id).value = "";
   $("recovery-codes").textContent = "";
+  $("request-validity").textContent = "";
+  $("request-result").hidden = true;
   $("mfa-qr").removeAttribute("src");
   setup = null;
   $("recovery-saved").checked = false;
   $("recover-confirmed").checked = false;
 }
 function signedOut() {
+  clearExpiryTimers();
   identity = null;
   clearSensitive();
   $("workspace").hidden = true;
@@ -195,6 +221,8 @@ function renderResult(resource, value) {
 async function loadStores() {
   const rows = await api("operator/stores");
   if (!Array.isArray(rows)) throw new Error("Liste indisponible.");
+  storeTimers.forEach(clearTimeout);
+  storeTimers = [];
   $("stores").replaceChildren();
   if (!rows.length)
     addText(
@@ -207,23 +235,40 @@ async function loadStores() {
     card.className = "store-card";
     addText(card, "h3", row.label);
     addText(card, "p", row.origin);
-    const active = !!row.grantId && row.canRead && Date.parse(row.grantExpiresAt) > Date.now();
-    addText(
+    const now = expiryClock(row.checkedAt);
+    const active = !!row.grantId && row.canRead && Date.parse(row.grantExpiresAt) > now();
+    const stateText = addText(
       card,
       "p",
       active
         ? "Accès enregistré — vérifié à chaque lecture"
         : row.grantId
-          ? "Accès indisponible"
+          ? Date.parse(row.grantExpiresAt) <= now()
+            ? "Autorisation expirée"
+            : "Accès indisponible"
           : "Autorisation du marchand attendue",
       active ? "active" : "inactive",
     );
+    stateText.setAttribute("role", "status");
+    if (!row.grantId) {
+      const validUntil = Date.parse(row.requestExpiresAt);
+      if (!Number.isFinite(validUntil))
+        stateText.textContent = "Validité de la demande à vérifier — actualisez la liste";
+      else
+        storeTimers.push(
+          atExpiry(row.requestExpiresAt, now, () => {
+            stateText.textContent = "Demande expirée — préparez une nouvelle demande";
+          }),
+        );
+    }
     addText(
       card,
       "small",
       row.grantExpiresAt
         ? "Expiration : " + utc(row.grantExpiresAt)
-        : "Demande préparée le " + utc(row.createdAt),
+        : Number.isFinite(Date.parse(row.requestExpiresAt))
+          ? "Demande valable jusqu’au " + utc(row.requestExpiresAt)
+          : "Demande préparée le " + utc(row.createdAt),
     );
     if (active) {
       const actions = document.createElement("div");
@@ -244,18 +289,34 @@ async function loadStores() {
               await loadStores();
               throw error;
             }
+            if (!(Date.parse(d.expiresAt) > now()))
+              throw new Error(
+                "L’autorisation a expiré ou sa validité est indisponible. Actualisez la liste.",
+              );
             $("reading-title").textContent = row.label + " — " + labels[resource];
             $("reading-at").textContent =
               "Lecture du " + utc(d.checkedAt) + " · autorisation jusqu’au " + utc(d.expiresAt);
             $("reading-result").replaceChildren();
             renderResult(resource, d.result);
             $("reading-panel").hidden = false;
+            $("reading-panel").dataset.linkId = row.id;
             $("reading-panel").scrollIntoView({ block: "start", behavior: "smooth" });
           }),
         );
         actions.append(button);
       }
       card.append(actions);
+      storeTimers.push(
+        atExpiry(row.grantExpiresAt, now, () => {
+          stateText.textContent = "Autorisation expirée";
+          stateText.className = "inactive";
+          actions.remove();
+          if ($("reading-panel").dataset.linkId === row.id) {
+            $("reading-panel").hidden = true;
+            $("reading-result").replaceChildren();
+          }
+        }),
+      );
     }
     $("stores").append(card);
   }
@@ -342,6 +403,8 @@ $("mfa-confirm-form").addEventListener("submit", (e) => {
 $("request-form").addEventListener("submit", (e) => {
   e.preventDefault();
   action(async () => {
+    clearTimeout(requestTimer);
+    requestTimer = null;
     $("request-result").hidden = true;
     $("request-code").value = "";
     const d = await api("operator/requests", {
@@ -350,6 +413,14 @@ $("request-form").addEventListener("submit", (e) => {
     });
     $("request-code").value = d.requestCode;
     $("request-result").hidden = false;
+    const expiresAt = d.link?.requestExpiresAt;
+    const now = expiryClock(d.link?.createdAt);
+    $("request-validity").textContent = "Code valable jusqu’au " + utc(expiresAt);
+    requestTimer = atExpiry(expiresAt, now, () => {
+      $("request-code").value = "";
+      $("request-validity").textContent =
+        "Ce code de demande a expiré. Préparez une nouvelle demande pour le marchand. Une autorisation déjà accordée conserve sa propre durée de validité.";
+    });
     await loadStores();
     notice("Demande préparée. Le marchand doit la vérifier et l’autoriser dans sa boutique.");
   });
@@ -359,6 +430,8 @@ $("connect-form").addEventListener("submit", (e) => {
   action(async () => {
     try {
       await api("operator/connect", { deliveryCode: $("delivery-code").value.trim() });
+      clearTimeout(requestTimer);
+      requestTimer = null;
       $("request-code").value = "";
       $("request-result").hidden = true;
       await loadStores();

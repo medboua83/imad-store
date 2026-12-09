@@ -1,3 +1,7 @@
+## Expiration des demandes de support — candidat du 9 décembre 2026
+
+Correction limitée au portail opérateur : demande expirée distincte de l’attente du marchand, validité affichée, code retiré à l’échéance sans nouvelle demande automatique. L’autorisation accordée garde sa durée indépendante ; son expiration retire les lectures et le résultat courant. Heure de lecture serveur ajoutée à la liste existante, sans migration ni changement des contrôles de consentement, MFA, signature, révocation ou isolation des boutiques. Une validité manquante exige une actualisation. Guide OPERATOR_PORTAL actualisé. Recettes locales et contrôle en ligne suivis dans les preuves privées outputs/support-expiry-20261209 sur DATA. Candidat non déployé ; boutique de production et automatisation des sauvegardes inchangées.
+
 ## Prise en main marchand — candidat du 8 décembre 2026
 
 Nouveau parcours Bien démarrer (/admin?tab=setup), accès settings.manage et raccourci depuis la vue d’ensemble. Réutilise le bilan serveur, recommande une étape, garde les autres contrôles repliables et distingue les essais personnels (e-mails, informations commerciales, appareils et démonstration isolée). Aucun réglage ne peut être coché artificiellement ni écrit depuis le parcours. Actions selon les permissions, ancienne réponse incomplète refusée en guidé, dernière lecture datée conservée après panne sans recommandation actualisée fictive. Français/arabe et charte existante.

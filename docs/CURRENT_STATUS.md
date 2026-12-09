@@ -1,3 +1,7 @@
+## Expiration des demandes de support — candidat du 9 décembre 2026
+
+Correction limitée au portail opérateur : demande expirée distincte de l’attente du marchand, validité affichée, code retiré à l’échéance sans nouvelle demande automatique. L’autorisation accordée garde sa durée indépendante ; son expiration retire les lectures et le résultat courant. Heure de lecture serveur ajoutée à la liste existante, sans migration ni changement des contrôles de consentement, MFA, signature, révocation ou isolation des boutiques. Une validité manquante exige une actualisation. Guide OPERATOR_PORTAL actualisé. Recettes locales et contrôle en ligne suivis dans les preuves privées outputs/support-expiry-20261209 sur DATA. Candidat non déployé ; boutique de production et automatisation des sauvegardes inchangées.
+
 ## Dépendance obsolète retirée — candidat du 9 décembre 2026
 
 Le contrôle GitHub de la recette a détecté les avis GHSA-qmhq-mh7j-xr7c et GHSA-77w5-j825-v4qm sur le pilote MongoDB 6.21.0. Aucun import de ce pilote n'existe dans le code courant : les deux déclarations web/backend et leurs dépendances exclusives sont retirées, sans changer les versions des autres bibliothèques. PostgreSQL et les protections qui refusent les anciennes URL MongoDB sont conservés. L'inventaire des licences est régénéré. Ce candidat ne modifie ni le schéma ni les données, et n'est pas déployé en production. La recette réelle ci-dessous porte sur la release applicative existante ; les vérifications du candidat de dépendances sont suivies séparément.
