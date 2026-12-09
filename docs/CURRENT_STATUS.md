@@ -1,3 +1,7 @@
+## Dépendance obsolète retirée — candidat du 9 décembre 2026
+
+Le contrôle GitHub de la recette a détecté les avis GHSA-qmhq-mh7j-xr7c et GHSA-77w5-j825-v4qm sur le pilote MongoDB 6.21.0. Aucun import de ce pilote n'existe dans le code courant : les deux déclarations web/backend et leurs dépendances exclusives sont retirées, sans changer les versions des autres bibliothèques. PostgreSQL et les protections qui refusent les anciennes URL MongoDB sont conservés. L'inventaire des licences est régénéré. Ce candidat ne modifie ni le schéma ni les données, et n'est pas déployé en production. La recette réelle ci-dessous porte sur la release applicative existante ; les vérifications du candidat de dépendances sont suivies séparément.
+
 ## Recette réelle de la démonstration — 9 décembre 2026
 
 Les espaces `demo.imadmode.com` et `operateur.imadmode.com` répondent en HTTPS. Les propriétaires ont activé personnellement la MFA. Le support nominatif a été autorisé sur la démonstration, utilisé en lecture seule puis révoqué ; une nouvelle lecture a été refusée en HTTP 403 sur la boutique et le portail. Une seule autorisation existe, révoquée, et aucun accès actif ne reste. La production n'est pas une destination approuvée du portail.

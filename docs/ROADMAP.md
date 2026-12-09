@@ -1,3 +1,7 @@
+## Dépendance obsolète retirée — candidat du 9 décembre 2026
+
+Le contrôle GitHub de la recette a détecté les avis GHSA-qmhq-mh7j-xr7c et GHSA-77w5-j825-v4qm sur le pilote MongoDB 6.21.0. Aucun import de ce pilote n'existe dans le code courant : les deux déclarations web/backend et leurs dépendances exclusives sont retirées, sans changer les versions des autres bibliothèques. PostgreSQL et les protections qui refusent les anciennes URL MongoDB sont conservés. L'inventaire des licences est régénéré. Ce candidat ne modifie ni le schéma ni les données, et n'est pas déployé en production. La recette réelle ci-dessous porte sur la release applicative existante ; les vérifications du candidat de dépendances sont suivies séparément.
+
 ## Après la recette de démonstration — 9 décembre 2026
 
 Validé : espaces HTTPS séparés, MFA personnelle, support nominatif puis révocation effective, premier catalogue, référence permanente et commande autonome fictive jusqu'à une livraison simulée. La production reste exclue des essais et de l'accès opérateur.
