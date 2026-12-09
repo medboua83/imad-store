@@ -16,6 +16,14 @@ Aucun nom, téléphone ou adresse de client, montant, moyen de paiement, secret 
 
 Cette première version ne comprend pas la modification à distance, la facturation des marchands, la création automatique de VPS, le SSO, ni la gestion d’une équipe d’opérateurs depuis l’interface. Le premier propriétaire est créé par bootstrap sur une base vide. Ne pas présenter ces fonctions futures comme disponibles.
 
+## Demandes expirées et fin d’autorisation
+
+Le portail distingue la demande de cinq minutes de l’autorisation accordée pour 15, 30 ou 60 minutes. Une demande dépassée apparaît comme **Demande expirée — préparez une nouvelle demande**. Si son code était encore affiché, il est retiré à l’échéance ; aucun renouvellement, import ni consentement automatique n’est effectué. Une date absente ou invalide demande une actualisation, sans prétendre que la demande est encore valable.
+
+Une autorisation déjà accordée reste indépendante de cette demande initiale. À sa propre échéance, ses boutons de lecture et le résultat affiché de cette intervention sont retirés. La boutique vérifie toujours les droits, la révocation et l’expiration à chaque appel : l’affichage n’accorde ni ne prolonge un accès. Les listes utilisent l’heure du serveur et le temps écoulé dans la page pour résister à une horloge d’appareil incorrecte. Un ancien serveur reste compatible avec l’affichage antérieur fondé sur l’heure de l’appareil.
+
+Après expiration d’une simple demande, l’opérateur prépare explicitement une nouvelle demande ; le marchand doit de nouveau vérifier son identité et confirmer personnellement toute nouvelle autorisation avec sa MFA. Un accès indisponible peut aussi être révoqué ou refusé par la boutique : le portail ne déduit pas une révocation de la seule expiration de la demande.
+
 ## Installation séparée
 
 Prérequis : Node 22+, PostgreSQL avec un propriétaire de migrations et un rôle applicatif distinct sans privilège, un domaine HTTPS dédié, un proxy local, des sauvegardes et une procédure de récupération de la clé de signature. Le domaine proposé est `operateur.imadmode.com` ; il doit être confirmé et configuré avant mise en service. Ne pas réutiliser le profil, la base ou les clés d’Imad Mode.

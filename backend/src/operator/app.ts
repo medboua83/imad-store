@@ -176,9 +176,14 @@ export function createOperatorApp(options: { readStore?: StoreReader; staticRoot
       take: 100,
       select: { ...linkSelect, tokenCiphertext: true },
     });
+    const checkedAt = new Date().toISOString();
     res.json({
       success: true,
-      data: rows.map(({ tokenCiphertext, ...row }) => ({ ...row, canRead: !!tokenCiphertext })),
+      data: rows.map(({ tokenCiphertext, ...row }) => ({
+        ...row,
+        canRead: !!tokenCiphertext,
+        checkedAt,
+      })),
     });
   });
   api.post("/requests", limit(), async (req, res) => {

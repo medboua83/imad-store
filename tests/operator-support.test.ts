@@ -149,14 +149,12 @@ async function start(i: number, extra: any = {}) {
 async function commerce() {
   return JSON.stringify(
     await Promise.all(
-      dbs
-        .slice(0, 2)
-        .map(async (db) => ({
-          orders: await db.order.findMany(),
-          stock: await db.productVariant.findMany(),
-          parcels: await db.olivraisonShipment.findMany(),
-          outbox: await db.deskcommOutbox.findMany(),
-        })),
+      dbs.slice(0, 2).map(async (db) => ({
+        orders: await db.order.findMany(),
+        stock: await db.productVariant.findMany(),
+        parcels: await db.olivraisonShipment.findMany(),
+        outbox: await db.deskcommOutbox.findMany(),
+      })),
     ),
   );
 }
@@ -420,6 +418,8 @@ test("Only nominated operator imports own grant; encrypted tokens are not return
   const listed = ok(await call(2, "/api/operator/stores", undefined, sessions[2]));
   assert.equal(listed.length, 1);
   assert.equal(listed[0].tokenCiphertext, undefined);
+  assert.ok(Math.abs(Date.parse(listed[0].checkedAt) - Date.now()) < 10000);
+  assert.ok(Number.isFinite(Date.parse(listed[0].requestExpiresAt)));
   assert.doesNotMatch(
     JSON.stringify(await dbs[2].supportAudit.findMany()),
     new RegExp(delivery.token),
@@ -624,5 +624,5 @@ test("Staff cannot authorize support, and bootstrap refuses both reused merchant
     { encoding: "utf8", env: { ...baseEnv(2), DATABASE_URL: runtimeUrl(2) } },
   );
   assert.equal(guard.status, 1);
-  assert.match(guard.stdout,/OPERATOR_DATABASE_BLOCKED/);
+  assert.match(guard.stdout, /OPERATOR_DATABASE_BLOCKED/);
 });

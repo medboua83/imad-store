@@ -236,8 +236,30 @@ test("Staff cannot open the support workspace", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Accès de support", exact: true })).toHaveCount(0);
 });
 
-async function operator(page: Page) {
-  const state = { writes: [] as any[], connected: false, failRead: false, mfa: true };
+async function operator(
+  page: Page,
+  options: {
+    requestMs?: number;
+    grantMs?: number;
+    connected?: boolean;
+    checkedAt?: number;
+    unknownExpiry?: boolean;
+  } = {},
+) {
+  const serverNow = options.checkedAt ?? Date.now();
+  const state = {
+    writes: [] as any[],
+    connected: options.connected ?? false,
+    failRead: false,
+    holdRead: false,
+    releaseRead: null as (() => void) | null,
+    mfa: true,
+    checkedAt: new Date(serverNow).toISOString(),
+    requestExpiresAt: options.unknownExpiry
+      ? null
+      : new Date(serverNow + (options.requestMs ?? 300000)).toISOString(),
+    grantExpiresAt: new Date(serverNow + (options.grantMs ?? 1800000)).toISOString(),
+  };
   await page.route("**/portal.css", (r) =>
     r.fulfill({
       contentType: "text/css",
@@ -276,8 +298,10 @@ async function operator(page: Page) {
               label: "Boutique fictive",
               origin: "https://store.example.invalid",
               createdAt: new Date().toISOString(),
+              checkedAt: state.checkedAt,
+              requestExpiresAt: state.requestExpiresAt,
               grantId: state.connected ? grant.id : null,
-              grantExpiresAt: grant.expiresAt,
+              grantExpiresAt: state.connected ? state.grantExpiresAt : null,
               scopes: ["diagnostics"],
               canRead: state.connected && !state.failRead,
             },
@@ -286,7 +310,14 @@ async function operator(page: Page) {
       });
     if (p === "/api/operator/requests") {
       state.writes.push({ p, b });
-      return r.fulfill({ json: { data: { requestCode: "signed-fixture-request" } } });
+      return r.fulfill({
+        json: {
+          data: {
+            requestCode: "signed-fixture-request",
+            link: { createdAt: state.checkedAt, requestExpiresAt: state.requestExpiresAt },
+          },
+        },
+      });
     }
     if (p === "/api/operator/connect") {
       state.writes.push({ p, b });
@@ -295,6 +326,10 @@ async function operator(page: Page) {
     }
     if (p.endsWith("/read")) {
       state.writes.push({ p, b });
+      if (state.holdRead)
+        await new Promise<void>((resolve) => {
+          state.releaseRead = resolve;
+        });
       return state.failRead
         ? r.fulfill({ status: 403, json: { error: "L’autorisation a été révoquée." } })
         : r.fulfill({
@@ -302,7 +337,7 @@ async function operator(page: Page) {
               data: {
                 result: { status: "ok", backupFresh: true, hasFailedSends: false },
                 checkedAt: new Date().toISOString(),
-                expiresAt: grant.expiresAt,
+                expiresAt: state.grantExpiresAt,
               },
             },
           });
@@ -343,3 +378,113 @@ for (const width of [320, 768, 1440])
     await expect(page.locator("#reading-panel")).toBeHidden();
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
   });
+
+for (const width of [320, 768, 1440]) {
+  test(`Expired support request is distinct from pending, even with a wrong device clock at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+    const state = await operator(page, {
+      checkedAt: Date.parse("2026-12-09T12:00:00Z"),
+      requestMs: -1,
+    });
+    await page.goto("/operator-fixture");
+    await expect(page.locator("#stores")).toContainText(
+      "Demande expirée — préparez une nouvelle demande",
+    );
+    await expect(page.locator("#stores")).not.toContainText("Autorisation du marchand attendue");
+    await expect(
+      page.getByRole("button", { name: "Diagnostic technique", exact: true }),
+    ).toHaveCount(0);
+    expect(state.writes).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath("expired-request.png"), fullPage: true });
+  });
+
+  test(`Request code expires while open without renewing or connecting automatically at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+    const state = await operator(page, {
+      checkedAt: Date.parse("2026-12-09T12:00:00Z"),
+      requestMs: 3000,
+    });
+    await page.goto("/operator-fixture");
+    await expect(page.locator("#stores")).toContainText("Autorisation du marchand attendue");
+    await page.getByLabel("Nom de la boutique").fill("Boutique fictive");
+    await page.getByLabel("Domaine HTTPS exact").fill("https://store.example.invalid");
+    await page.getByRole("button", { name: "Préparer la demande" }).click();
+    await expect(page.locator("#request-code")).toHaveValue("signed-fixture-request");
+    await page.clock.fastForward(4000);
+    await expect(page.locator("#stores")).toContainText("Demande expirée");
+    await expect(page.locator("#request-code")).toHaveValue("");
+    await expect(page.locator("#request-validity")).toContainText("Ce code de demande a expiré");
+    expect(state.writes.map((w) => w.p)).toEqual(["/api/operator/requests"]);
+    await page.getByRole("button", { name: "Se déconnecter" }).click();
+    await page.clock.fastForward(60000);
+    await expect(page.locator("#request-result")).toBeHidden();
+    await expect(page.locator("#stores")).toBeEmpty();
+  });
+
+  test(`Expired request cannot shorten an already granted permission, whose own expiry clears the reading at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+    const state = await operator(page, {
+      checkedAt: Date.parse("2026-12-09T12:00:00Z"),
+      requestMs: -60000,
+      grantMs: 6000,
+      connected: true,
+    });
+    await page.goto("/operator-fixture");
+    await expect(page.locator("#stores")).toContainText("Accès enregistré");
+    await expect(page.locator("#stores")).not.toContainText("Demande expirée");
+    await page.getByRole("button", { name: "Diagnostic technique", exact: true }).click();
+    await expect(page.locator("#reading-panel")).toBeVisible();
+    await page.clock.fastForward(7000);
+    await expect(page.locator("#stores")).toContainText("Autorisation expirée");
+    await expect(
+      page.getByRole("button", { name: "Diagnostic technique", exact: true }),
+    ).toHaveCount(0);
+    await expect(page.locator("#reading-panel")).toBeHidden();
+    await expect(page.locator("#reading-result")).toBeEmpty();
+    expect(state.writes.map((w) => w.p)).toEqual(["/api/operator/stores/" + grant.id + "/read"]);
+  });
+}
+
+test("Missing request validity is never presented as a confirmed pending permission", async ({
+  page,
+}) => {
+  const state = await operator(page, { unknownExpiry: true });
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#stores")).toContainText("Validité de la demande à vérifier");
+  await expect(page.locator("#stores")).not.toContainText("Autorisation du marchand attendue");
+  expect(state.writes).toEqual([]);
+});
+
+test("A reading received after the permission expired cannot reopen the result panel", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+  const state = await operator(page, {
+    checkedAt: Date.parse("2026-12-09T12:00:00Z"),
+    connected: true,
+    grantMs: 3000,
+  });
+  state.holdRead = true;
+  await page.goto("/operator-fixture");
+  await page.getByRole("button", { name: "Diagnostic technique", exact: true }).click();
+  await expect.poll(() => state.releaseRead !== null).toBe(true);
+  await page.clock.fastForward(4000);
+  state.releaseRead!();
+  await expect(page.getByRole("alert")).toContainText("L’autorisation a expiré");
+  await expect(page.locator("#stores")).toContainText("Autorisation expirée");
+  await expect(page.locator("#reading-panel")).toBeHidden();
+  await expect(page.locator("#reading-result")).toBeEmpty();
+  expect(state.writes).toHaveLength(1);
+});
