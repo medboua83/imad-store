@@ -1,3 +1,9 @@
+## Recette de commercialisation — 9 décembre 2026
+
+L'ouverture HTTPS et la MFA personnelle des deux espaces sont vérifiées. Une intervention réelle a été autorisée sur la seule démonstration, consultée puis révoquée ; la lecture suivante est refusée en HTTP 403 et aucun accès actif ne reste. Le catalogue et le parcours de commande autonome ont été exercés avec un produit et une seule commande fictifs. Livraison simulée par les actions normales d'administration ; stock 5 → 4, paiement PENDING, aucun colis ni envoi externe. Les exemples sont conservés dans la démonstration, sans données héritées d'IMAD.
+
+Six parcours isolés supplémentaires sont réussis, en complément des 23 contrôles de support/MFA. L'émulation 390/1440 pixels ne remplace pas des téléphones réels. Le bilan de démonstration reste à 4/9 ; identité, conditions, contacts, SMTP réel et sauvegarde vérifiée sont des prérequis de remise propres au marchand. Aucun code applicatif changé ni production redéployée pendant cette recette. Voir `docs/CURRENT_STATUS.md` ; preuves privées sur DATA, jamais à publier. Les sauvegardes automatiques restent en pause.
+
 ## Prise en main marchand — candidat du 8 décembre 2026
 
 Nouveau parcours Bien démarrer (/admin?tab=setup), accès settings.manage et raccourci depuis la vue d’ensemble. Réutilise le bilan serveur, recommande une étape, garde les autres contrôles repliables et distingue les essais personnels (e-mails, informations commerciales, appareils et démonstration isolée). Aucun réglage ne peut être coché artificiellement ni écrit depuis le parcours. Actions selon les permissions, ancienne réponse incomplète refusée en guidé, dernière lecture datée conservée après panne sans recommandation actualisée fictive. Français/arabe et charte existante.

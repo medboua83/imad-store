@@ -1,3 +1,11 @@
+## Après la recette de démonstration — 9 décembre 2026
+
+Validé : espaces HTTPS séparés, MFA personnelle, support nominatif puis révocation effective, premier catalogue, référence permanente et commande autonome fictive jusqu'à une livraison simulée. La production reste exclue des essais et de l'accès opérateur.
+
+Avant la remise à un marchand : compléter ses coordonnées et conditions réelles, vérifier les e-mails dans sa boîte, fournir son reçu de restauration hors serveur et tester ses appareils. La synchronisation réelle d'un transporteur reste une recette séparée, avec ses propres autorisations ; une transition manuelle de statut ne la prouve pas. Le bilan technique de la démonstration est à 4/9, pas une certification commerciale.
+
+Améliorations d'accompagnement relevées pendant la recette, non implémentées : indiquer comment créer une première catégorie depuis une fiche produit vide ; distinguer clairement une demande de support expirée d'une autorisation encore attendue ; signaler visiblement les parcours de simulation sur une vitrine de démonstration. Conserver les durées de validité, le consentement et la MFA, sans les contourner pour simplifier un essai.
+
 ## Prise en main marchand — candidat du 8 décembre 2026
 
 Nouveau parcours Bien démarrer (/admin?tab=setup), accès settings.manage et raccourci depuis la vue d’ensemble. Réutilise le bilan serveur, recommande une étape, garde les autres contrôles repliables et distingue les essais personnels (e-mails, informations commerciales, appareils et démonstration isolée). Aucun réglage ne peut être coché artificiellement ni écrit depuis le parcours. Actions selon les permissions, ancienne réponse incomplète refusée en guidé, dernière lecture datée conservée après panne sans recommandation actualisée fictive. Français/arabe et charte existante.
