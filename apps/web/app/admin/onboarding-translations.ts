@@ -1,4 +1,11 @@
 export const onboardingArabic: Record<string, string> = {
+  "Commencez par une catégorie": "ابدؤوا بإنشاء فئة",
+  "Une catégorie est nécessaire pour enregistrer ce produit.": "يجب اختيار فئة لحفظ هذا المنتج.",
+  "Votre saisie reste ouverte pendant ce passage. Créez la catégorie, puis revenez choisir celle-ci dans la fiche.": "تبقى بيانات المنتج مفتوحة أثناء الانتقال. أنشئوا الفئة ثم عودوا لاختيارها في صفحة المنتج.",
+  "Créer ma première catégorie": "إنشاء أول فئة",
+  "Revenir au produit en cours": "العودة إلى المنتج الجاري",
+  "Demandez à un responsable du catalogue de créer une catégorie, puis actualisez les données.": "اطلبوا من مسؤول الكتالوج إنشاء فئة ثم حدّثوا البيانات.",
+
   "Voir les points à terminer ({count})": "عرض النقاط المتبقية ({count})",
   "Les contrôles techniques sont satisfaits. Terminez les vérifications personnelles ci-dessous.":
     "اكتملت الفحوصات التقنية. أكملوا التحققات الشخصية أدناه.",

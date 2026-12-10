@@ -1,3 +1,4 @@
+import { demonstrationEnabled } from "@/lib/demonstration";
 import { BrandingProvider } from "@/components/BrandingProvider";
 import { publicBranding } from "@/lib/server-api";
 import type { Metadata } from "next";
@@ -31,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const brand = await publicBranding();
   return {
     metadataBase: await requestSiteOrigin(),
+    ...(demonstrationEnabled() ? { robots: { index: false, follow: false } } : {}),
     title: { default: `${brand.name} — أناقة محتشمة`, template: `%s | ${brand.name}` },
     description: `تصفحوا منتجات ${brand.name} واختاروا اللون والمقاس مع ملخص واضح لطلبكم.`,
     alternates: { canonical: "/" },
@@ -71,7 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="font-arabic">
         <Providers>
-          <BrandingProvider initialSettings={settings}><StoreLayoutWrapper>{children}</StoreLayoutWrapper></BrandingProvider>
+          <BrandingProvider initialSettings={settings}><StoreLayoutWrapper demonstration={demonstrationEnabled()}>{children}</StoreLayoutWrapper></BrandingProvider>
         </Providers>
       </body>
     </html>

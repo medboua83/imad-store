@@ -815,3 +815,9 @@
         animation-duration: 0s !important;
     }
 }
+
+/* Explicit, server-selected demonstration environment; never enabled by a query string. */
+.store-demo-notice { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2rem; padding: .6rem 1rem; color: #30291f; background: #f4e5bd; border-bottom: 1px solid #bf9952; font: 400 14px/1.55 Arial, sans-serif; }
+.store-demo-notice > div { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem .6rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.store-demo-notice strong { font-weight: 700; }
+@media (max-width: 600px) { .store-demo-notice { font-size: 12px; padding: .5rem .75rem; gap: .35rem; } }
