@@ -282,7 +282,7 @@ async function operator(
     const p = new URL(r.request().url()).pathname,
       b = r.request().method() === "GET" ? undefined : r.request().postDataJSON();
     if (p === "/api/auth/session" || p === "/api/auth/refresh")
-      return r.fulfill({ json: { data: { identity } } });
+      return r.fulfill({ json: { data: { mode: "cookie", identity } } });
     if (p === "/api/auth/mfa") return r.fulfill({ json: { data: { enabled: state.mfa } } });
     if (p === "/api/auth/logout") return r.fulfill({ json: { success: true } });
     if (p === "/api/operator/context")
@@ -425,6 +425,7 @@ for (const width of [320, 768, 1440]) {
     await expect(page.locator("#request-validity")).toContainText("Ce code de demande a expiré");
     expect(state.writes.map((w) => w.p)).toEqual(["/api/operator/requests"]);
     await page.getByRole("button", { name: "Se déconnecter" }).click();
+    await expect(page.locator("#login-panel")).toBeVisible();
     await page.clock.fastForward(60000);
     await expect(page.locator("#request-result")).toBeHidden();
     await expect(page.locator("#stores")).toBeEmpty();
@@ -487,4 +488,256 @@ test("A reading received after the permission expired cannot reopen the result p
   await expect(page.locator("#reading-panel")).toBeHidden();
   await expect(page.locator("#reading-result")).toBeEmpty();
   expect(state.writes).toHaveLength(1);
+});
+
+for (const width of [320, 390, 768, 1440])
+  test(`An expired operator GET renews once for the same identity at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await operator(page);
+    await page.goto("/operator-fixture");
+    await expect(page.locator("#stores")).toContainText("Boutique fictive");
+    let reads = 0,
+      refreshes = 0;
+    await page.route("**/api/operator/stores", async (r) => {
+      reads++;
+      if (reads === 1) return r.fulfill({ status: 401, body: "Expired session" });
+      expect(r.request().headers()["x-imad-admin-identity"]).toBe(identity.id + ":0");
+      await r.fallback();
+    });
+    await page.route("**/api/auth/refresh", async (r) => {
+      refreshes++;
+      await r.fulfill({ json: { data: { mode: "cookie", identity } } });
+    });
+    await page.getByRole("button", { name: "Actualiser la liste" }).click();
+    await expect.poll(() => reads).toBe(2);
+    await expect(page.locator("#workspace")).toBeVisible();
+    await expect(page.getByRole("alert")).toBeHidden();
+    expect(refreshes).toBe(1);
+    expect(state.writes).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  });
+
+test("A failed renewal clears identity, history, codes and the last reading, with a focused sign-in", async ({
+  page,
+}) => {
+  await operator(page, { connected: true });
+  await page.goto("/operator-fixture");
+  await page.getByRole("button", { name: "Diagnostic technique", exact: true }).click();
+  await expect(page.locator("#reading-result")).toContainText("Reçu récent");
+  await page.getByLabel("Nom de la boutique").fill("Autre boutique fictive");
+  await page.getByLabel("Code d’autorisation de la boutique").fill("IMAD1.pending-fixture");
+  await page.route("**/api/operator/stores", (r) =>
+    r.fulfill({ status: 401, body: "No token provided" }),
+  );
+  await page.route("**/api/auth/refresh", (r) => r.fulfill({ status: 401, body: "Expired" }));
+  await page.getByRole("button", { name: "Actualiser la liste" }).click();
+  await expect(page.getByRole("alert")).toContainText("Votre session a expiré");
+  await expect(page.getByRole("alert")).not.toContainText("No token provided");
+  await expect(page.locator("#login-title")).toBeFocused();
+  await expect(page.locator("#workspace")).toBeHidden();
+  for (const id of ["stores", "reading-result", "history", "operator-email", "fingerprint"])
+    await expect(page.locator("#" + id)).toBeEmpty();
+  for (const id of ["delivery-code", "store-label", "request-code"])
+    await expect(page.locator("#" + id)).toHaveValue("");
+  await expect(page.locator("#history-more")).toBeHidden();
+});
+
+test("A different identity after renewal cannot retry the rejected GET", async ({ page }) => {
+  await operator(page);
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#workspace")).toBeVisible();
+  let reads = 0;
+  await page.route("**/api/operator/stores", (r) => {
+    reads++;
+    return r.fulfill({ status: 401, json: { error: "Expired" } });
+  });
+  await page.route("**/api/auth/refresh", (r) =>
+    r.fulfill({ json: { data: { mode: "cookie", identity: { ...identity, authVersion: 1 } } } }),
+  );
+  await page.getByRole("button", { name: "Actualiser la liste" }).click();
+  await expect(page.getByRole("alert")).toContainText("Le compte connecté a changé");
+  await expect(page.locator("#stores")).toBeEmpty();
+  expect(reads).toBe(1);
+});
+
+for (const operation of ["request", "connect", "read"])
+  test(`An expired ${operation} POST is never renewed or replayed`, async ({ page }) => {
+    await operator(page, { connected: operation === "read" });
+    await page.goto("/operator-fixture");
+    await expect(page.locator("#stores")).toContainText("Boutique fictive");
+    let writes = 0,
+      refreshes = 0,
+      laterReads = 0;
+    const path =
+      operation === "request"
+        ? "requests"
+        : operation === "connect"
+          ? "connect"
+          : "stores/" + grant.id + "/read";
+    await page.route("**/api/operator/" + path, (r) => {
+      writes++;
+      return r.fulfill({ status: 401, contentType: "text/html", body: "No token provided" });
+    });
+    await page.route("**/api/operator/stores", (r) => {
+      laterReads++;
+      return r.fallback();
+    });
+    await page.route("**/api/auth/refresh", (r) => {
+      refreshes++;
+      return r.fallback();
+    });
+    if (operation === "request") {
+      await page.getByLabel("Nom de la boutique").fill("Boutique fictive");
+      await page.getByLabel("Domaine HTTPS exact").fill("https://store.example.invalid");
+      await page.getByRole("button", { name: "Préparer la demande" }).click();
+    } else if (operation === "connect") {
+      await page.getByLabel("Code d’autorisation de la boutique").fill("IMAD1.fixture");
+      await page.getByRole("button", { name: "Vérifier et connecter" }).click();
+    } else await page.getByRole("button", { name: "Diagnostic technique", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Aucune action n’a été relancée automatiquement",
+    );
+    await expect(page.locator("#workspace")).toBeHidden();
+    expect({ writes, refreshes, laterReads }).toEqual({ writes: 1, refreshes: 0, laterReads: 0 });
+  });
+
+test("A server outage during startup does not attempt authentication refresh", async ({ page }) => {
+  await operator(page);
+  let refreshes = 0;
+  await page.route("**/api/auth/session", (r) =>
+    r.fulfill({ status: 503, json: { error: "Service momentanément indisponible" } }),
+  );
+  await page.route("**/api/auth/refresh", (r) => {
+    refreshes++;
+    return r.fallback();
+  });
+  await page.goto("/operator-fixture");
+  await expect(page.getByRole("alert")).toContainText("Service momentanément indisponible");
+  await expect(page.locator("#workspace")).toBeHidden();
+  expect(refreshes).toBe(0);
+});
+
+test("The first anonymous visit has a useful sign-in instruction without technical token errors", async ({
+  page,
+}) => {
+  await operator(page);
+  await page.route("**/api/auth/session", (r) =>
+    r.fulfill({ status: 401, json: { error: "No token provided" } }),
+  );
+  await page.route("**/api/auth/refresh", (r) =>
+    r.fulfill({ status: 401, json: { error: "Invalid refresh token" } }),
+  );
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#message")).toContainText(
+    "Connectez-vous avec votre compte personnel et Authenticator",
+  );
+  await expect(page.getByRole("alert")).toBeHidden();
+  await expect(page.locator("#workspace")).toBeHidden();
+});
+
+test("A changed-session response clears the workspace without renewal", async ({ page }) => {
+  await operator(page);
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#stores")).toContainText("Boutique fictive");
+  let refreshes = 0;
+  await page.route("**/api/operator/stores", (r) =>
+    r.fulfill({ status: 409, json: { code: "SESSION_CHANGED", error: "Changed" } }),
+  );
+  await page.route("**/api/auth/refresh", (r) => {
+    refreshes++;
+    return r.fallback();
+  });
+  await page.getByRole("button", { name: "Actualiser la liste" }).click();
+  await expect(page.getByRole("alert")).toContainText("Le compte connecté a changé");
+  await expect(page.locator("#stores")).toBeEmpty();
+  expect(refreshes).toBe(0);
+});
+
+test("A lost import reply is not retried and erases the submitted capability", async ({ page }) => {
+  await operator(page);
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#workspace")).toBeVisible();
+  let writes = 0;
+  await page.route("**/api/operator/connect", (r) => {
+    writes++;
+    return r.abort("failed");
+  });
+  await page.getByLabel("Code d’autorisation de la boutique").fill("IMAD1.fixture");
+  await page.getByRole("button", { name: "Vérifier et connecter" }).click();
+  await expect(page.getByRole("alert")).toContainText("vérifiez la liste et l’historique");
+  await expect(page.locator("#delivery-code")).toHaveValue("");
+  await expect(page.locator("#workspace")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Actualiser la liste" })).toBeEnabled();
+  expect(writes).toBe(1);
+});
+
+test("Invalid credentials are explained in French and clear the submitted factors", async ({
+  page,
+}) => {
+  await operator(page);
+  await page.route("**/api/auth/session", (r) => r.fulfill({ status: 401 }));
+  await page.route("**/api/auth/refresh", (r) => r.fulfill({ status: 401 }));
+  await page.route("**/api/auth/login", (r) =>
+    r.fulfill({ status: 401, json: { error: "Invalid credentials" } }),
+  );
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#message")).toBeVisible();
+  await page.getByLabel("Adresse e-mail", { exact: true }).fill("operator@example.invalid");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("Fictitious-password");
+  await page.getByLabel("Code Authenticator ou code de secours").fill("123456");
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Connexion refusée. Vérifiez");
+  await expect(page.locator("#password")).toHaveValue("");
+  await expect(page.locator("#login-code")).toHaveValue("");
+  await expect(page.locator("#workspace")).toBeHidden();
+});
+
+test("Renewal does not loop when the retried GET is still unauthorized", async ({ page }) => {
+  await operator(page);
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#stores")).toContainText("Boutique fictive");
+  let reads = 0,
+    refreshes = 0;
+  await page.route("**/api/operator/stores", (r) => {
+    reads++;
+    return r.fulfill({ status: 401 });
+  });
+  await page.route("**/api/auth/refresh", (r) => {
+    refreshes++;
+    return r.fulfill({ json: { data: { mode: "cookie", identity } } });
+  });
+  await page.getByRole("button", { name: "Actualiser la liste" }).click();
+  await expect(page.getByRole("alert")).toContainText("Votre session a expiré");
+  expect({ reads, refreshes }).toEqual({ reads: 2, refreshes: 1 });
+});
+
+test("A stalled import stops waiting after 15 seconds without replaying its capability", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await operator(page);
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#workspace")).toBeVisible();
+  let release: (() => void) | undefined,
+    writes = 0;
+  await page.route("**/api/operator/connect", async (r) => {
+    writes++;
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await r.fulfill({ json: { success: true } }).catch(() => {});
+  });
+  await page.getByLabel("Code d’autorisation de la boutique").fill("IMAD1.fixture");
+  await page.getByRole("button", { name: "Vérifier et connecter" }).click();
+  await expect.poll(() => !!release).toBe(true);
+  await page.clock.fastForward(16000);
+  await expect(page.getByRole("alert")).toContainText("délai dépassé");
+  await expect(page.locator("#delivery-code")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Actualiser la liste" })).toBeEnabled();
+  expect(writes).toBe(1);
+  release!();
 });

@@ -16,6 +16,12 @@ Aucun nom, téléphone ou adresse de client, montant, moyen de paiement, secret 
 
 Cette première version ne comprend pas la modification à distance, la facturation des marchands, la création automatique de VPS, le SSO, ni la gestion d’une équipe d’opérateurs depuis l’interface. Le premier propriétaire est créé par bootstrap sur une base vide. Ne pas présenter ces fonctions futures comme disponibles.
 
+## Session et interruption de connexion
+
+Une lecture GET rejetée pour expiration de session peut renouveler la session navigateur puis reprendre **une seule fois**, uniquement si l’identifiant et la version du compte restent identiques. Aucun jeton n’est conservé dans le stockage JavaScript. Un refus persistant ou un changement de compte retire les boutiques, les résultats, l’historique et les codes temporaires de la page, puis ramène le clavier au titre de connexion avec une explication en français. Le renouvellement ne rallonge pas la durée de l’autorisation du marchand et ne contourne jamais la MFA ou la révocation serveur.
+
+La préparation d’une demande, l’import d’une autorisation et la lecture signée d’une rubrique utilisent POST : **aucune de ces actions n’est relancée automatiquement**, même après expiration de session. Une réponse perdue peut correspondre à une action déjà traitée ; actualiser la liste et l’historique avant toute nouvelle tentative. Une connexion interrompue ou une attente de plus de 15 secondes est signalée et libère les boutons sans répéter l’action. Cette limite d’attente du navigateur ne garantit pas l’arrêt d’un traitement déjà reçu par le serveur. Une panne au chargement initial ne déclenche pas de tentative de renouvellement ; seul le refus d’authentification le permet.
+
 ## Demandes expirées et fin d’autorisation
 
 Le portail distingue la demande de cinq minutes de l’autorisation accordée pour 15, 30 ou 60 minutes. Une demande dépassée apparaît comme **Demande expirée — préparez une nouvelle demande**. Si son code était encore affiché, il est retiré à l’échéance ; aucun renouvellement, import ni consentement automatique n’est effectué. Une date absente ou invalide demande une actualisation, sans prétendre que la demande est encore valable.
