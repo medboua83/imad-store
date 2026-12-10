@@ -201,6 +201,26 @@ summary:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+.directory-search {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.directory-search label {
+  flex: 1 1 260px;
+  margin: 0;
+}
+#stores-help,
+#stores-status {
+  color: #665b49;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#stores-more {
+  margin-top: 20px;
+}
 .store-card {
   border: 1px solid var(--line);
   border-radius: 12px;

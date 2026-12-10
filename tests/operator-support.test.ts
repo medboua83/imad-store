@@ -28,7 +28,7 @@ let folder: string,
   sessions: any[] = [],
   snapshot: string;
 const workers: ChildProcess[] = [];
-let grant: any, delivery: any, link: any, requestCode: string;
+let grant: any, delivery: any, link: any, requestCode: string, secondSession: any;
 const schema = path.resolve("backend/prisma/schema.prisma");
 const baseEnv = (index: number) => {
   const env = {
@@ -566,6 +566,7 @@ test("Expired grants and signing key rotation cannot revive an old permission", 
     },
   });
   const second = await enroll(2, other.email);
+  secondSession = second;
   assert.deepEqual(ok(await call(2, "/api/operator/stores", undefined, second)), []);
   assert.equal(
     (await call(2, "/api/operator/connect", { deliveryCode: delivery.code }, second)).status,
@@ -577,6 +578,112 @@ test("Expired grants and signing key rotation cannot revive an old permission", 
     403,
   );
   grant = previous;
+});
+test("Operator directory searches all history, paginates tied dates without duplication and isolates actors", async () => {
+  const actorId = sessions[2].identity.id;
+  const other = await dbs[2].user.findUniqueOrThrow({
+    where: { email: "second-operator@example.invalid" },
+  });
+  const second = secondSession;
+  const fixtureIds = Array.from({ length: 125 }, (_, i) => (i + 1).toString(16).padStart(24, "0"));
+  const createdAt = new Date("2020-01-01T12:00:00Z");
+  await dbs[2].operatorLink.createMany({
+    data: fixtureIds.map((id, i) => ({
+      id,
+      actorId: i === 124 ? other.id : actorId,
+      label: i === 0 ? "Ancienne Maison Tanger" : "Recette annuaire " + i,
+      origin: i === 0 ? "https://tanger.example.invalid" : origins[0],
+      requestId: randomUUID(),
+      requestExpiresAt: createdAt,
+      createdAt,
+      tokenCiphertext: i === 0 ? "expired-fictitious-secret" : null,
+      grantId: i === 0 ? randomUUID() : null,
+      grantExpiresAt: i === 0 ? createdAt : null,
+    })),
+  });
+  try {
+    const seen: string[] = [];
+    let before: string | null = null;
+    do {
+      const data: any = ok(
+        await call(
+          2,
+          "/api/operator/stores/page" + (before ? "?before=" + before : ""),
+          undefined,
+          sessions[2],
+        ),
+      );
+      assert.ok(data.items.length <= 20);
+      assert.ok(Number.isFinite(Date.parse(data.checkedAt)));
+      assert.ok(data.items.every((r: any) => !("tokenCiphertext" in r)));
+      seen.push(...data.items.map((r: any) => r.id));
+      before = data.nextCursor;
+      assert.ok(seen.length < 150, "Pagination must terminate");
+    } while (before);
+    assert.equal(new Set(seen).size, seen.length);
+    assert.ok(fixtureIds.slice(0, 124).every((id) => seen.includes(id)));
+    assert.ok(!seen.includes(fixtureIds[124]));
+    for (const search of ["MAISON TANGER", "TANGER.EXAMPLE.INVALID"]) {
+      const data = ok(
+        await call(
+          2,
+          "/api/operator/stores/page?search=" + encodeURIComponent(search),
+          undefined,
+          sessions[2],
+        ),
+      );
+      assert.deepEqual(
+        data.items.map((r: any) => r.id),
+        [fixtureIds[0]],
+      );
+      assert.equal(data.items[0].canRead, false);
+      assert.equal(data.nextCursor, null);
+    }
+    assert.deepEqual(
+      ok(await call(2, "/api/operator/stores/page?search=absent", undefined, sessions[2])).items,
+      [],
+    );
+    for (const term of ["%", "_", "\\"])
+      assert.deepEqual(
+        ok(
+          await call(
+            2,
+            "/api/operator/stores/page?search=" + encodeURIComponent(term),
+            undefined,
+            sessions[2],
+          ),
+        ).items,
+        [],
+      );
+    assert.equal(
+      (await call(2, "/api/operator/stores/page?before=" + fixtureIds[124], undefined, sessions[2]))
+        .status,
+      409,
+    );
+    assert.equal(
+      (await call(2, "/api/operator/stores/page?before=" + fixtureIds[0], undefined, second))
+        .status,
+      409,
+    );
+    for (const query of [
+      "before=invalid",
+      "search=" + "a".repeat(121),
+      "search=a&search=b",
+      "actorId=" + other.id,
+    ])
+      assert.equal(
+        (await call(2, "/api/operator/stores/page?" + query, undefined, sessions[2])).status,
+        400,
+      );
+    const own = ok(await call(2, "/api/operator/stores/page", undefined, second));
+    assert.deepEqual(
+      own.items.map((r: any) => r.id),
+      [fixtureIds[124]],
+    );
+    assert.equal(await commerce(), snapshot);
+  } finally {
+    await dbs[2].operatorLink.deleteMany({ where: { id: { in: fixtureIds } } });
+  }
 });
 test("Staff cannot authorize support, and bootstrap refuses both reused merchant and populated operator databases", async () => {
   const staff = await dbs[0].user.create({
