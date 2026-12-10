@@ -68,44 +68,130 @@ function signedOut() {
   $("reading-result").replaceChildren();
   $("reading-panel").hidden = true;
   $("history").replaceChildren();
+  $("history-more").hidden = true;
+  nextHistory = null;
+  for (const id of [
+    "operator-name",
+    "operator-email",
+    "operator-origin",
+    "fingerprint",
+    "reading-at",
+  ])
+    $(id).textContent = "";
+  $("store-label").value = "";
+  $("store-origin").value = "";
+  delete $("reading-panel").dataset.linkId;
 }
-async function api(path, body) {
+const expiredMessage =
+  "Votre session a expiré. Reconnectez-vous avec votre mot de passe et Authenticator. Aucune action n’a été relancée automatiquement.";
+const changedMessage =
+  "Le compte connecté a changé. Reconnectez-vous avant de continuer. Aucune action n’a été relancée automatiquement.";
+function sessionFailure(message) {
+  signedOut();
+  $("login-title").focus();
+  return new Error(message);
+}
+function browserIdentity(data) {
+  const user = data?.identity;
+  if (
+    data?.mode !== "cookie" ||
+    !/^[a-f0-9]{24}$/.test(user?.id || "") ||
+    user.role !== "ADMIN" ||
+    !Number.isSafeInteger(user.authVersion) ||
+    user.authVersion < 0
+  )
+    throw sessionFailure("Session non vérifiable. Reconnectez-vous avant de continuer.");
+  return user;
+}
+function binding(user) {
+  return user ? user.id + ":" + user.authVersion : null;
+}
+async function request(path, body) {
   const headers = { "Content-Type": "application/json", "X-Imad-Admin-Session": "cookie" };
   if (identity) headers["X-Imad-Admin-Identity"] = identity.id + ":" + identity.authVersion;
-  const response = await fetch("/api/" + path, {
-    method: body === undefined ? "GET" : "POST",
-    credentials: "same-origin",
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  let result;
+  const controller = new AbortController(),
+    timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    result = await response.json();
+    const response = await fetch("/api/" + path, {
+      method: body === undefined ? "GET" : "POST",
+      credentials: "same-origin",
+      signal: controller.signal,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    // Authentication failures must clear the workspace even if a proxy returns HTML.
+    const result = await response.json().catch(() => null);
+    return { response, result };
   } catch {
-    throw new Error("Réponse non valide. Aucune nouvelle tentative automatique.");
+    throw new Error(
+      "Connexion indisponible ou délai dépassé. L’opération n’est pas confirmée. Aucune nouvelle tentative automatique ; vérifiez la liste et l’historique avant de réessayer.",
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function api(path, body, retried = false) {
+  const previous = binding(identity);
+  const { response, result } = await request(path, body);
+  if (previous !== binding(identity)) throw sessionFailure(changedMessage);
+  // Renew only a rejected GET, once, and only for the same operator identity.
+  // Creating a request, importing a grant or reading a signed resource is never replayed.
+  if (
+    response.status === 401 &&
+    previous &&
+    body === undefined &&
+    !path.startsWith("auth/") &&
+    !retried
+  ) {
+    const refreshed = await request("auth/refresh", {});
+    if ([401, 403].includes(refreshed.response.status)) throw sessionFailure(expiredMessage);
+    if (!refreshed.response.ok)
+      throw new Error("Session non actualisée. Réessayez la lecture plus tard.");
+    const user = browserIdentity(refreshed.result?.data);
+    if (binding(user) !== previous || binding(identity) !== previous)
+      throw sessionFailure(changedMessage);
+    identity = user;
+    return api(path, body, true);
   }
   if (!response.ok) {
     if (
-      response.status === 401 ||
-      (response.status === 409 && /compte connecté|session/i.test(result.error || ""))
+      response.status === 409 &&
+      (result?.code === "SESSION_CHANGED" || /compte connecté|session/i.test(result?.error || ""))
     )
-      signedOut();
-    throw new Error(result.error || "Opération non confirmée. Actualisez avant de réessayer.");
+      throw sessionFailure(changedMessage);
+    if (
+      (response.status === 401 && (previous || path === "auth/session")) ||
+      ([401, 403].includes(response.status) && path === "auth/refresh")
+    ) {
+      const error = sessionFailure(expiredMessage);
+      error.status = 401;
+      throw error;
+    }
+    if (response.status === 401 && path === "auth/login")
+      throw new Error(
+        "Connexion refusée. Vérifiez votre adresse, votre mot de passe et votre code Authenticator.",
+      );
+    throw new Error(result?.error || "Opération non confirmée. Actualisez avant de réessayer.");
   }
+  if (!result || typeof result !== "object")
+    throw new Error("Réponse non valide. Aucune nouvelle tentative automatique.");
   return result.data;
 }
 async function restore() {
   try {
     const s = await api("auth/session");
-    identity = s.identity;
+    identity = browserIdentity(s);
     return true;
-  } catch {
+  } catch (error) {
+    if (error.status !== 401) throw error;
     try {
       const s = await api("auth/refresh", {});
-      identity = s.identity;
+      identity = browserIdentity(s);
       return true;
-    } catch {
+    } catch (failure) {
       signedOut();
+      if (failure.status !== 401) throw failure;
+      notice("Connectez-vous avec votre compte personnel et Authenticator.");
       return false;
     }
   }
@@ -286,7 +372,7 @@ async function loadStores() {
             try {
               d = await api("operator/stores/" + row.id + "/read", { resource });
             } catch (error) {
-              await loadStores();
+              if (identity) await loadStores();
               throw error;
             }
             if (!(Date.parse(d.expiresAt) > now()))
@@ -352,7 +438,7 @@ $("login-form").addEventListener("submit", (e) => {
         notice("Saisissez le code de votre application Authenticator ou un code de secours.");
         return;
       }
-      identity = d.identity;
+      identity = browserIdentity(d);
       await enter();
     } finally {
       $("password").value = "";

@@ -37,6 +37,7 @@ Joindre une grille datée, avec résultat et preuve pour chaque ligne :
 - installation neuve, domaine HTTPS, base/rôle/stockage séparés ;
 - nom, logos, couleurs et contacts propres au marchand ;
 - compte, MFA, récupération et permissions ;
+- portail opérateur séparé : refus hors domaine approuvé, autorisation nominative limitée, révocation et expiration effectives ; session expirée sans réaffichage de données ni répétition d’une intervention ;
 - réception réelle des e-mails avec le SMTP du marchand ;
 - produit, couleur, taille, panier et commande fictive sur environnement isolé ;
 - reprise idempotente, annulation, stock et paiement ;
@@ -49,3 +50,9 @@ Joindre une grille datée, avec résultat et preuve pour chaque ligne :
 Noter les réserves restantes, leur responsable et leur échéance. Un mot de passe absent, une information juridique inconnue ou une réception d'e-mail non constatée doit rester une réserve, jamais une validation fictive.
 
 Signatures, noms, qualités et dates : à compléter par les parties.
+
+## Réserves à présenter avant la vente
+
+Séparer la démonstration fonctionnelle des engagements de service. Le portail courant permet une assistance temporaire en lecture seule ; il ne facture pas les marchands, ne crée pas automatiquement leur hébergement et n’inclut pas une gestion d’équipe d’opérateurs. Les bases, domaines, images, comptes et clés restent indépendants par boutique. Décrire explicitement les tâches d’installation et de maintenance prises en charge par le fournisseur, sans annoncer un déploiement autonome ou une disponibilité garantie non mesurée.
+
+Avant remise, obtenir les coordonnées et conditions réelles du marchand, constater les e-mails reçus, vérifier sa propre restauration et son coffre de récupération, puis tester les appareils convenus. Une démonstration comportant un catalogue fictif et une livraison administrative simulée ne prouve ni l’intégration réelle du transporteur, ni la configuration Meta d’un nouveau client. Conserver les résultats et les réserves dans un dossier privé daté, sans mot de passe, jeton ou données d’un autre marchand.
