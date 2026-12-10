@@ -210,6 +210,8 @@ export default function AdminPage() {
         [orders, setOrders] = useState<AdminOrder[]>([]),
         [products, setProducts] = useState<Product[]>([]),
         [categories, setCategories] = useState<Category[]>([]);
+    const [categoriesReady, setCategoriesReady] = useState(false);
+    const [returnToProduct, setReturnToProduct] = useState(false);
     const [orderTotal, setOrderTotal] = useState(0),
         [productTotal, setProductTotal] = useState(0),
         [syncError, setSyncError] = useState(""),
@@ -290,6 +292,8 @@ export default function AdminPage() {
             setOrders([]);
             setProducts([]);
             setCategories([]);
+            setCategoriesReady(false);
+            setReturnToProduct(false);
             setNotifications([]);
             setUnread(0);
             setLastSync(null);
@@ -364,8 +368,10 @@ export default function AdminPage() {
                 if (
                     c.status === "fulfilled" &&
                     acceptAdminRead(readState.current, "categories", request)
-                )
+                ) {
                     setCategories(c.value);
+                    setCategoriesReady(true);
+                }
                 if (
                     n.status === "fulfilled" &&
                     acceptAdminRead(readState.current, "notifications", request)
@@ -541,7 +547,10 @@ export default function AdminPage() {
     async function refreshCategories() {
         const request = startAdminRead(readState.current);
         const r = await getCategories();
-        if (acceptAdminRead(readState.current, "categories", request)) setCategories(r);
+        if (acceptAdminRead(readState.current, "categories", request)) {
+            setCategories(r);
+            setCategoriesReady(true);
+        }
     }
     useEffect(() => {
         const access = presentationAccess(token);
@@ -868,6 +877,8 @@ export default function AdminPage() {
                                         active={activeTab === "products"}
                                         products={products}
                                         categories={categories}
+                                        categoriesReady={categoriesReady}
+                                        onOpenCategories={allowed("categories") ? () => { setReturnToProduct(true); selectTab("categories"); } : undefined}
                                         total={productTotal}
                                         focusedProduct={focusedProduct}
                                         focusedProductRecord={inventoryProduct?.identity===token?inventoryProduct.product:undefined}
@@ -911,6 +922,11 @@ export default function AdminPage() {
                             )}
                             {allowed("categories") && openedTabs.includes("categories") && (
                                 <div hidden={activeTab !== "categories"}>
+                                    {returnToProduct && allowed("products") && <p className="admin-category-return">
+                                        <button type="button" className="admin-button" onClick={() => { selectTab("products"); setReturnToProduct(false); }}>
+                                            {t("Revenir au produit en cours")}
+                                        </button>
+                                    </p>}
                                     <CategoriesTab
                                         categories={categories}
                                         onCreate={async (d) => {

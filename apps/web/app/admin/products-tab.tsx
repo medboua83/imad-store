@@ -64,6 +64,8 @@ type Props = {
     products: Product[];
     total: number;
     categories: Category[];
+    categoriesReady?: boolean;
+    onOpenCategories?: () => void;
     focusedProduct?: string;
     focusedProductRecord?: Product;
     clearProductFocus: () => void;
@@ -78,6 +80,8 @@ export function ProductsTab({
     products,
     total,
     categories,
+    categoriesReady = false,
+    onOpenCategories,
     focusedProduct,
     focusedProductRecord,
     clearProductFocus,
@@ -656,6 +660,18 @@ export function ProductsTab({
                                     ))}
                                 </select>
                             </label>
+                            {categoriesReady && categories.length === 0 && (
+                                <div className="product-category-help" role="note">
+                                    <strong>{t("Commencez par une catégorie")}</strong>
+                                    <p>{t("Une catégorie est nécessaire pour enregistrer ce produit.")}</p>
+                                    {onOpenCategories ? <>
+                                        <p>{t("Votre saisie reste ouverte pendant ce passage. Créez la catégorie, puis revenez choisir celle-ci dans la fiche.")}</p>
+                                        <button type="button" className="admin-button" onClick={onOpenCategories}>
+                                            {t("Créer ma première catégorie")}
+                                        </button>
+                                    </> : <p>{t("Demandez à un responsable du catalogue de créer une catégorie, puis actualisez les données.")}</p>}
+                                </div>
+                            )}
                             <label>
                                 {t("Publication")}
                                 <select

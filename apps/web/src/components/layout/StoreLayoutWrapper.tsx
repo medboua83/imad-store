@@ -10,7 +10,7 @@ import { Footer } from "@/components/layout/Footer";
 import { SocialIcon } from "@/components/store/StoreIcons";
 import { useStoreContacts } from "@/lib/use-store-contacts";
 
-export default function StoreLayoutWrapper({ children }: { children: React.ReactNode }) {
+export default function StoreLayoutWrapper({ children, demonstration = false }: { children: React.ReactNode; demonstration?: boolean }) {
     const pathname = usePathname();
     const shell = useRef<HTMLDivElement>(null);
     const [footerVisible, setFooterVisible] = useState(false);
@@ -35,20 +35,32 @@ export default function StoreLayoutWrapper({ children }: { children: React.React
         return () => observer.disconnect();
     }, [showWhatsApp]);
 
+    const demoNotice = demonstration ? (
+        <aside className="store-demo-notice" aria-label="Démonstration / نسخة تجريبية">
+            <div lang="ar" dir="rtl"><strong>نسخة تجريبية</strong><span>{pathname === "/checkout"
+                ? "طلب تجريبي — استخدموا بيانات وهمية فقط."
+                : "للاختبار فقط — لا تدخلوا بيانات شخصية حقيقية."}</span></div>
+            <div lang="fr" dir="ltr"><strong>Démonstration</strong><span>{pathname === "/checkout"
+                ? "Commande de test : utilisez uniquement des coordonnées fictives."
+                : "Pour les essais uniquement. N’utilisez pas de données personnelles réelles."}</span></div>
+        </aside>
+    ) : null;
+
     if (isAdmin) {
-        return children;
+        return <>{demoNotice}{children}</>;
     }
 
     return (
         <div ref={shell} className={`store-shell${isProduct ? " compact-product-shell" : ""}`}>
-            <StoreAnalytics />
+            {demoNotice}
+            {!demonstration && <StoreAnalytics />}
             <a className="skip-link" href="#main-content">
                 الانتقال إلى المحتوى
             </a>
             <Navbar whatsappUrl={contacts?.whatsappUrl} />
             <CartDrawer />
             <main id="main-content">{children}</main>
-            {showWhatsApp && contacts?.whatsappUrl && (
+            {!demonstration && showWhatsApp && contacts?.whatsappUrl && (
                 <a
                     className="store-whatsapp-float"
                     data-footer-visible={footerVisible}
@@ -62,7 +74,7 @@ export default function StoreLayoutWrapper({ children }: { children: React.React
                 </a>
             )}
             <Footer />
-            {!isPrivacyHelp && <MetaPixel />}
+            {!demonstration && !isPrivacyHelp && <MetaPixel />}
         </div>
     );
 }

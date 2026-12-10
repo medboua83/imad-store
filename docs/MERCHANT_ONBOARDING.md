@@ -2,6 +2,17 @@
 
 Le menu **Bien démarrer** et le bouton du même nom sur la vue d’ensemble ouvrent `/admin?tab=setup`. L’accès exige la permission de gestion des réglages ; un collaborateur chargé seulement des commandes n’y accède pas. Les raccourcis respectent aussi les permissions propres aux produits, au contenu et aux e-mails.
 
+
+## Créer sa première catégorie depuis un produit
+
+Dans **Produits → Ajouter un produit**, une aide apparaît si la dernière lecture réussie des catégories est vide. **Créer ma première catégorie** ouvre l’écran habituel, sans enregistrer ni publier le produit. Après création, **Revenir au produit en cours** retrouve les champs saisis et permet de choisir la nouvelle catégorie. La saisie reste uniquement dans cet onglet ouvert ; un rechargement ou une fermeture ne constitue pas une sauvegarde du brouillon. Les droits existants de gestion du catalogue restent requis. Une lecture initiale des catégories en échec ne doit jamais être présentée comme un catalogue vide.
+
+## Identifier une vitrine de démonstration
+
+L’exploitant peut ajouter `IMAD_DEMO_MODE=true` dans le profil privé de **la seule démonstration isolée**, puis redémarrer son processus web. La variable est lue côté serveur au démarrage des requêtes : aucun paramètre d’URL ni choix navigateur ne l’active. Sans cette valeur exacte, la présentation habituelle est conservée. Le bandeau bilingue est visible dans la vitrine et l’administration ; le checkout rappelle d’utiliser des coordonnées fictives. La démonstration demande aux moteurs de ne pas l’indexer et n’instancie ni le suivi automatique de visites ni le Pixel de la vitrine, ni son bouton flottant WhatsApp.
+
+Ce réglage identifie l’environnement ; il **ne simule pas les écritures** et ne remplace pas son isolation. Avant de l’activer : base, comptes, clés et médias séparés, CRM/transporteur/SMTP/paiements et leurs tâches sortantes désactivés. Une commande de test reste enregistrée dans la base de démonstration et peut modifier son stock fictif. Ne jamais appliquer ce profil à une boutique réelle. Le refus d’indexation est une consigne aux moteurs, pas un contrôle d’accès. Le portail opérateur reste un processus séparé et garde sa propre interface.
+
 ## Suivre sa préparation
 
 Le parcours utilise le même bilan serveur que **Paramètres → Préparation de la boutique**. Chaque lecture affiche sa date à l’heure du Maroc. Il propose la première étape encore à terminer, en commençant par la protection du compte, puis l’identité, le catalogue, le stock, la livraison et les informations commerciales. Les autres points à terminer et les contrôles satisfaits restent consultables dans leurs volets, au clavier comme au toucher, pour garder la prochaine action visible sans une longue liste sur téléphone.

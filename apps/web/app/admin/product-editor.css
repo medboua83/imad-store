@@ -378,3 +378,9 @@
     .admin-app .product-editor-footer .admin-editor-actions .admin-text-button { grid-column: 1 / -1; }
     .admin-app .product-editor :is(input, select, textarea) { scroll-margin-block: 130px 160px; }
 }
+
+/* First catalogue guidance keeps the current product form mounted across tabs. */
+.product-category-help { grid-column: 1 / -1; padding: 1rem; border: 1px solid var(--admin-border, #ded6c6); border-radius: 12px; background: var(--admin-surface-soft, #faf7ef); min-width: 0; }
+.product-category-help p { margin: .45rem 0; overflow-wrap: anywhere; }
+.product-category-help .admin-button { margin-top: .5rem; max-width: 100%; min-height: 44px; white-space: normal; }
+.admin-category-return { margin-block: 0 1rem; }
