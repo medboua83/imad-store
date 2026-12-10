@@ -4,6 +4,9 @@ let identity = null,
   busy = false,
   setup = null,
   nextHistory = null;
+let nextStores = null,
+  storeSearch = "",
+  storeIds = new Set();
 let storeTimers = [],
   requestTimer = null;
 function clearExpiryTimers() {
@@ -65,6 +68,12 @@ function signedOut() {
   $("login-panel").hidden = false;
   $("recover-form").hidden = true;
   $("stores").replaceChildren();
+  $("stores-search").value = "";
+  $("stores-status").textContent = "";
+  $("stores-more").hidden = true;
+  nextStores = null;
+  storeSearch = "";
+  storeIds.clear();
   $("reading-result").replaceChildren();
   $("reading-panel").hidden = true;
   $("history").replaceChildren();
@@ -304,22 +313,84 @@ function renderResult(resource, value) {
     );
   }
 }
-async function loadStores() {
-  const rows = await api("operator/stores");
-  if (!Array.isArray(rows)) throw new Error("Liste indisponible.");
-  storeTimers.forEach(clearTimeout);
-  storeTimers = [];
-  $("stores").replaceChildren();
-  if (!rows.length)
+async function loadStores({ append = false, search = storeSearch } = {}) {
+  if (append && !nextStores) return;
+  const inputAtStart = $("stores-search").value;
+  const query = new URLSearchParams();
+  if (search) query.set("search", search);
+  if (append) query.set("before", nextStores);
+  $("stores").setAttribute("aria-busy", "true");
+  let d;
+  try {
+    d = await api("operator/stores/page" + (query.size ? "?" + query : ""));
+    if (
+      !Array.isArray(d?.items) ||
+      d.items.length > 20 ||
+      !Number.isFinite(Date.parse(d.checkedAt)) ||
+      !(d.nextCursor === null || /^[a-f0-9]{24}$/.test(d.nextCursor || "")) ||
+      (append && d.nextCursor === nextStores) ||
+      (!d.items.length && d.nextCursor !== null) ||
+      new Set(d.items.map((row) => row?.id)).size !== d.items.length ||
+      d.items.some(
+        (row) =>
+          !/^[a-f0-9]{24}$/.test(row?.id || "") ||
+          typeof row.label !== "string" ||
+          typeof row.origin !== "string" ||
+          typeof row.canRead !== "boolean" ||
+          !Array.isArray(row.scopes) ||
+          !Number.isFinite(Date.parse(row.checkedAt)),
+      )
+    )
+      throw new Error("Liste indisponible. Actualisez avant de continuer.");
+  } catch (error) {
+    if (identity)
+      $("stores-status").textContent = storeIds.size
+        ? "Lecture non actualisée. La liste précédente est conservée ; réessayez la recherche ou l’actualisation."
+        : "Liste indisponible. Réessayez la recherche ou l’actualisation.";
+    throw error;
+  } finally {
+    $("stores").setAttribute("aria-busy", "false");
+  }
+  if (!append) {
+    storeTimers.forEach(clearTimeout);
+    storeTimers = [];
+    storeIds.clear();
+    $("stores").replaceChildren();
+    $("reading-panel").hidden = true;
+    $("reading-result").replaceChildren();
+  }
+  const rows = d.items.filter((row) => !storeIds.has(row.id));
+  storeSearch = search;
+  nextStores = d.nextCursor;
+  // Do not overwrite a new search typed while a previous refresh was in flight.
+  if ($("stores-search").value === inputAtStart) $("stores-search").value = search;
+  $("stores-more").hidden = !nextStores;
+  for (const row of rows) storeIds.add(row.id);
+  $("stores-status").textContent =
+    storeIds.size +
+    " intervention(s) affichée(s)" +
+    (search ? " pour « " + search + " »" : "") +
+    (nextStores
+      ? " · D’autres interventions sont disponibles ci-dessous."
+      : " · Fin de la liste.") +
+    " Lecture du " +
+    utc(d.checkedAt) +
+    ".";
+  if (!storeIds.size)
     addText(
       $("stores"),
       "p",
-      "Aucune intervention. Préparez une demande puis faites-la autoriser par le marchand.",
+      search
+        ? "Aucune intervention ne correspond à cette recherche. Essayez un autre nom ou domaine."
+        : "Aucune intervention. Préparez une demande puis faites-la autoriser par le marchand.",
     );
+  let firstNewHeading;
   for (const row of rows) {
     const card = document.createElement("article");
     card.className = "store-card";
-    addText(card, "h3", row.label);
+    const heading = addText(card, "h3", row.label);
+    heading.tabIndex = -1;
+    firstNewHeading ??= heading;
     addText(card, "p", row.origin);
     const now = expiryClock(row.checkedAt);
     const active = !!row.grantId && row.canRead && Date.parse(row.grantExpiresAt) > now();
@@ -406,6 +477,7 @@ async function loadStores() {
     }
     $("stores").append(card);
   }
+  if (append && firstNewHeading) firstNewHeading.focus();
 }
 async function enter() {
   const mfa = await api("auth/mfa");
@@ -507,7 +579,7 @@ $("request-form").addEventListener("submit", (e) => {
       $("request-validity").textContent =
         "Ce code de demande a expiré. Préparez une nouvelle demande pour le marchand. Une autorisation déjà accordée conserve sa propre durée de validité.";
     });
-    await loadStores();
+    await loadStores({ search: "" });
     notice("Demande préparée. Le marchand doit la vérifier et l’autoriser dans sa boutique.");
   });
 });
@@ -520,7 +592,7 @@ $("connect-form").addEventListener("submit", (e) => {
       requestTimer = null;
       $("request-code").value = "";
       $("request-result").hidden = true;
-      await loadStores();
+      await loadStores({ search: "" });
       notice("Autorisation vérifiée auprès de la boutique.");
     } finally {
       $("delivery-code").value = "";
@@ -528,6 +600,12 @@ $("connect-form").addEventListener("submit", (e) => {
   });
 });
 $("refresh-stores").addEventListener("click", () => action(loadStores));
+$("stores-search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  action(() => loadStores({ search: $("stores-search").value.trim() }));
+});
+$("stores-reset").addEventListener("click", () => action(() => loadStores({ search: "" })));
+$("stores-more").addEventListener("click", () => action(() => loadStores({ append: true })));
 async function logs(before) {
   const d = await api("operator/history" + (before ? "?before=" + encodeURIComponent(before) : ""));
   if (!before) $("history").replaceChildren();

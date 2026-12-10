@@ -16,6 +16,12 @@ Aucun nom, téléphone ou adresse de client, montant, moyen de paiement, secret 
 
 Cette première version ne comprend pas la modification à distance, la facturation des marchands, la création automatique de VPS, le SSO, ni la gestion d’une équipe d’opérateurs depuis l’interface. Le premier propriétaire est créé par bootstrap sur une base vide. Ne pas présenter ces fonctions futures comme disponibles.
 
+## Retrouver une boutique et ses interventions
+
+Dans **Boutiques et interventions**, rechercher le nom ou le domaine parmi toutes les interventions du compte connecté. La recherche est littérale, ignore la casse et porte sur le registre opérateur, pas sur le contenu des commandes marchandes. **Voir les interventions précédentes** charge vingt lignes supplémentaires, triées par date puis identifiant. Les anciennes demandes expirées restent consultables ; les afficher ne renouvelle ni leur validité ni leur autorisation. Chaque ligne représente une intervention et plusieurs peuvent concerner la même boutique.
+
+**Actualiser la liste** reprend la première page avec le filtre appliqué ; **Tout afficher** retire ce filtre. Une demande préparée ou une autorisation connectée revient à la première page sans filtre, pour rendre la nouvelle intervention visible. Après une panne, les lignes déjà chargées restent affichées avec un avertissement ; elles ne valent pas une vérification récente. Le nombre affiché compte les lignes chargées, sans prétendre être le total du registre. Les nouvelles interventions créées pendant la pagination se retrouvent en actualisant la première page. Les curseurs sont vérifiés pour le compte connecté et ne permettent pas de lire ceux d’un autre opérateur.
+
 ## Session et interruption de connexion
 
 Une lecture GET rejetée pour expiration de session peut renouveler la session navigateur puis reprendre **une seule fois**, uniquement si l’identifiant et la version du compte restent identiques. Aucun jeton n’est conservé dans le stockage JavaScript. Un refus persistant ou un changement de compte retire les boutiques, les résultats, l’historique et les codes temporaires de la page, puis ramène le clavier au titre de connexion avec une explication en français. Le renouvellement ne rallonge pas la durée de l’autorisation du marchand et ne contourne jamais la MFA ou la révocation serveur.

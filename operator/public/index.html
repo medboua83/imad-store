@@ -205,11 +205,35 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow">ACCÈS ACCORDÉS À VOTRE COMPTE</p>
-              <h2>Boutiques et interventions</h2>
+              <h2 id="stores-title" tabindex="-1">Boutiques et interventions</h2>
             </div>
             <button id="refresh-stores" class="secondary">Actualiser la liste</button>
           </div>
-          <div id="stores" class="store-grid"></div>
+          <form
+            id="stores-search-form"
+            class="directory-search"
+            role="search"
+            aria-label="Rechercher une intervention"
+          >
+            <label
+              >Rechercher par nom ou domaine<input
+                id="stores-search"
+                type="search"
+                maxlength="120"
+                aria-describedby="stores-help"
+            /></label>
+            <button>Rechercher</button>
+            <button id="stores-reset" type="button" class="secondary">Tout afficher</button>
+          </form>
+          <p id="stores-help">
+            La recherche couvre toutes vos interventions, y compris les plus anciennes. Elle ne crée
+            aucun accès.
+          </p>
+          <p id="stores-status" role="status"></p>
+          <div id="stores" class="store-grid" aria-busy="false"></div>
+          <button id="stores-more" class="secondary" hidden>
+            Voir les interventions précédentes
+          </button>
         </section>
         <section id="reading-panel" class="panel" hidden>
           <h2 id="reading-title">Résultat de la lecture</h2>

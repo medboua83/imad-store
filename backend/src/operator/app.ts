@@ -159,17 +159,84 @@ export function createOperatorApp(options: { readStore?: StoreReader; staticRoot
       },
     }),
   );
-  api.get("/stores", async (req, res) => {
-    z.object({}).strict().parse(req.query);
-    const actor = (req as AuthRequest).user!;
+  async function expireTokens(actorId: string) {
     await prisma.operatorLink.updateMany({
       where: {
-        actorId: actor.id,
+        actorId,
         grantExpiresAt: { lte: new Date() },
         tokenCiphertext: { not: null },
       },
       data: { tokenCiphertext: null },
     });
+  }
+  api.get("/stores/page", async (req, res) => {
+    const { before, search } = z
+      .object({
+        before: id.optional(),
+        search: z.string().trim().max(120).optional(),
+      })
+      .strict()
+      .parse(req.query);
+    const actorId = (req as AuthRequest).user!.id;
+    const cursor = before
+      ? await prisma.operatorLink.findFirst({
+          where: { id: before, actorId },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+    if (before && !cursor) throw new AppError("Actualisez la liste des interventions.", 409);
+    await expireTokens(actorId);
+    // PostgreSQL LIKE treats these characters as patterns; the search field is literal.
+    const term = search?.replace(/[\\%_]/g, "\\$&");
+    const rows = await prisma.operatorLink.findMany({
+      where: {
+        actorId,
+        AND: [
+          ...(search
+            ? [
+                {
+                  OR: [
+                    { label: { contains: term, mode: "insensitive" as const } },
+                    { origin: { contains: term, mode: "insensitive" as const } },
+                  ],
+                },
+              ]
+            : []),
+          ...(cursor
+            ? [
+                {
+                  OR: [
+                    { createdAt: { lt: cursor.createdAt } },
+                    { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 21,
+      select: { ...linkSelect, tokenCiphertext: true },
+    });
+    const checkedAt = new Date().toISOString();
+    res.json({
+      success: true,
+      data: {
+        items: rows.slice(0, 20).map(({ tokenCiphertext, ...row }) => ({
+          ...row,
+          canRead: !!tokenCiphertext,
+          checkedAt,
+        })),
+        nextCursor: rows.length > 20 ? rows[19].id : null,
+        checkedAt,
+      },
+    });
+  });
+  // Preserve the original contract for older portal clients during upgrades.
+  api.get("/stores", async (req, res) => {
+    z.object({}).strict().parse(req.query);
+    const actor = (req as AuthRequest).user!;
+    await expireTokens(actor.id);
     const rows = await prisma.operatorLink.findMany({
       where: { actorId: actor.id },
       orderBy: { createdAt: "desc" },

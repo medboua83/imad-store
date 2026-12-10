@@ -289,23 +289,27 @@ async function operator(
       return r.fulfill({
         json: { data: { ...portal, actor: { email: "operator@example.invalid" } } },
       });
-    if (p === "/api/operator/stores")
+    if (p === "/api/operator/stores/page")
       return r.fulfill({
         json: {
-          data: [
-            {
-              id: grant.id,
-              label: "Boutique fictive",
-              origin: "https://store.example.invalid",
-              createdAt: new Date().toISOString(),
-              checkedAt: state.checkedAt,
-              requestExpiresAt: state.requestExpiresAt,
-              grantId: state.connected ? grant.id : null,
-              grantExpiresAt: state.connected ? state.grantExpiresAt : null,
-              scopes: ["diagnostics"],
-              canRead: state.connected && !state.failRead,
-            },
-          ],
+          data: {
+            checkedAt: state.checkedAt,
+            nextCursor: null,
+            items: [
+              {
+                id: grant.id,
+                label: "Boutique fictive",
+                origin: "https://store.example.invalid",
+                createdAt: new Date().toISOString(),
+                checkedAt: state.checkedAt,
+                requestExpiresAt: state.requestExpiresAt,
+                grantId: state.connected ? grant.id : null,
+                grantExpiresAt: state.connected ? state.grantExpiresAt : null,
+                scopes: ["diagnostics"],
+                canRead: state.connected && !state.failRead,
+              },
+            ],
+          },
         },
       });
     if (p === "/api/operator/requests") {
@@ -500,7 +504,7 @@ for (const width of [320, 390, 768, 1440])
     await expect(page.locator("#stores")).toContainText("Boutique fictive");
     let reads = 0,
       refreshes = 0;
-    await page.route("**/api/operator/stores", async (r) => {
+    await page.route("**/api/operator/stores/page**", async (r) => {
       reads++;
       if (reads === 1) return r.fulfill({ status: 401, body: "Expired session" });
       expect(r.request().headers()["x-imad-admin-identity"]).toBe(identity.id + ":0");
@@ -530,7 +534,7 @@ test("A failed renewal clears identity, history, codes and the last reading, wit
   await expect(page.locator("#reading-result")).toContainText("Reçu récent");
   await page.getByLabel("Nom de la boutique").fill("Autre boutique fictive");
   await page.getByLabel("Code d’autorisation de la boutique").fill("IMAD1.pending-fixture");
-  await page.route("**/api/operator/stores", (r) =>
+  await page.route("**/api/operator/stores/page**", (r) =>
     r.fulfill({ status: 401, body: "No token provided" }),
   );
   await page.route("**/api/auth/refresh", (r) => r.fulfill({ status: 401, body: "Expired" }));
@@ -551,7 +555,7 @@ test("A different identity after renewal cannot retry the rejected GET", async (
   await page.goto("/operator-fixture");
   await expect(page.locator("#workspace")).toBeVisible();
   let reads = 0;
-  await page.route("**/api/operator/stores", (r) => {
+  await page.route("**/api/operator/stores/page**", (r) => {
     reads++;
     return r.fulfill({ status: 401, json: { error: "Expired" } });
   });
@@ -582,7 +586,7 @@ for (const operation of ["request", "connect", "read"])
       writes++;
       return r.fulfill({ status: 401, contentType: "text/html", body: "No token provided" });
     });
-    await page.route("**/api/operator/stores", (r) => {
+    await page.route("**/api/operator/stores/page**", (r) => {
       laterReads++;
       return r.fallback();
     });
@@ -644,7 +648,7 @@ test("A changed-session response clears the workspace without renewal", async ({
   await page.goto("/operator-fixture");
   await expect(page.locator("#stores")).toContainText("Boutique fictive");
   let refreshes = 0;
-  await page.route("**/api/operator/stores", (r) =>
+  await page.route("**/api/operator/stores/page**", (r) =>
     r.fulfill({ status: 409, json: { code: "SESSION_CHANGED", error: "Changed" } }),
   );
   await page.route("**/api/auth/refresh", (r) => {
@@ -702,7 +706,7 @@ test("Renewal does not loop when the retried GET is still unauthorized", async (
   await expect(page.locator("#stores")).toContainText("Boutique fictive");
   let reads = 0,
     refreshes = 0;
-  await page.route("**/api/operator/stores", (r) => {
+  await page.route("**/api/operator/stores/page**", (r) => {
     reads++;
     return r.fulfill({ status: 401 });
   });
@@ -740,4 +744,147 @@ test("A stalled import stops waiting after 15 seconds without replaying its capa
   await expect(page.getByRole("button", { name: "Actualiser la liste" })).toBeEnabled();
   expect(writes).toBe(1);
   release!();
+});
+
+for (const width of [320, 390, 768, 1440])
+  test(`Operator directory searches old interventions and loads preceding pages at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await operator(page);
+    const now = new Date().toISOString();
+    const rows = Array.from({ length: 125 }, (_, i) => ({
+      id: (i + 1).toString(16).padStart(24, "0"),
+      label: i === 124 ? "Maison Tanger ancienne" : "Intervention " + i,
+      origin: i === 124 ? "https://tanger.example.invalid" : "https://store.example.invalid",
+      checkedAt: now,
+      createdAt: now,
+      requestExpiresAt: now,
+      grantId: null,
+      grantExpiresAt: null,
+      scopes: [],
+      canRead: false,
+    }));
+    const queries: URL[] = [];
+    await page.route("**/api/operator/stores/page**", (r) => {
+      const u = new URL(r.request().url());
+      queries.push(u);
+      const search = (u.searchParams.get("search") || "").toLowerCase();
+      const filtered = rows.filter((row) =>
+        (row.label + row.origin).toLowerCase().includes(search),
+      );
+      const before = u.searchParams.get("before");
+      const offset = before ? filtered.findIndex((row) => row.id === before) + 1 : 0;
+      const items = filtered.slice(offset, offset + 20);
+      return r.fulfill({
+        json: {
+          data: {
+            items,
+            checkedAt: now,
+            nextCursor: offset + 20 < filtered.length ? items.at(-1)!.id : null,
+          },
+        },
+      });
+    });
+    await page.goto("/operator-fixture");
+    const cards = page.locator("#stores article");
+    await expect(cards).toHaveCount(20);
+    await page
+      .getByRole("button", { name: "Voir les interventions précédentes", exact: true })
+      .click();
+    await expect(cards).toHaveCount(40);
+    await page.getByLabel("Rechercher par nom ou domaine").fill("TANGER.EXAMPLE.INVALID");
+    await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Maison Tanger ancienne");
+    await expect(page.locator("#stores-more")).toBeHidden();
+    expect(queries.at(-1)!.searchParams.has("before")).toBe(false);
+    await page.getByRole("button", { name: "Actualiser la liste", exact: true }).click();
+    expect(queries.at(-1)!.searchParams.get("search")).toBe("TANGER.EXAMPLE.INVALID");
+    await page.getByLabel("Rechercher par nom ou domaine").fill("absent");
+    await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+    await expect(cards).toHaveCount(0);
+    await expect(page.locator("#stores")).toContainText("Aucune intervention ne correspond");
+    await page.getByRole("button", { name: "Tout afficher", exact: true }).click();
+    await expect(cards).toHaveCount(20);
+    for (const count of [40, 60, 80, 100, 120, 125]) {
+      await page
+        .getByRole("button", { name: "Voir les interventions précédentes", exact: true })
+        .click();
+      await expect(cards).toHaveCount(count);
+    }
+    await expect(page.locator("#stores-status")).toContainText("125 intervention(s)");
+    await expect(page.locator("#stores-more")).toBeHidden();
+    const labels = await cards.locator("h3").allTextContents();
+    expect(new Set(labels).size).toBe(125);
+    expect(state.writes).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath(`directory-${width}.png`), fullPage: false });
+  });
+
+test("Directory retains its last page after failed pagination and clears the search on logout", async ({
+  page,
+}) => {
+  await operator(page);
+  const now = new Date().toISOString();
+  await page.route("**/api/operator/stores/page**", (r) => {
+    if (new URL(r.request().url()).searchParams.has("before"))
+      return r.fulfill({ status: 503, json: { error: "Service indisponible" } });
+    return r.fulfill({
+      json: {
+        data: {
+          items: [
+            {
+              id: grant.id,
+              label: "Boutique conservée",
+              origin: "https://example.invalid",
+              checkedAt: now,
+              requestExpiresAt: now,
+              grantId: null,
+              scopes: [],
+              canRead: false,
+            },
+          ],
+          checkedAt: now,
+          nextCursor: grant.id,
+        },
+      },
+    });
+  });
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#stores article")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Voir les interventions précédentes", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("Service indisponible");
+  await expect(page.locator("#stores-status")).toContainText("liste précédente est conservée");
+  await expect(page.locator("#stores article")).toHaveCount(1);
+  await expect(page.locator("#stores-more")).toBeVisible();
+  await page.getByLabel("Rechercher par nom ou domaine").fill("privé");
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page.locator("#stores")).toBeEmpty();
+  await expect(page.locator("#stores-status")).toBeEmpty();
+  await expect(page.locator("#stores-search")).toHaveValue("");
+  await expect(page.locator("#stores-more")).toBeHidden();
+});
+
+test("A delayed directory refresh does not erase the next search being typed", async ({ page }) => {
+  await operator(page);
+  await page.goto("/operator-fixture");
+  await expect(page.locator("#stores")).toContainText("Boutique fictive");
+  let release: (() => void) | undefined;
+  await page.route("**/api/operator/stores/page**", async (r) => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await r.fallback();
+  });
+  await page.getByRole("button", { name: "Actualiser la liste", exact: true }).click();
+  await expect.poll(() => !!release).toBe(true);
+  await page.getByLabel("Rechercher par nom ou domaine").fill("prochaine recherche");
+  release!();
+  await expect(page.locator("#stores")).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByLabel("Rechercher par nom ou domaine")).toHaveValue("prochaine recherche");
 });
