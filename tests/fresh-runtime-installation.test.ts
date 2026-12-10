@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, fork, type ChildProcess } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { productColorKey } from '@imad-store/shared';
@@ -205,4 +205,138 @@ test('Invitation, password reset and MFA recovery run under the runtime role wit
     assert.equal((await p.adminMfa.findUniqueOrThrow({ where: { userId: invited.id } })).enabledAt, null);
     assert.equal(await commerce(), baseline); assert.equal(externalCalls, 0);
     assert.equal((await privateRequest('get', '/api/settings/readiness').expect(200)).body.data.emailDeliveryVerified, false);
+});
+
+test('A second empty merchant delivers its first order once, preserves payment and stock, and cannot share data or sessions', async () => {
+    const secondSuffix = randomBytes(8).toString('hex'), secondDb = 'imad_ci_' + secondSuffix;
+    const secondRole = 'imad_delivery_' + secondSuffix, secret = randomBytes(24).toString('hex');
+    const secondOrigin = 'https://second.example.invalid', baseline = await commerce();
+    let madeDatabase = false, madeRole = false, folder: string | undefined, child: ChildProcess | undefined, second: PrismaClient | undefined;
+    let blockedExternalCalls: number | undefined, shutdownError: unknown;
+    try {
+        await createDatabase(secondDb); madeDatabase = true;
+        await supervisor.$executeRawUnsafe(`CREATE ROLE "${secondRole}" LOGIN PASSWORD '${secret}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`); madeRole = true;
+        const migration = new URL(databaseUrl(secondDb));
+        const grants = spawnSync('psql', ['-Xq', '--dbname=' + secondDb, '-v', 'app_role=' + secondRole, '-f', 'scripts/runtime-permissions.sql'], {
+            env: { ...process.env, PGHOST: migration.hostname, PGPORT: migration.port || '5432', PGUSER: decodeURIComponent(migration.username), PGPASSWORD: decodeURIComponent(migration.password) }, encoding: 'utf8',
+        });
+        assert.equal(grants.status, 0);
+        folder = await mkdtemp(join(tmpdir(), 'imad-second-merchant-'));
+        const privateDir = join(folder, 'profile');
+        createProfile({ name: 'Seconde Boutique Fictive', origin: secondOrigin, output: privateDir });
+        const file = join(privateDir, 'store.env'), url = new URL(databaseUrl(secondDb)); url.username = secondRole; url.password = secret;
+        await writeFile(file, (await readFile(file, 'utf8')).replace(/^DATABASE_URL=.*$/m, 'DATABASE_URL=' + JSON.stringify(url.toString())), { mode: 0o600 });
+        const profile = loadProfile(file);
+        for (const key of ['STORE_INSTANCE_ID', 'JWT_SECRET', 'JWT_REFRESH_SECRET', 'DESKCOMM_ENCRYPTION_KEY', 'UPLOAD_DIR'])
+            assert.notEqual(profile.vars[key], process.env[key], 'Independent ' + key);
+        const bootstrap = spawnSync(process.execPath, ['scripts/run-company-store.cjs', file, 'admin'], {
+            env: { ...profile.env, BOOTSTRAP_ADMIN_EMAIL: 'owner-b@example.invalid', BOOTSTRAP_ADMIN_PASSWORD: pwd }, encoding: 'utf8',
+        });
+        assert.equal(bootstrap.status, 0);
+        assert.doesNotMatch(bootstrap.stdout + bootstrap.stderr, new RegExp(secret + '|' + pwd));
+        second = new PrismaClient({ datasources: { db: { url: url.toString() } } });
+        for (const model of ['product', 'category', 'order', 'olivraisonShipment', 'deskcommOutbox', 'gmailConfig', 'metaDailySpend'])
+            assert.equal(await (second as any)[model].count(), 0, 'Empty second merchant: ' + model);
+        const foreignUrl = new URL(process.env.DATABASE_URL!); foreignUrl.pathname = '/' + secondDb;
+        const foreign = new PrismaClient({ datasources: { db: { url: foreignUrl.toString() } } });
+        try { await assert.rejects(foreign.$queryRawUnsafe('SELECT count(*) FROM orders'), /permission denied|42501/); }
+        finally { await foreign.$disconnect(); }
+        child = fork(join(process.cwd(), 'tests/fixtures/merchant-delivery-process.ts'), [], {
+            execArgv: ['--import', 'tsx'], stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+            env: { ...profile.env, NODE_ENV: 'test', TEST_DATABASE_NAME: secondDb, INTEGRATION_TEST_MODE: 'true', IMAD_AUTH_MAIL_WORKER_DISABLED: 'true' },
+        });
+        child.on('message', (message: any) => { if (typeof message.externalCalls === 'number') blockedExternalCalls = message.externalCalls; });
+        const port = await new Promise<number>((resolve, reject) => {
+            const timer = setTimeout(() => reject(Error('Second merchant startup timed out')), 90000);
+            child!.once('message', (message: any) => {
+                clearTimeout(timer);
+                Number.isInteger(message.port) ? resolve(message.port) : reject(Error('Second merchant startup refused'));
+            });
+            child!.once('exit', () => { clearTimeout(timer); reject(Error('Second merchant exited before startup')); });
+        });
+        // Only the captured native fetch may reach this verified local child; app fetch is denied.
+        async function call(method: string, path: string, body?: unknown, session?: typeof connection, idempotency?: string) {
+            assert(path.startsWith('/api/'));
+            const response = await originalFetch(`http://127.0.0.1:${port}${path}`, {
+                method, signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/json', Origin: secondOrigin, 'X-Imad-Admin-Session': 'cookie',
+                    ...(session ? { ...session.headers, Cookie: session.cookies.join('; ') } : {}),
+                    ...(idempotency ? { 'Idempotency-Key': idempotency } : {}) },
+                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            });
+            return { response, body: await response.json() as any };
+        }
+        const signedIn = await call('POST', '/api/auth/login', { email: 'owner-b@example.invalid', password: pwd });
+        assert.equal(signedIn.response.status, 200);
+        const identity = signedIn.body.data.identity;
+        const session = { headers: { Origin: secondOrigin, 'X-Imad-Admin-Session': 'cookie', 'X-Imad-Admin-Identity': identity.id + ':' + identity.authVersion },
+            cookies: signedIn.response.headers.getSetCookie().map(s => s.split(';')[0]) };
+        assert([401, 403].includes((await call('GET', '/api/orders', undefined, { ...connection, headers: { ...connection.headers, Origin: secondOrigin } })).response.status));
+        const crossed = await privateRequest('get', '/api/orders', { ...session, headers: { ...session.headers, Origin: origin } });
+        assert([401, 403].includes(crossed.status));
+        assert.equal((await call('GET', '/api/products/article-fictif')).response.status, 404);
+        assert.equal((await call('GET', '/api/orders/' + order.id)).response.status, 404);
+        const settings = (await call('GET', '/api/settings')).body.data;
+        assert.equal(settings.branding.name, 'Seconde Boutique Fictive'); assert.equal(settings.metaPixelEnabled, false);
+        const category = await call('POST', '/api/categories', { slug: 'collection-fictive', nameFr: 'Collection fictive', nameAr: 'تجربة', nameEn: 'Fictitious collection' }, session);
+        assert.equal(category.response.status, 201);
+        const created = await call('POST', '/api/products', { slug: 'premiere-vente-fictive', nameFr: 'Première vente fictive', nameAr: 'منتج تجريبي', nameEn: 'Fictitious first sale',
+            descriptionFr: '', descriptionAr: '', descriptionEn: '', price: 100, categoryId: category.body.data.id, status: 'ACTIVE', images: ['/images/cat-abayas.png'],
+            variants: [{ color: '#000000', colorNameFr: 'Noir', colorNameAr: 'أسود', colorNameEn: 'Black', stock: 5, size: 'M', sku: 'B-NOIR-M' }] }, session);
+        assert.equal(created.response.status, 201);
+        const item = created.body.data;
+        assert.notEqual(item.id, product.id);
+        assert.match(item.reference, /^P-\d{6}$/);
+        assert.equal((await call('GET', '/api/products/premiere-vente-fictive')).body.data.id, item.id);
+        await request(app).get('/api/products/premiere-vente-fictive').expect(404);
+        const body = { confirmationMode: 'SITE', paymentMethod: 'COD', customer: { fullName: 'Client fictif B', phone: '+212600000098', street: 'Adresse fictive', city: 'Casablanca', region: 'Casablanca' },
+            items: [{ productId: item.id, variantId: item.variants[0].id, quantity: 2, price: 0.01 }] };
+        const foreignCheckout = await call('POST', '/api/orders', { ...body, items: [{ productId: product.id, variantId: product.variants[0].id, quantity: 1, price: 100 }] }, undefined, randomUUID());
+        assert([400, 404].includes(foreignCheckout.response.status)); assert.equal(await second.order.count(), 0);
+        const key = randomUUID(), first = await call('POST', '/api/orders', body, undefined, key);
+        assert.equal(first.response.status, 201);
+        const id = first.body.data.id;
+        const repeat = await call('POST', '/api/orders', body, undefined, key);
+        assert.equal(repeat.response.status, 200); assert.equal(repeat.body.data.id, id);
+        const before = await second.order.findUniqueOrThrow({ where: { id } });
+        assert.equal(before.status, 'CONFIRMED'); assert.equal(before.paymentStatus, 'PENDING');
+        assert.equal(Number(before.totalAmount) - Number(before.shippingCost), 200);
+        assert.equal((await second.productVariant.findUniqueOrThrow({ where: { id: item.variants[0].id } })).stock, 3);
+        // Administrative simulation only: no carrier connection or parcel is created.
+        for (const status of ['SHIPPED', 'DELIVERED', 'DELIVERED']) {
+            const result = await call('PATCH', '/api/orders/' + id + '/status', { status }, session);
+            assert.equal(result.response.status, 200);
+            const saved = await second.order.findUniqueOrThrow({ where: { id } });
+            assert.equal(saved.status, status); assert.equal(saved.paymentStatus, before.paymentStatus);
+            assert.equal(saved.totalAmount, before.totalAmount);
+            assert.equal((await second.productVariant.findUniqueOrThrow({ where: { id: item.variants[0].id } })).stock, 3);
+        }
+        assert.equal((await call('GET', '/api/orders/' + id)).body.data.status, 'DELIVERED');
+        await privateRequest('get', '/api/orders/' + id + '/admin-details').expect(404);
+        const history = await call('GET', '/api/orders/' + id + '/history', undefined, session);
+        assert.equal(history.response.status, 200);
+        const transitions = history.body.data.filter((e: any) => e.type === 'status_changed');
+        assert.equal(transitions.length, 2);
+        assert.deepEqual(transitions.map((e: any) => e.status).sort(), ['DELIVERED', 'SHIPPED']);
+        assert(transitions.every((e: any) => e.source === 'admin'));
+        assert.equal(await second.order.count(), 1); assert.equal(await second.olivraisonShipment.count(), 0); assert.equal(await second.deskcommOutbox.count(), 0);
+        assert.equal(await commerce(), baseline, 'First merchant commerce is unchanged by the second merchant journey');
+    } finally {
+        if (child && child.exitCode === null) {
+            await new Promise<void>((resolve, reject) => {
+                const timer = setTimeout(() => { child!.kill('SIGKILL'); reject(Error('Second merchant shutdown timed out')); }, 10000);
+                child!.once('exit', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(Error('Second merchant failed its network guard')); });
+                child!.send('stop');
+            }).catch((error) => { shutdownError = error; });
+        }
+        try { await second?.$disconnect(); }
+        finally {
+            try { if (madeDatabase) await dropDatabase(secondDb); }
+            finally {
+                try { if (madeRole) await supervisor.$executeRawUnsafe(`DROP ROLE "${secondRole}"`); }
+                finally { if (folder) await rm(folder, { recursive: true, force: true }); }
+            }
+        }
+        if (shutdownError) throw shutdownError;
+        assert.equal(blockedExternalCalls, 0, 'No outgoing call from the second merchant');
+    }
 });

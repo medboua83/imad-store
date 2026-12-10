@@ -41,6 +41,8 @@ Joindre une grille datée, avec résultat et preuve pour chaque ligne :
 - réception réelle des e-mails avec le SMTP du marchand ;
 - produit, couleur, taille, panier et commande fictive sur environnement isolé ;
 - reprise idempotente, annulation, stock et paiement ;
+- première commande confirmée puis expédiée/livrée en simulation, sans second décompte de stock ni encaissement implicite ;
+- seconde installation vide : sessions, références internes, rôle SQL et données commerciales indépendants ;
 - caisse, session, ticket, retour et clôture avec données fictives ;
 - configuration transporteur/CRM activée seulement sur périmètre autorisé ;
 - sauvegarde chiffrée hors serveur et restauration isolée ;
