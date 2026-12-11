@@ -245,3 +245,28 @@ test("Mailu SMTP only uses operator-approved hosts, requires a new credential on
     }
     assert.equal(await commerceSnapshot(),commerce);
 });
+
+test('Isolated Gmail transport pins the dispatcher IPv4 while preserving hostname TLS and rejects a web-process override', async () => {
+    const cfg=await p.gmailConfig.findUniqueOrThrow({where:{id:'gmail'}});
+    const oldPin=process.env.IMAD_ACCESS_MAIL_SMTP_IPV4, oldMode=process.env.IMAD_ACCESS_MAIL_WORKER_ENABLED;
+    const nodemailer=require('nodemailer'), original=nodemailer.createTransport, options:any[]=[];
+    nodemailer.createTransport=(o:any)=>{options.push(o);return {close:()=>{}};};
+    const {gmailTransport}=await import('../backend/src/lib/gmail-smtp');
+    try {
+        await p.gmailConfig.update({where:{id:'gmail'},data:{enabled:true,smtpHost:'smtp.gmail.com'}});
+        process.env.IMAD_ACCESS_MAIL_SMTP_IPV4='8.8.8.8';delete process.env.IMAD_ACCESS_MAIL_WORKER_ENABLED;
+        await assert.rejects(gmailTransport); assert.equal(options.length,0);
+        process.env.IMAD_ACCESS_MAIL_WORKER_ENABLED='true';
+        const {transport}=await gmailTransport();transport.close();
+        assert.equal(options[0].host,'8.8.8.8');assert.equal(options[0].tls.servername,'smtp.gmail.com');
+        assert.equal(options[0].tls.rejectUnauthorized,true);assert.equal(options[0].tls.minVersion,'TLSv1.2');
+        assert.equal(options[0].requireTLS,true);
+        await p.gmailConfig.update({where:{id:'gmail'},data:{smtpHost:'mail.fixture.example'}});
+        await assert.rejects(gmailTransport);assert.equal(options.length,1);
+    }finally {
+        nodemailer.createTransport=original;
+        if(oldPin===undefined)delete process.env.IMAD_ACCESS_MAIL_SMTP_IPV4;else process.env.IMAD_ACCESS_MAIL_SMTP_IPV4=oldPin;
+        if(oldMode===undefined)delete process.env.IMAD_ACCESS_MAIL_WORKER_ENABLED;else process.env.IMAD_ACCESS_MAIL_WORKER_ENABLED=oldMode;
+        await p.gmailConfig.update({where:{id:'gmail'},data:{enabled:cfg.enabled,smtpHost:cfg.smtpHost}});
+    }
+});

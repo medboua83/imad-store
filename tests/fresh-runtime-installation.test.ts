@@ -15,6 +15,8 @@ const { loadProfile } = require('../scripts/run-company-store.cjs');
 // A real, separate PostgreSQL login catches grants missing from fresh installers.
 // Never load a merchant profile: the helper accepts only the disposable local test host.
 const suffix = randomBytes(8).toString('hex'), db = 'imad_ci_' + suffix, role = 'imad_delivery_' + suffix;
+const mailRole = 'imad_mail_' + suffix;
+let mailRoleCreated = false;
 const ownerUrl = new URL(databaseUrl(db)); ownerUrl.pathname = '/postgres';
 const supervisor = new PrismaClient({ datasources: { db: { url: ownerUrl.toString() } } });
 const pwd = 'Fictitious-installation-password-2026', staffPwd = 'Fictitious-cashier-password-2026';
@@ -71,7 +73,10 @@ after(async () => {
     finally {
         try { if (created) await dropDatabase(db); }
         finally {
-            try { if (roleCreated) await supervisor.$executeRawUnsafe(`DROP ROLE "${role}"`); }
+            try {
+                if (mailRoleCreated) await supervisor.$executeRawUnsafe(`DROP ROLE "${mailRole}"`);
+                if (roleCreated) await supervisor.$executeRawUnsafe(`DROP ROLE "${role}"`);
+            }
             finally { await supervisor.$disconnect(); if (directory) await rm(directory, { recursive: true, force: true }); }
         }
     }
@@ -338,5 +343,68 @@ test('A second empty merchant delivers its first order once, preserves payment a
         }
         if (shutdownError) throw shutdownError;
         assert.equal(blockedExternalCalls, 0, 'No outgoing call from the second merchant');
+    }
+});
+
+test('An isolated mail SQL role automatically drains invitations and resets across processes once, without commerce or password access', async () => {
+    const baseline = await commerce(), secret = randomBytes(24).toString('hex');
+    const saved = await p.gmailConfig.findUniqueOrThrow({ where: { id: 'gmail' } });
+    assert.equal(await p.passwordReset.count({ where: { mailState: 'PENDING', expiresAt: { gt: new Date() } } }), 0);
+    await supervisor.$executeRawUnsafe(`CREATE ROLE "${mailRole}" LOGIN PASSWORD '${secret}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`); mailRoleCreated = true;
+    const migration = new URL(databaseUrl(db));
+    const grants = spawnSync('psql', ['-Xq', '--dbname=' + db, '-v', 'mail_role=' + mailRole, '-v', 'store_id=' + process.env.STORE_INSTANCE_ID, '-f', 'scripts/access-mail-permissions.sql'], {
+        env: { ...process.env, PGHOST: migration.hostname, PGPORT: migration.port || '5432', PGUSER: decodeURIComponent(migration.username), PGPASSWORD: decodeURIComponent(migration.password) }, encoding: 'utf8',
+    });
+    assert.equal(grants.status, 0, 'Dedicated mail grants apply only to a fresh mail role and the expected initialized installation');
+    const url = new URL(databaseUrl(db)); url.username = mailRole; url.password = secret;
+    const mail = new PrismaClient({ datasources: { db: { url: url.toString() } } });
+    const env: Record<string,string> = {
+        NODE_ENV:'production', IMAD_ACCESS_MAIL_WORKER_ENABLED:'true', IMAD_AUTH_MAIL_WORKER_DISABLED:'true',
+        STORE_SETUP_MODE:'standalone', STORE_INSTANCE_ID:process.env.STORE_INSTANCE_ID!,
+        DESKCOMM_ENCRYPTION_KEY:process.env.DESKCOMM_ENCRYPTION_KEY!,
+        DESKCOMM_OUTBOX_WORKER_ENABLED:'false', DESKCOMM_HOSTED_DELIVERY_ENABLED:'false',
+        SITE_URL:origin, IMAD_ACCESS_MAIL_EXPECTED_ORIGIN:origin, DATABASE_URL:url.toString(),
+        IMAD_ACCESS_MAIL_DATABASE_ROLE:mailRole, IMAD_ACCESS_MAIL_EXPECTED_SENDER:'fixture@gmail.com',
+        IMAD_ACCESS_MAIL_SMTP_IPV4:'8.8.8.8', IMAD_ACCESS_MAIL_SMTP_PORT:'465', IMAD_TEST_MAIL_PROCESS:'true',
+    };
+    for (const key of ['PATH','HOME','TMPDIR','TMP','TEMP']) if (process.env[key]) env[key] = process.env[key]!;
+    const run = (failure = false): Promise<any> => new Promise((resolve, reject) => {
+        const child = fork('tests/fixtures/access-mail-process.cjs', [], { env: { ...env, ...(failure ? {IMAD_TEST_MAIL_FAILURE:'true'} : {}) }, execArgv: [], silent: true });
+        let stdout = ''; const timer = setTimeout(() => { child.kill('SIGKILL'); reject(Error('Mail acceptance timeout')); }, 30000);
+        child.stdout!.on('data', chunk => { stdout += chunk.toString(); });
+        child.once('error', error => { clearTimeout(timer); reject(error); });
+        child.once('exit', code => { clearTimeout(timer); try { assert.equal(code,0); resolve(JSON.parse(stdout.trim().split('\n').at(-1)!)); } catch { reject(Error('Isolated mail worker refused')); } });
+    });
+    let fixture: any;
+    try {
+        for (const table of ['orders','product_variants','pos_sales','olivraison_shipments','deskcomm_outbox','admin_mfa','refresh_tokens'])
+            await assert.rejects(mail.$queryRawUnsafe(`SELECT * FROM "${table}" LIMIT 1`), table);
+        await assert.rejects(mail.$queryRawUnsafe('SELECT "passwordHash" FROM users LIMIT 1'));
+        await assert.rejects(mail.$executeRawUnsafe('UPDATE users SET "isActive"=false WHERE false'));
+        await assert.rejects(mail.$executeRawUnsafe('DELETE FROM orders WHERE false'));
+        await assert.rejects(mail.$executeRawUnsafe('UPDATE gmail_config SET enabled=false WHERE false'));
+        await mail.storeBranding.findUnique({ where: { id:'store' } }); await mail.siteContent.findUnique({ where: { id:'site' } });
+        await p.gmailConfig.update({ where: {id:'gmail'}, data:{gmailUser:'fixture@gmail.com'} });
+        fixture = await p.user.create({ data:{email:'sender-reader@example.invalid',firstName:'Sender',lastName:'Fixture',role:'STAFF',permissions:['orders.read'],passwordHash:'unusable-fixture-hash',mustSetPassword:true} });
+        const { queueAccessMail } = await import('../backend/src/lib/password-reset');
+        await p.$transaction((tx:any) => queueAccessMail(tx, fixture, 'INVITE'));
+        const invite = await Promise.all([run(),run()]);
+        assert.equal(invite.flatMap(x=>x.calls).length,1); assert.equal(invite.flatMap(x=>x.calls)[0].kind,'INVITE');
+        assert.equal((await p.passwordReset.findUniqueOrThrow({where:{userId:fixture.id}})).mailState,'SENT');
+        assert.equal((await run()).calls.length,0);
+        await p.passwordReset.update({where:{userId:fixture.id},data:{requestedAt:new Date(Date.now()-61000)}});
+        await request(app).post('/api/auth/forgot-password').send({email:fixture.email}).expect(202);
+        const reset = await run(); assert.equal(reset.calls.length,1); assert.equal(reset.calls[0].kind,'RESET');
+        assert.notEqual(reset.calls[0].tokenHash, invite.flatMap(x=>x.calls)[0].tokenHash);
+        assert.equal((await run()).calls.length,0);
+        await p.$transaction((tx:any) => queueAccessMail(tx, fixture));
+        const ambiguous = await run(true); assert.equal(ambiguous.calls.length,1); assert.equal(ambiguous.result.failed,1);
+        assert.equal((await run()).calls.length,0); // No resend after ambiguous SMTP failure.
+        assert.equal((await p.passwordReset.findUniqueOrThrow({where:{userId:fixture.id}})).mailState,'FAILED');
+        assert.equal(await commerce(),baseline);
+    } finally {
+        await mail.$disconnect();
+        if (fixture) await p.user.delete({where:{id:fixture.id}});
+        await p.gmailConfig.update({where:{id:'gmail'},data:{gmailUser:saved.gmailUser}});
     }
 });

@@ -3,6 +3,7 @@ import { readStoreBranding } from "./store-branding";
 import { decryptDeskcommValue, encryptDeskcommValue } from "./deskcomm-config";
 import { AppError } from "../middleware/error.middleware";
 import { assertAccessSmtpHost } from "./access-smtp-hosts";
+import { isIP } from "node:net";
 
 export function encryptMail(value: string) {
     try { return encryptDeskcommValue(value); }
@@ -12,15 +13,18 @@ export async function gmailTransport() {
     const config = await prisma.gmailConfig.findUnique({ where: { id: "gmail" } });
     if (!config?.enabled || !config.passwordCiphertext) throw new AppError("Configurez et activez l’envoi SMTP.", 409);
     const host = assertAccessSmtpHost(config.smtpHost);
+    const pinned = process.env.IMAD_ACCESS_MAIL_SMTP_IPV4;
+    if (pinned && (process.env.IMAD_ACCESS_MAIL_WORKER_ENABLED !== "true" || host !== "smtp.gmail.com" || isIP(pinned) !== 4))
+        throw new AppError("La destination du service d’envoi doit être vérifiée.", 503);
     let password: string;
     try { password = decryptDeskcommValue(config.passwordCiphertext); }
     catch { throw new AppError("La connexion SMTP doit être reconfigurée.", 503); }
     // Load the SMTP library only when an enabled connection is actually used.
     const nodemailer: typeof import("nodemailer") = require("nodemailer");
     const transport = nodemailer.createTransport({
-        host, port: config.port, secure: config.port === 465,
+        host: pinned || host, port: config.port, secure: config.port === 465,
         requireTLS: true, auth: { user: config.gmailUser, pass: password },
-        tls: { minVersion: "TLSv1.2", servername: host },
+        tls: { minVersion: "TLSv1.2", servername: host, rejectUnauthorized: true },
         connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 10000,
         disableFileAccess: true, disableUrlAccess: true,
     });

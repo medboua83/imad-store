@@ -176,6 +176,7 @@ test('Distribution contains committed source only, never private profiles, depen
     fs.writeFileSync(path.join(code,'docs/STORE_INSTALLATION_KIT.md'),'portable instructions');
     fs.writeFileSync(path.join(code,'docs/ACCESS_SMTP.md'),'portable SMTP setup without merchant credentials');
     fs.writeFileSync(path.join(code,'docs/MERCHANT_DOMAIN.md'),'portable domain checks without private settings');
+    fs.writeFileSync(path.join(code,'docs/ACCESS_MAIL_WORKER.md'),'isolated mail setup without a merchant profile');
     fs.writeFileSync(path.join(code,'.gitignore'),'*.env\nnode_modules/\n');
     git(['add','.']); git(['commit','-m','fixture']);
     fs.writeFileSync(path.join(code,'private.env'),'SECRET=never-export');
@@ -187,7 +188,12 @@ test('Distribution contains committed source only, never private profiles, depen
     assert.match(listing,/docs\/STORE_INSTALLATION_KIT.md/);assert.doesNotMatch(listing,/PROJECT_MEMORY/);
     assert.match(listing,/docs\/ACCESS_SMTP.md/);
     assert.match(listing,/docs\/MERCHANT_DOMAIN.md/);
+    assert.match(listing,/docs\/ACCESS_MAIL_WORKER.md/);
     assert.doesNotMatch(listing,/private|node_modules|\.git\//);
     assert.throws(()=>bundle(output,code));
     fs.appendFileSync(path.join(code,'package.json'),'\n'); assert.throws(()=>bundle(path.join(dir,'dirty.tar.gz'),code));
+    git(['add','package.json']);git(['commit','-m','fixture update']);
+    fs.writeFileSync(path.join(code,'worker.env'),'PRIVATE_FIXTURE=not-a-real-credential');
+    git(['add','-f','worker.env']);git(['commit','-m','private fixture must never distribute']);
+    assert.throws(()=>bundle(path.join(dir,'with-worker-profile.tar.gz'),code), /privé/);
 }));
