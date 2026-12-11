@@ -155,6 +155,15 @@ test('Two autonomous shops retain independent keys, database credentials and sto
         assert.throws(()=>loadProfile(profiles[0].file));assert.doesNotThrow(()=>loadProfile(profiles[1].file));
     } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
+test('Changing both domain settings preserves the existing store identity, database, keys and images path', () => fixture(({file}) => {
+    const before = loadProfile(file).vars;
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('https://boutique.example', 'https://nouveau-domaine.example'));
+    const after = loadProfile(file).vars;
+    assert.equal(after.CORS_ORIGIN, 'https://nouveau-domaine.example');
+    assert.equal(after.SITE_URL, after.CORS_ORIGIN);
+    for (const key of ['STORE_INSTANCE_ID', 'CRM_COMPANY_ID', 'STORE_SETUP_MODE', 'DATABASE_URL', 'UPLOAD_DIR',
+        'JWT_SECRET', 'JWT_REFRESH_SECRET', 'DESKCOMM_ENCRYPTION_KEY']) assert.equal(after[key], before[key], key);
+}));
 test('Distribution contains committed source only, never private profiles, dependencies or Git history', () => fixture(({dir}) => {
     const { execFileSync }=require('node:child_process'), {bundle}=require('../scripts/bundle-company-store.cjs');
     const code=path.join(dir,'distribution'); fs.mkdirSync(code);
@@ -166,6 +175,7 @@ test('Distribution contains committed source only, never private profiles, depen
     fs.mkdirSync(path.join(code,'docs'));fs.writeFileSync(path.join(code,'docs/PROJECT_MEMORY.md'),'private operational history excluded');
     fs.writeFileSync(path.join(code,'docs/STORE_INSTALLATION_KIT.md'),'portable instructions');
     fs.writeFileSync(path.join(code,'docs/ACCESS_SMTP.md'),'portable SMTP setup without merchant credentials');
+    fs.writeFileSync(path.join(code,'docs/MERCHANT_DOMAIN.md'),'portable domain checks without private settings');
     fs.writeFileSync(path.join(code,'.gitignore'),'*.env\nnode_modules/\n');
     git(['add','.']); git(['commit','-m','fixture']);
     fs.writeFileSync(path.join(code,'private.env'),'SECRET=never-export');
@@ -176,6 +186,7 @@ test('Distribution contains committed source only, never private profiles, depen
     assert.match(listing,/boutique\/backend\/app.js/); assert.match(listing,/packages\/glob-compat\/package.json/);
     assert.match(listing,/docs\/STORE_INSTALLATION_KIT.md/);assert.doesNotMatch(listing,/PROJECT_MEMORY/);
     assert.match(listing,/docs\/ACCESS_SMTP.md/);
+    assert.match(listing,/docs\/MERCHANT_DOMAIN.md/);
     assert.doesNotMatch(listing,/private|node_modules|\.git\//);
     assert.throws(()=>bundle(output,code));
     fs.appendFileSync(path.join(code,'package.json'),'\n'); assert.throws(()=>bundle(path.join(dir,'dirty.tar.gz'),code));

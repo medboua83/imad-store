@@ -35,6 +35,7 @@ Définir destination, fréquence, rétention, contrôle de restauration et récu
 Joindre une grille datée, avec résultat et preuve pour chaque ligne :
 
 - installation neuve, domaine HTTPS, base/rôle/stockage séparés ;
+- preuve DNS/TLS datée selon le guide MERCHANT_DOMAIN, propriétaire du domaine et renouvellement du certificat identifiés ; identité réelle de la boutique relue dans le navigateur ;
 - nom, logos, couleurs et contacts propres au marchand ;
 - compte, MFA, récupération et permissions ;
 - portail opérateur séparé : refus hors domaine approuvé, autorisation nominative limitée, révocation et expiration effectives ; session expirée sans réaffichage de données ni répétition d’une intervention ;
