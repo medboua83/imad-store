@@ -1,6 +1,6 @@
 // Read-only isolated store API for SSR and browser regression tests. No external services.
 const { createServer } = require("node:http");
-const { defaultSiteContent, catalogSections, productColorKey } = require("../../packages/shared/dist");
+const { defaultSiteContent, defaultStoreBranding, catalogSections, productColorKey } = require("../../packages/shared/dist");
 const category = {
   id: "111111111111111111111111",
   slug: "mens-clogs",
@@ -80,8 +80,22 @@ const framedProducts = [
 ];
 const catalogueAttempts = new Map();
 let metaDomainVerification = null;
+let fixtureBranding;
+const fixtureBrands = {
+  imad: defaultStoreBranding,
+  atelier: { ...defaultStoreBranding, name: "Atelier Démonstration" },
+  dar: { ...defaultStoreBranding, name: "دار الأناقة", primaryColor: "#163c31", accentColor: "#f5dd95" },
+};
 createServer((req, res) => {
   res.setHeader("Content-Type", "application/json");
+  // Fixed fictitious identities for sequential SSR/browser tests. This server
+  // listens only on loopback and never loads a real database or credentials.
+  const brandKey = req.url?.match(/^\/__fixture\/brand\/(imad|atelier|dar)$/)?.[1];
+  if (brandKey && req.method === "POST") {
+    fixtureBranding = fixtureBrands[brandKey];
+    res.writeHead(204);
+    return res.end();
+  }
   // Disposable UI fixture state only; never included in the application server.
   if (req.url === "/__fixture/meta-domain" && req.method === "PUT") {
     let body = "";
@@ -104,7 +118,7 @@ createServer((req, res) => {
   const pathname = url.pathname;
   let data;
   if (pathname === "/api/settings")
-    data = { shippingCost: 45, freeShippingMin: 500, codEnabled: true, metaPixelEnabled: false, metaDomainVerification };
+    data = { shippingCost: 45, freeShippingMin: 500, codEnabled: true, metaPixelEnabled: false, metaDomainVerification, ...(fixtureBranding ? { branding: fixtureBranding } : {}) };
   else if (pathname === "/api/content") data = defaultSiteContent;
   else if (pathname === "/api/categories") data = [category, coatCategory, ...extraHomeCategories, {...category, id:"111111111111111111111112", slug:"empty-category", nameAr:"مجموعة فارغة", nameFr:"Collection vide", publishedCount:0}];
   else if (pathname === "/api/products") {

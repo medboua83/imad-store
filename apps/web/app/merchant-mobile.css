@@ -1,0 +1,71 @@
+/* Merchant identity must stay readable independently of the original artwork. */
+.admin-app .admin-sidebar .brand-text-logo {
+    font-size: 20px;
+    line-height: 1.2;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.admin-app .admin-sidebar > .brand-wordmark { min-width: 0; max-width: 100%; }
+.admin-app .admin-compact-button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+}
+.admin-app .order-status-filters { min-width: 0; }
+.admin-app .order-filter { min-width: 44px; min-height: 44px; }
+.admin-app .order-status-scroll-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-block: 10px 0;
+    color: var(--admin-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.admin-app .order-quick-filters:focus-visible {
+    outline: 2px solid var(--admin-green);
+    outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+    .admin-app .admin-sidebar { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (max-width: 767px) {
+    .admin-app .admin-orders-workspace .order-status-scroll-hint + .order-quick-filters {
+        margin-block-start: 4px;
+    }
+}
+/* Short landscape viewports keep all navigation, with a smaller brand/header. */
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+    .store-demo-notice {
+        font-size: 11px;
+        line-height: 1.35;
+        padding: 4px 12px;
+        gap: 2px 16px;
+    }
+    .store-demo-notice > div { flex: 1 1 300px; gap: 2px 6px; }
+    .store-shell .refined-header .nav-inner {
+        min-height: 56px;
+        padding: 6px 16px;
+        gap: 12px;
+    }
+    .store-shell .refined-header .brand-logo { width: 96px; }
+    .store-shell .refined-header .brand-custom-logo { width: 112px; height: 44px; }
+    .store-shell .refined-header .brand-text-logo { font-size: 18px; max-width: 132px; }
+    .store-shell .refined-header .desktop-navigation { gap: 14px; }
+    .store-shell .refined-header .nav-link { font-size: 14px; }
+    .store-shell .refined-header .announcement-bar {
+        min-height: 28px;
+        padding: 4px 16px;
+        font-size: 11px;
+    }
+    .admin-app .admin-sidebar { padding: 6px 16px; }
+    .admin-app .admin-sidebar .brand-logo { width: 84px; }
+    .admin-app .admin-sidebar .brand-custom-logo { width: 96px; height: 44px; }
+    .admin-app .admin-sidebar .brand-text-logo { font-size: 18px; max-width: 240px; }
+    .admin-app .admin-sidebar nav.is-open { margin-block-start: 8px; }
+    .admin-app .admin-topbar { min-height: 52px; padding: 4px 16px; gap: 8px; }
+    .admin-app .admin-main { padding-block-start: 12px; }
+    .admin-app .admin-page-heading { margin-block-end: 12px; }
+}

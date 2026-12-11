@@ -774,6 +774,7 @@ export const adminArabic: Record<string, string> = {
     "Fermer les détails": "إغلاق التفاصيل",
     "Fiche chargée": "تم تحميل الصفحة",
     "Filtrer par statut": "التصفية حسب الحالة",
+    "Faites défiler pour voir tous les statuts": "مرروا أفقياً لعرض جميع الحالات",
     "Frais de livraison (DH)": "رسوم التوصيل (درهم)",
     "Frais de retour à la charge de": "المسؤول عن رسوم الإرجاع",
     "Gestion des commandes": "إدارة الطلبات",

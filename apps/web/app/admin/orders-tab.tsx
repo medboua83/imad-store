@@ -9,6 +9,7 @@ import { initialOrderListFilters, type OrderListFilters } from "./order-list-con
 import { ArrowUpRight, ChevronLeft, ChevronRight, Package, RefreshCw, Search, X } from "lucide-react";
 import { type AdminOrder, type OrderCalendar, type OrderPeriodDays, getOrderCalendar, updateOrderStatus, trashOrders, syncOrderCarrierStatus, approveOrderCarrierDispatch, closeOrderCarrierIncident } from "@/lib/api";
 import { OrderCarrierStatus } from "./order-carrier-status";
+import { OrderStatusFilters } from "./order-status-filters";
 import { OrderTrash } from "./order-trash";
 import { OrderHistory } from "./order-history";
 import { useAdminPermission } from "./admin-access";
@@ -370,7 +371,7 @@ export function OrdersTab({
                 </div>
             </div>
             </details>
-            <div className="order-quick-filters" aria-label={t("Filtrer par statut")}>
+            <OrderStatusFilters>
                 {[["ALL", "Toutes"], ...Object.entries(statusLabels)].map(([key, label]) => (
                     <button
                         key={key}
@@ -386,7 +387,7 @@ export function OrdersTab({
                         </span>
                     </button>
                 ))}
-            </div>
+            </OrderStatusFilters>
             <div className="order-tools">
                 <details className="order-extra-filters">
                     <summary>
