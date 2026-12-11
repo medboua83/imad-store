@@ -82,6 +82,8 @@ Le profil neuf écoute sur `127.0.0.1` derrière le reverse proxy HTTPS de l'hé
 
 ## Personnaliser et réceptionner
 
+Préparer le domaine avec le [guide DNS/HTTPS du marchand](MERCHANT_DOMAIN.md). Après la bascule autorisée, `npm run store:domain -- https://boutique.example IPV4_ATTENDUE` vérifie en lecture seule DNS, certificat et réponse `/health`, sans profil privé ni modification du DNS. Ce contrôle ne remplace pas la vérification de l’identité de la boutique dans le navigateur ni les essais de réception des e-mails.
+
 Ouvrir **Bien démarrer** dans le dashboard pour suivre le [parcours de prise en main](MERCHANT_ONBOARDING.md), puis revenir au bilan après chaque configuration. Le catalogue doit contenir un premier produit public avec photo et un produit public à prix positif avec une variante en stock. Les brouillons et les anciens produits de démonstration exclus du catalogue ne valident pas ces points.
 
 Dans Paramètres → Identité de la boutique, compléter les logos, couleurs et coordonnées. Le nom du profil est utilisé avant la première personnalisation. Compléter les règles de livraison et retour, les textes commerciaux et la confidentialité. Le bilan « Préparation de la boutique » ne valide pas ces textes à la place du marchand et ne prouve pas la réception SMTP.
