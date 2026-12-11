@@ -1,0 +1,12 @@
+# OnUnitInactiveSec avoids overlapping dispatches; queue claims provide a second guard.
+[Unit]
+Description=Check isolated access mail queue
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+Unit=imad-demo-mail-dispatch.service
+
+[Install]
+WantedBy=timers.target

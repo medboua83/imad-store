@@ -1,0 +1,14 @@
+# Root dispatcher only; the child drops privileges before reading the mail queue.
+# Adapt the two paths for the isolated merchant, never a production profile.
+[Unit]
+Description=Dispatch isolated access e-mails
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /srv/imad-demo-mail/current/scripts/dispatch-access-mail.py /etc/imad-demo-mail/dispatch.json
+TimeoutStartSec=120
+UMask=0077
+StandardOutput=journal
+StandardError=journal

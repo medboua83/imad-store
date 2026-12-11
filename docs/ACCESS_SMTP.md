@@ -13,3 +13,5 @@ Pour Mailu, créer la boîte, enregistrer son secret uniquement dans le formulai
 Avant activation, conserver une sauvegarde privée de la configuration Gmail chiffrée pour retour arrière. Ne pas remplacer l’envoi fonctionnel avant validation de l’identité et d’un envoi de test. Tester les invitations et réinitialisations sur un compte de recette explicitement autorisé ; ne pas réinitialiser les mots de passe réels pour une simple recette. Vérifier réception, dossier spam et en-têtes d’authentification. Ne pas publier les liens secrets ni les journaux de données personnelles.
 
 Les routes et noms internes `/team/gmail` restent compatibles ; l’interface présente désormais E-mails SMTP.
+
+Si le service web est volontairement limité au réseau local, ne pas lever ce blocage pour tester Gmail. Un [service d’envoi séparé](ACCESS_MAIL_WORKER.md) peut traiter la même file, avec son propre compte système et ses droits SQL limités. Sa réception et son activation doivent être vérifiées séparément ; un SMTP enregistré seul ne prouve pas que ce service fonctionne.

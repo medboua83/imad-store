@@ -20,7 +20,7 @@
     "store:create": "node scripts/create-company-store.cjs",
     "store:admin": "node --import tsx backend/scripts/provision-company-admin.ts",
     "store:run": "node scripts/run-company-store.cjs",
-    "test:installer": "node --test tests/store-installer.test.cjs tests/operator-profile.test.cjs tests/store-domain.test.cjs",
+    "test:installer": "node --test tests/store-installer.test.cjs tests/operator-profile.test.cjs tests/store-domain.test.cjs tests/access-mail-service.test.cjs",
     "store:domain": "node scripts/check-store-domain.cjs",
     "test:delivery": "npm --prefix packages/shared run build && npm --prefix backend run prisma:generate && node scripts/test-client-delivery.cjs",
     "store:bundle": "node scripts/bundle-company-store.cjs",
@@ -28,7 +28,7 @@
     "operator:run": "node scripts/run-operator.cjs",
     "operator:build": "npm --prefix packages/shared run build && npm --prefix backend run prisma:generate && npm --prefix backend run build",
     "test:ui": "playwright test",
-    "test:security": "node --test tests/security-dependencies.test.cjs tests/web-security.test.cjs && python3 -m unittest discover -s tests -p test_backup_verifier.py && python3 -m unittest discover -s tests -p test_offsite_recovery.py && python3 -m unittest discover -s tests -p test_cutout_worker.py",
+    "test:security": "node --test tests/security-dependencies.test.cjs tests/web-security.test.cjs && python3 -m unittest discover -s tests -p test_backup_verifier.py && python3 -m unittest discover -s tests -p test_offsite_recovery.py && python3 -m unittest discover -s tests -p test_cutout_worker.py && python3 -m unittest discover -s tests -p test_access_mail_dispatcher.py",
     "test:storefront": "node --import tsx --test tests/cart-recovery.test.ts tests/store-display.test.ts tests/hero-orbit.test.ts tests/hero-collection.test.ts tests/hero-couture.test.ts",
     "build:images:native": "node scripts/build-native-images.cjs",
     "icons:build": "node scripts/generate-brand-icons.cjs"
