@@ -53,3 +53,11 @@ Le passage manuel au statut livré valide le parcours administratif de simulatio
 Tester le parcours français/arabe à 320, 390, 768 et 1440 pixels, navigation clavier, lecture périmée, réponse incomplète, rôle limité et absence d’écriture réseau. Sur une base PostgreSQL fictive, vérifier les produits brouillon/sans photo/archivés/de démonstration, le prix nul, la rupture, les droits applicatifs et l’absence de modification des commandes, stocks et connexions pendant les lectures. Une émulation en navigateur ne remplace pas un essai physique sur les appareils convenus avec le marchand.
 
 Le code livré ne signifie pas que le parcours est déjà publié sur le domaine du marchand. La remise finale doit identifier la révision activée, les tests réels effectués et les réserves encore ouvertes.
+
+## Préparer les coordonnées, délais et textes d’une démo
+
+Une boutique neuve n’a pas de photo de campagne : le champ vide est volontaire et ne doit pas empêcher l’enregistrement du contenu. Cela ne rend facultatives ni les photos des bannières ni celles requises pour publier un produit. Préparer les textes dans **Contenu du site → Enregistrer le brouillon** ; les relire dans l’aperçu avant toute publication. Un brouillon non validé ne doit pas rendre le contrôle commercial satisfait.
+
+Pour la seule démonstration, utiliser des coordonnées identifiées comme fictives, une adresse d’exemple non joignable et un scénario explicite de livraison/retour. Ces réglages démontrent la personnalisation ; ils ne prouvent pas les coordonnées ou engagements d’un futur marchand. Conserver l’identité, le SMTP, le catalogue et les commandes de production hors de ces essais. Les montants déjà présents ne changent pas quand seuls les délais sont renseignés.
+
+Avant une remise commerciale, le marchand remplace les exemples par ses coordonnées, valide les délais et ses trois textes, puis confirme lui-même leur exactitude. Ne pas cocher cette validation à sa place pour obtenir neuf contrôles satisfaits. La réception réelle des e-mails, la restauration hors serveur et les essais sur appareil restent des preuves distinctes.

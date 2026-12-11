@@ -11,7 +11,8 @@ const contentSchema = z
     .object({
         heroTitle: z.string().trim().min(1).max(160),
         heroSubtitle: text,
-        heroImage: z.string().refine(isPublishableImage),
+        // A fresh merchant has no campaign photograph; product and banner images stay required.
+        heroImage: z.union([z.literal(""), z.string().refine(isPublishableImage)]),
         heroProductMode: z.enum(["auto", "manual"]).optional(),
         heroLayout: z.enum(["collection", "couture"]).optional(),
         heroProductVisuals: z.array(z.object({

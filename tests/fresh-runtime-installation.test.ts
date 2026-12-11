@@ -105,6 +105,40 @@ test('Fresh application role serves public health and private readiness without 
     await privateRequest('put', '/api/integrations/deskcomm').send({ enabled: true }).expect(409);
 });
 
+test('A fresh merchant can save an unreviewed draft without a campaign photo, while publication and image guards remain enforced', async () => {
+    const original = (await privateRequest('get', '/api/content/admin').expect(200)).body.data;
+    assert.equal(original.draft.heroImage, '');
+    const before = await commerce();
+    const draft = { ...original.draft, businessAddress: 'Adresse fictive de recette', deliveryText: 'Scénario fictif à relire', returnsText: 'Retour fictif à relire', privacyText: 'Données fictives seulement', policiesVerified: false };
+    await privateRequest('post', '/api/content/draft').send({ expectedRevision: original.revision, content: draft }).expect(200);
+    const saved = (await privateRequest('get', '/api/content/admin').expect(200)).body.data;
+    assert.equal(saved.revision, original.revision + 1);
+    assert.deepEqual(saved.draft, draft);
+    assert.deepEqual(saved.published, original.published);
+    assert.deepEqual((await request(app).get('/api/content').expect(200)).body.data, original.published);
+    await privateRequest('post', '/api/content/publish').send({ expectedRevision: saved.revision }).expect(400);
+    assert.equal((await privateRequest('get', '/api/settings/readiness').expect(200)).body.data.checks.find((c:any) => c.id === 'policies').ready, false);
+    for (const heroImage of ['javascript:alert(1)', '//external.invalid/photo.webp', '/uploads/../private.webp', 'https://external.invalid/photo.webp']) {
+        await privateRequest('post', '/api/content/draft').send({ expectedRevision: saved.revision, content: { ...draft, heroImage } }).expect(400);
+    }
+    await privateRequest('post', '/api/content/draft').send({ expectedRevision: saved.revision, content: { ...draft, banners: [{ title: 'Fixture', href: '/shop', image: '' }] } }).expect(400);
+    assert.deepEqual((await privateRequest('get', '/api/content/admin').expect(200)).body.data, saved);
+    assert.equal(await commerce(), before);
+});
+
+test('A campaign-free welcome page can be published and rolled back without supplying inherited artwork', async () => {
+    const original = (await privateRequest('get', '/api/content/admin').expect(200)).body.data;
+    const content = { ...original.published, heroImage: '', heroTitle: 'Bienvenue dans notre boutique' };
+    const before = await commerce();
+    await privateRequest('post', '/api/content/draft').send({ expectedRevision: original.revision, content }).expect(200);
+    await privateRequest('post', '/api/content/publish').send({ expectedRevision: original.revision + 1 }).expect(200);
+    const published = (await request(app).get('/api/content').expect(200)).body.data;
+    assert.equal(published.heroImage, ''); assert.equal(published.heroTitle, content.heroTitle);
+    await privateRequest('post', '/api/content/rollback').send({ expectedRevision: original.revision + 2 }).expect(200);
+    assert.deepEqual((await request(app).get('/api/content').expect(200)).body.data, original.published);
+    assert.equal(await commerce(), before);
+});
+
 test('Runtime grants cover migrated application tables and keep migrations, schema and immutable ledgers protected', async () => {
     const tables = await p.$queryRaw`SELECT tablename,has_table_privilege(current_user,quote_ident(schemaname)||'.'||quote_ident(tablename),'SELECT') AS readable,has_table_privilege(current_user,quote_ident(schemaname)||'.'||quote_ident(tablename),'TRUNCATE') AS truncatable FROM pg_tables WHERE schemaname='public'`;
     assert(tables.length >= 30);
