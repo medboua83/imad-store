@@ -190,7 +190,7 @@ export function Navbar({ whatsappUrl }: { whatsappUrl?: string }) {
                     <div className="store-menu-top">
                         <div>
                             <p className="menu-eyebrow" dir="ltr">
-                                THE IMAD EDIT
+                                {brand.name}
                             </p>
                             <h2 id="menu-title">اختاروا ما يشبهكم.</h2>
                         </div>

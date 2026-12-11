@@ -142,7 +142,7 @@ export default async function ShopPage({
             ) : (
                 <div className="shop-intro">
                     <div>
-                        <p className="eyebrow">{brand.name === "IMAD Mode" ? "THE IMAD EDIT" : brand.name}</p>
+                        <p className="eyebrow">{brand.name}</p>
                         <h1>{section?.nameAr || "اكتشفوا ما يشبهكم."}</h1>
                         <p>قطع تختارونها بطريقتكم. تصفحوا، قارنوا التفاصيل واختاروا ما يناسبكم.</p>
                     </div>

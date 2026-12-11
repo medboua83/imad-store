@@ -1250,8 +1250,8 @@
         margin-inline-end: 3px;
     }
     .admin-icon-button {
-        min-width: 40px;
-        min-height: 40px;
+        min-width: 44px;
+        min-height: 44px;
     }
     .admin-page-heading {
         gap: 16px;
@@ -1869,7 +1869,7 @@
 .admin-app[lang="ar"] h3, .admin-app[lang="ar"] h4 { font-family: "Tajawal", "DM Sans", sans-serif; letter-spacing: normal; }
 .admin-language-select { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .admin-language-select label { font-size: 11px; white-space: nowrap; }
-.admin-app .admin-language-select select { width: auto; min-height: 40px; padding: 6px 10px; font-size: 13px; }
+.admin-app .admin-language-select select { width: auto; min-height: 44px; padding: 6px 10px; font-size: 13px; }
 .admin-auth-main { position: relative; }
 .admin-auth-main > .admin-language-select { position: absolute; inset-block-start: 16px; inset-inline-end: 20px; }
 .admin-app[dir="rtl"] input[type="email"], .admin-app[dir="rtl"] input[type="url"],
