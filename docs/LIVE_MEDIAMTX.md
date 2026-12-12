@@ -99,3 +99,11 @@ Le serveur web ne reçoit pas le droit de lire `/etc/imad-mediamtx` et ne lance 
 ### Affichage vertical
 
 Pour MediaMTX, le lecteur occupe toute la zone vidéo. Le cadrage entier 9:16 est conservé et le même flux alimente un fond flouté qui remplit les bandes, sans seconde connexion réseau. Le bouton « Remplir » recadre volontairement l’image ; « Voir en entier » rétablit le cadrage original sans reconnecter le direct. La pause et la fin arrêtent aussi le fond. Une source YouTube externe n’est jamais inspectée ou modifiée par cette adaptation.
+
+## Lectures en direct
+
+Pour chaque boutique, définir `IMAD_LIVE_MEDIAMTX_API_PORT` dans son profil serveur avec le port de contrôle local de son instance MediaMTX. Par exemple, utiliser `9997` si le service de cette boutique écoute sur `127.0.0.1:9997`. Conserver l’API sur la boucle locale, sans accès public. Ne pas renseigner le port vidéo WebRTC. Vérifier que le chemin configuré correspond au flux du marchand.
+
+Lors d’une session Live Shopping MediaMTX en direct, la régie et la page publique affichent le nombre de connexions de lecture établies ayant reçu des paquets du serveur. Le compteur inclut les lecteurs directs et les aperçus connectés au même flux. Il exclut la source OBS et les connexions en cours de négociation. Une personne peut ouvrir plusieurs lecteurs. Une vidéo en pause peut rester connectée. Le chiffre ne prouve pas que les images sont fluides.
+
+La lecture du serveur est mutualisée pendant deux secondes. La requête demande au maximum 1 000 sessions WebRTC par instance, émetteurs compris. Une réponse partielle est traitée comme indisponible pour éviter de sous-estimer l’audience. Les pages visibles se mettent à jour en quelques secondes. Sans diffusion connectée, le compteur vaut zéro. Si les mesures sont indisponibles ou incomplètes, la régie affiche « — » et le badge public disparaît. Seul le total est transmis. Les pages actives avec consentement restent un indicateur distinct dans la régie. Aucun comptage YouTube ou Instagram n’est déduit de cette mesure.

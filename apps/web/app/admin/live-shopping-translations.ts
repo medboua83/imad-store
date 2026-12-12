@@ -1,4 +1,6 @@
 export const liveShoppingArabic: Record<string, string> = {
+  "Lectures en direct": "اتصالات المشاهدة الآن",
+  "Un même spectateur peut ouvrir plusieurs lecteurs.": "يمكن للمشاهد نفسه فتح البث أكثر من مرة.",
   "Dans OBS : service WHIP, adresse et clé dans le panneau Connexion OBS ci-dessus.":
     "في OBS، اختاروا WHIP واستعملوا العنوان والمفتاح من لوحة ربط OBS أعلاه.",
   "Le direct vidéo et la playlist se commandent séparément.":

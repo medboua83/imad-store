@@ -59,6 +59,7 @@ async function fixture(context: BrowserContext, admin = false) {
     videoProvider: "YOUTUBE" as "YOUTUBE" | "MEDIAMTX",
     mediaPlayerUrl: null as string | null,
     mediaEnabled: false,
+    videoViewers: null as number | null,
     keyVersion: "1".repeat(64),
     keyCalls: [] as { action: string; body: Record<string, unknown> }[],
     orderWrites: [] as Record<string, unknown>[],
@@ -80,6 +81,7 @@ async function fixture(context: BrowserContext, admin = false) {
     videoId: "abc123XYZ_0",
     videoProvider: state.videoProvider,
     mediaPlayerUrl: state.mediaPlayerUrl,
+    videoViewers: state.videoViewers,
     scheduledAt: null,
     startedAt: "2026-12-12T10:00:00Z",
     endedAt: null,
@@ -603,6 +605,7 @@ for (const size of [
     const state = await fixture(context);
     state.videoProvider = "MEDIAMTX";
     state.mediaPlayerUrl = "/media-live/webrtc/fixture-store";
+    state.videoViewers = 0;
     let playerReads = 0;
     await context.route("**/media-live/webrtc/**", (route) => {
       playerReads++;
@@ -613,6 +616,7 @@ for (const size of [
     });
     await page.goto(`/live?session=${id}`);
     await expect(page.locator(".live-product h2")).toHaveText(a.nameAr);
+    await expect(page.locator(".live-viewers bdi")).toHaveText("0");
     expect(playerReads).toBe(0);
     await page.getByRole("button", { name: "تشغيل الفيديو", exact: true }).click();
     await expect(page.locator(".live-video iframe")).toHaveAttribute(
@@ -646,7 +650,10 @@ for (const size of [
     await expect(page.frameLocator("iframe").locator("#video")).toHaveCSS("object-fit", "contain");
     state.index = 1;
     state.revision++;
+    state.videoViewers = 12;
     await expect(page.locator(".live-product h2")).toHaveText(b.nameAr);
+    await expect(page.locator(".live-viewers bdi")).toHaveText("12");
+    await expect(page.locator(".live-viewers")).toBeInViewport();
     expect(playerReads).toBe(1);
     expect(state.external).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -655,6 +662,7 @@ for (const size of [
     state.status = "ENDED";
     state.revision++;
     await expect(page.locator(".live-video iframe")).toHaveCount(0);
+    await expect(page.locator(".live-viewers")).toHaveCount(0);
     expect(state.orderWrites).toHaveLength(0);
   });
 }
@@ -773,3 +781,42 @@ for (const size of [
     await page.screenshot({ path: info.outputPath("video-key-panel.png"), fullPage: true });
   });
 }
+
+test("Audience counts match in the control room and public live and disappear on a failed reading", async ({
+  page,
+  context,
+}, info) => {
+  const state = await fixture(context, true);
+  state.mediaEnabled = true;
+  state.videoProvider = "MEDIAMTX";
+  state.mediaPlayerUrl = "/media-live/webrtc/fixture-store";
+  state.videoViewers = 3;
+  const viewer = await context.newPage();
+  await viewer.setViewportSize({ width: 320, height: 568 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await Promise.all([page.goto("/admin?tab=live"), viewer.goto("/live")]);
+  const badge = viewer.locator(".live-viewers bdi"),
+    dashboard = page.locator(".admin-live-viewers bdi");
+  await expect(badge).toHaveText("3");
+  await expect(dashboard).toHaveText("3");
+  await expect(dashboard).toBeInViewport();
+  await expect(badge).toBeInViewport();
+  expect(state.presence).toBe(0);
+  for (const tab of [viewer, page])
+    expect(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await viewer.screenshot({ path: info.outputPath("live-mobile.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(dashboard).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("regie.png") });
+  state.videoViewers = 0;
+  await expect(badge).toHaveText("0");
+  await expect(dashboard).toHaveText("0");
+  state.videoViewers = null;
+  await expect(badge).toHaveCount(0);
+  await expect(dashboard).toHaveText("—");
+  state.videoViewers = 8;
+  state.videoProvider = "YOUTUBE";
+  await expect(dashboard).toHaveCount(0);
+  await expect(badge).toHaveCount(0);
+  expect(state.orderWrites).toHaveLength(0);
+});

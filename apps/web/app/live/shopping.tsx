@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import {
+  Eye,
   ShieldCheck,
   Scan,
   Radio,
@@ -362,6 +363,21 @@ export default function LiveShopping() {
                       ? "انتهى البث"
                       : "موعد البث"}
                 </span>
+                {live.status === "LIVE" &&
+                  live.videoProvider === "MEDIAMTX" &&
+                  !failed &&
+                  typeof live.videoViewers === "number" &&
+                  Number.isSafeInteger(live.videoViewers) &&
+                  live.videoViewers >= 0 && (
+                    <span
+                      className="live-viewers"
+                      title="عدد اتصالات المشاهدة، وقد يشاهد الشخص نفسه من أكثر من جهاز"
+                    >
+                      <Eye size={16} aria-hidden="true" />
+                      <span className="sr-only">اتصالات المشاهدة الآن </span>
+                      <bdi dir="ltr">{live.videoViewers}</bdi>
+                    </span>
+                  )}
                 {live.status !== "LIVE" && live.scheduledAt && (
                   <span className="live-sync-label">
                     {new Date(live.scheduledAt).toLocaleString("ar-MA", {

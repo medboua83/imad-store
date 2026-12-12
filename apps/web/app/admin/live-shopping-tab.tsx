@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { ArrowDown, ArrowUp, Copy, ExternalLink, Play, Radio, Square, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, ExternalLink, Eye, Play, Radio, Square, X } from "lucide-react";
 import { getAdminCataloguePage, type Product } from "@/lib/api";
 import { ProductPhoto } from "@/components/store/ProductPhoto";
 import {
@@ -157,7 +157,9 @@ export default function LiveShoppingTab() {
       price: known[id]?.price ?? label?.price,
     };
   };
-  const inProgress = sessions.some((s) => s.status === "LIVE");
+  const currentLive = sessions.find((s) => s.status === "LIVE");
+  const inProgress = !!currentLive;
+  const viewers = currentLive?.videoViewers;
   const orderedSessions = [...sessions].sort(
     (a, b) => Number(b.status === "LIVE") - Number(a.status === "LIVE"),
   );
@@ -396,6 +398,23 @@ export default function LiveShoppingTab() {
             {t("Voir la page live")}
           </a>
         </div>
+        {currentLive?.videoProvider === "MEDIAMTX" && (
+          <div className="admin-live-viewers">
+            <Eye size={22} aria-hidden="true" />
+            <div>
+              <strong>{t("Lectures en direct")}</strong>
+              <small>{t("Un même spectateur peut ouvrir plusieurs lecteurs.")}</small>
+            </div>
+            <bdi dir="ltr">
+              {!failed &&
+              typeof viewers === "number" &&
+              Number.isSafeInteger(viewers) &&
+              viewers >= 0
+                ? viewers
+                : "—"}
+            </bdi>
+          </div>
+        )}
         <p className="admin-live-help">
           {t(
             "Le produit s’actualise en quelques secondes chez les spectateurs. Une commande déjà commencée conserve son produit pendant 20 minutes. Les prix et le stock sont revérifiés à la confirmation.",

@@ -525,6 +525,54 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
     assert.equal(viewed.mediaPlayerUrl, "/media-live/webrtc/fixture-store");
     assert.equal(viewed.videoId, null);
     assert.equal(viewed.whipUrl, undefined);
+    assert.equal(viewed.videoViewers, null);
+    let calls = 0;
+    const peer = {
+      path: "fixture-store",
+      state: "read",
+      peerConnectionEstablished: true,
+      outboundRTPPackets: 50,
+      remoteAddr: "hidden-remote",
+    };
+    const peers = [
+      { ...peer, state: "publish", outboundRTPPackets: 0 },
+      ...Array(150).fill(peer),
+      { ...peer, path: "different-shop" },
+      { ...peer, peerConnectionEstablished: false },
+      { ...peer, outboundRTPPackets: 0 },
+    ];
+    const denyExternal = globalThis.fetch;
+    try {
+      process.env.IMAD_LIVE_MEDIAMTX_API_PORT = "29971";
+      globalThis.fetch = (async (url, options) => {
+        if (url !== "http://127.0.0.1:29971/v3/webrtcsessions/list?itemsPerPage=1000")
+          return denyExternal(url, options);
+        calls++;
+        return Response.json({ itemCount: peers.length, items: peers });
+      }) as typeof fetch;
+      const [activeData, byId, adminData] = await Promise.all([
+        request(app).get("/api/live/active").expect(200),
+        request(app)
+          .get("/api/live/" + created.id)
+          .expect(200),
+        request(app).get("/api/live/sessions").set(auth(editor)).expect(200),
+      ]);
+      for (const row of [
+        activeData.body.data,
+        byId.body.data,
+        adminData.body.data.find((x: any) => x.id === created.id),
+      ]) {
+        assert.equal(row.videoViewers, 150);
+        assert.doesNotMatch(
+          JSON.stringify(row),
+          /hidden-remote|outboundRTPPackets|127[.]0[.]0[.]1/,
+        );
+      }
+      assert.equal(calls, 1);
+    } finally {
+      delete process.env.IMAD_LIVE_MEDIAMTX_API_PORT;
+      globalThis.fetch = denyExternal;
+    }
     await request(app)
       .post(`/api/live/sessions/${created.id}/action`)
       .set(auth(editor))

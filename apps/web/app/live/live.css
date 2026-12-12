@@ -180,6 +180,17 @@
   background: #211c16ad;
   backdrop-filter: blur(16px);
 }
+.live-stage-bar > .live-viewers {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff9ef;
+  gap: 6px;
+  background: #211c16d9;
+}
+.live-viewers svg {
+  color: #edcf91;
+}
 .live-stage-bar > span:empty {
   display: none;
 }
