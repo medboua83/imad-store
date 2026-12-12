@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import {
+  ShieldCheck,
+  Scan,
   Radio,
   Play,
   ShoppingBag,
@@ -30,11 +33,13 @@ import "./live.css";
 
 // Remains mounted as the regie changes products; starting the external player requires a click.
 function LiveVideo({
+  fitSlot,
   videoId,
   status,
   provider,
   mediaPlayerUrl,
 }: {
+  fitSlot: HTMLDivElement | null;
   videoId: string | null;
   status: string;
   provider?: string;
@@ -128,16 +133,24 @@ function LiveVideo({
           )}
         </div>
       )}
-      {ownPlayer && allowed && playable && (
-        <button
-          type="button"
-          className="live-fit"
-          aria-pressed={fill}
-          onClick={() => setFill((value) => !value)}
-        >
-          {fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
-        </button>
-      )}
+      {ownPlayer &&
+        allowed &&
+        playable &&
+        fitSlot &&
+        createPortal(
+          <button
+            type="button"
+            className="live-fit"
+            aria-label={fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
+            title={fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
+            aria-pressed={fill}
+            onClick={() => setFill((value) => !value)}
+          >
+            <Scan size={19} aria-hidden="true" />
+            <span>{fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}</span>
+          </button>,
+          fitSlot,
+        )}
     </div>
   );
 }
@@ -150,6 +163,7 @@ export default function LiveShopping() {
   const [pin, setPin] = useState<LivePin | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [fitSlot, setFitSlot] = useState<HTMLDivElement | null>(null);
   const pinLock = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -262,30 +276,57 @@ export default function LiveShopping() {
   return (
     <div ref={root} className="live-page" data-ordering={!!pin || undefined}>
       <header className="live-heading">
-        <Link href="/shop" className="live-back" aria-label="المتجر">
-          <ArrowRight size={18} aria-hidden="true" />
-          <span>المتجر</span>
-        </Link>
+        <div className="live-tools">
+          <Link href="/shop" className="live-back" aria-label="المتجر">
+            <ArrowRight size={18} aria-hidden="true" />
+            <span>المتجر</span>
+          </Link>
+          {live && (
+            <details className="live-video-options">
+              <summary aria-label="المشاهدة والخصوصية" title="المشاهدة والخصوصية">
+                <ShieldCheck size={19} aria-hidden="true" />
+                <span>المشاهدة والخصوصية</span>
+              </summary>
+              <div className="live-privacy-panel">
+                <p className="live-video-help">
+                  الصوت والتشغيل تحت تحكمكم. يتحدّث المنتج تلقائياً دون إعادة تشغيل الفيديو.
+                </p>
+                <label className="live-video-help live-counting">
+                  <input
+                    type="checkbox"
+                    checked={counting}
+                    onChange={(e) => setCounting(e.target.checked)}
+                  />
+                  أوافق على إحصاء وجود هذه الصفحة مؤقتاً، دون اسمي أو رقم هاتفي. تُحترم خاصية عدم
+                  التتبع.
+                </label>
+              </div>
+            </details>
+          )}
+        </div>
         <div className="live-heading-identity">
           <span className="live-eyebrow">
             <Radio size={16} aria-hidden="true" /> <BrandName />
           </span>
           <h1>{live?.title ?? "التسوق المباشر"}</h1>
         </div>
-        <button
-          type="button"
-          className="live-fullscreen"
-          aria-pressed={fullscreen}
-          onClick={() => void toggleFullscreen()}
-          aria-label={fullscreen ? "الخروج من ملء الشاشة" : "عرض بملء الشاشة"}
-        >
-          {fullscreen ? (
-            <Minimize2 size={20} aria-hidden="true" />
-          ) : (
-            <Maximize2 size={20} aria-hidden="true" />
-          )}
-          <span>{fullscreen ? "تصغير" : "ملء الشاشة"}</span>
-        </button>
+        <div className="live-tools">
+          <div className="live-fit-slot" ref={setFitSlot} />
+          <button
+            type="button"
+            className="live-fullscreen"
+            aria-pressed={fullscreen}
+            onClick={() => void toggleFullscreen()}
+            aria-label={fullscreen ? "الخروج من ملء الشاشة" : "عرض بملء الشاشة"}
+          >
+            {fullscreen ? (
+              <Minimize2 size={20} aria-hidden="true" />
+            ) : (
+              <Maximize2 size={20} aria-hidden="true" />
+            )}
+            <span>{fullscreen ? "تصغير" : "ملء الشاشة"}</span>
+          </button>
+        </div>
       </header>
       {fullscreenMessage && (
         <p className="live-notice" role="status">
@@ -331,6 +372,7 @@ export default function LiveShopping() {
               </div>
               <div className="live-canvas">
                 <LiveVideo
+                  fitSlot={fitSlot}
                   key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}`}
                   videoId={live.videoId}
                   status={live.status}
@@ -338,21 +380,6 @@ export default function LiveShopping() {
                   mediaPlayerUrl={live.mediaPlayerUrl}
                 />
               </div>
-              <details className="live-video-options">
-                <summary>المشاهدة والخصوصية</summary>
-                <p className="live-video-help">
-                  الصوت والتشغيل تحت تحكمكم. يتحدّث المنتج تلقائياً دون إعادة تشغيل الفيديو.
-                </p>
-                <label className="live-video-help live-counting">
-                  <input
-                    type="checkbox"
-                    checked={counting}
-                    onChange={(e) => setCounting(e.target.checked)}
-                  />
-                  أوافق على إحصاء وجود هذه الصفحة مؤقتاً، دون اسمي أو رقم هاتفي. تُحترم خاصية عدم
-                  التتبع.
-                </label>
-              </details>
             </section>
             <div className="live-sidebar">
               <aside className="live-product" aria-label="المنتج المعروض" inert={!!pin}>

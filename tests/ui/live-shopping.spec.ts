@@ -628,6 +628,12 @@ for (const size of [
     // Leave native controls accessible, including at the sides of the blurred stream.
     const privacy = (await page.locator(".live-video-options").boundingBox())!;
     expect(privacy.y + privacy.height).toBeLessThanOrEqual(player.y + player.height - 64);
+    const fit = (await page.locator(".live-fit").boundingBox())!;
+    expect(fit.y + fit.height).toBeLessThanOrEqual(player.y + 1);
+    await expect(page.locator(".live-fit")).toBeInViewport();
+    await page.locator(".live-video-options summary").click();
+    await expect(page.locator(".live-counting input")).toBeInViewport();
+    await page.locator(".live-video-options summary").click();
     const card = (await page.locator(".live-product").boundingBox())!;
     expect(card.x + card.width <= player.x + 1 || card.y >= player.y + player.height - 1).toBe(
       true,
@@ -705,7 +711,8 @@ for (const size of [
     await page.goto("/admin?tab=live");
     const panel = page.getByRole("region", { name: "Connexion OBS et clé de diffusion" });
     const input = panel.getByLabel("Clé privée OBS", { exact: true });
-    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeDisabled();
     expect(state.keyCalls).toHaveLength(0);
     await panel.getByRole("button", { name: "Afficher la clé", exact: true }).click();
     const dialog = page.getByRole("dialog");
@@ -717,8 +724,32 @@ for (const size of [
     await dialog.getByRole("button", { name: "Vérifier et afficher", exact: true }).click();
     await expect(input).toHaveValue("fixture-store:" + "a".repeat(64));
     await expect(dialog).not.toBeVisible();
+    // Never write to the machine clipboard, including when simulating a denied permission.
+    await page.evaluate((deny) => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            if (deny) throw new DOMException("Denied", "NotAllowedError");
+            if (text !== "fixture-store:" + "a".repeat(64)) throw new Error("Incorrect token");
+          },
+        },
+      });
+    }, size.width === 390);
+    await panel.getByRole("button", { name: "Copier la clé", exact: true }).click();
+    if (size.width === 390) {
+      await expect(panel).toContainText("Texte sélectionné");
+      await expect(input).toBeFocused();
+      expect(
+        await input.evaluate(
+          (el: HTMLInputElement) => el.selectionStart === 0 && el.selectionEnd === el.value.length,
+        ),
+      ).toBe(true);
+    } else {
+      await expect(panel).toContainText("Copié dans le presse-papiers.");
+    }
     await panel.getByRole("button", { name: "Masquer", exact: true }).click();
-    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeDisabled();
     await panel.getByRole("button", { name: "Régénérer la clé", exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("L’ancienne clé cessera de fonctionner immédiatement.");
@@ -730,7 +761,8 @@ for (const size of [
     await dialog.getByRole("button", { name: "Confirmer la régénération", exact: true }).click();
     await expect(dialog).not.toBeVisible();
     await expect(panel).toContainText("Nouvelle clé créée.");
-    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeDisabled();
     expect(state.keyCalls.map((x) => x.action)).toEqual(["reveal", "rotate"]);
     expect(state.keyCalls[1].body).toMatchObject({
       confirm: true,

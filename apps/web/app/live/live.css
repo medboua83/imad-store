@@ -42,7 +42,9 @@
 .live-heading {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr minmax(0, 2fr) 1fr;
+  grid-template-columns: 1fr minmax(0, 1fr) 1fr;
+  position: relative;
+  z-index: 8;
   gap: 16px;
   align-items: center;
   min-height: 76px;
@@ -83,6 +85,8 @@
 .live-heading .live-eyebrow svg {
   color: var(--live-gold);
 }
+.live-video-options summary,
+.live-fit,
 .live-back,
 .live-fullscreen {
   width: fit-content;
@@ -102,9 +106,23 @@
   text-decoration: none;
   transition: background 0.16s;
 }
-.live-fullscreen {
+.live-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-tools:last-child {
   justify-self: end;
 }
+.live-fit-slot:empty {
+  display: none;
+}
+.live-fit[aria-pressed="true"] {
+  color: var(--live-gold);
+  border-color: currentColor;
+}
+.live-video-options summary:hover,
+.live-fit:hover,
 .live-back:hover,
 .live-fullscreen:hover {
   background: #ffffff16;
@@ -142,7 +160,7 @@
 .live-stage-bar {
   position: absolute;
   top: 20px;
-  inset-inline: 28px calc(var(--live-rail) + 28px);
+  inset-inline: calc(var(--live-edge) + 16px) calc(var(--live-edge) + var(--live-rail) + 16px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -240,27 +258,24 @@
   border-radius: 999px;
   padding-inline: 24px;
 }
-.live-video-options {
-  position: absolute;
-  bottom: 12px;
-  inset-inline-start: 28px;
-  z-index: 5;
-  max-width: min(360px, calc(100% - 32px));
-  max-height: min(55%, 250px);
-  overflow: auto;
-  border: 1px solid #fff8e52b;
-  border-radius: 14px;
-  background: #211c16cf;
-  backdrop-filter: blur(18px);
-}
-.live-stage:has(iframe) .live-video-options {
-  bottom: 70px;
+.live-video-options summary::-webkit-details-marker {
+  display: none;
 }
 .live-video-options summary {
-  min-height: 44px;
-  padding: 12px 16px;
-  font-size: 12px;
-  cursor: pointer;
+  list-style: none;
+}
+.live-privacy-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-start: 12px;
+  width: min(340px, calc(100% - 24px));
+  max-height: min(45dvh, 250px);
+  overflow: auto;
+  padding-block: 6px;
+  background: #29241d;
+  box-shadow: 0 10px 24px #110d0940;
+  border: 1px solid #fff8e54b;
+  border-radius: 14px;
 }
 .live-video-help {
   padding: 8px 16px 12px;
@@ -627,20 +642,23 @@
     height: 100cqh;
   }
 }
-.live-fit {
-  position: absolute;
-  inset-inline-end: 28px;
-  top: 16px;
-  z-index: 3;
-  min-height: 44px;
-  padding: 10px 15px;
-  border: 1px solid #fff7dc55;
-  border-radius: 999px;
-  color: #fffdf4;
-  background: #211c1699;
-  backdrop-filter: blur(12px);
-  font-size: 12px;
-  cursor: pointer;
+@media (max-width: 1000px) {
+  .live-video-options summary span,
+  .live-fit span,
+  .live-back span,
+  .live-fullscreen span {
+    display: none;
+  }
+  .live-tools {
+    gap: 4px;
+  }
+  .live-video-options summary,
+  .live-fit,
+  .live-fullscreen,
+  .live-back {
+    width: 44px;
+    padding: 8px;
+  }
 }
 .live-fit:focus-visible {
   outline: 3px solid #edd6a4;
@@ -699,13 +717,9 @@
   }
   .live-stage-bar {
     top: 12px;
-    inset-inline: 16px calc(var(--live-rail) + 16px);
   }
   .live-sync-label {
     display: none !important;
-  }
-  .live-video-options {
-    inset-inline-start: 16px;
   }
 }
 /* Portrait phones/tablets use a compact buying dock below the uninterrupted picture. */
@@ -713,8 +727,8 @@
   .live-heading {
     min-height: 62px;
     padding: 7px 12px;
-    gap: 10px;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 4px;
+    grid-template-columns: 92px minmax(0, 1fr) 92px;
   }
   .live-heading .live-eyebrow {
     font-size: 13px;
@@ -759,21 +773,9 @@
   .live-sync-label {
     display: none !important;
   }
-  .live-video-options {
-    inset-inline-start: 10px;
-    max-width: calc(100% - 20px);
-  }
-  .live-video-options summary {
-    font-size: 10px;
-    padding: 12px;
-  }
-  .live-fit {
-    bottom: auto;
-    top: 12px;
-    inset-inline-start: auto;
-    inset-inline-end: 10px;
-    font-size: 10px;
-    padding-inline: 12px;
+  .live-heading .live-eyebrow {
+    overflow: hidden;
+    max-height: 2.6em;
   }
   .live-sidebar {
     position: static;

@@ -6,6 +6,10 @@ export const liveShoppingArabic: Record<string, string> = {
   "Choisissez YouTube ou le serveur MediaMTX de la boutique. Pour MediaMTX, connectez OBS avec l’adresse WHIP et votre clé privée. Le direct vidéo et le démarrage des produits sont deux actions distinctes.":
     "اختاروا YouTube أو خادم MediaMTX الخاص بالمتجر. اربطوا OBS بعنوان WHIP والمفتاح السري. بدء الفيديو وبدء عرض المنتجات خطوتان منفصلتان.",
   "Copie indisponible. Sélectionnez le texte pour le copier.": "تعذر النسخ. حددوا النص لنسخه.",
+  "Texte sélectionné. Utilisez Copier, Ctrl+C ou ⌘C.":
+    "تم تحديد النص. اختاروا نسخ أو اضغطوا على Ctrl+C أو ⌘C.",
+  "Affichez la clé pour la copier. La régénération déconnecte OBS.":
+    "أظهروا المفتاح لنسخه. تغييره يقطع اتصال OBS.",
   "Copié dans le presse-papiers.": "تم النسخ.",
   "Résultat incertain. Actualisez la connexion avant de réessayer.":
     "النتيجة غير مؤكدة. حدّثوا الاتصال قبل المحاولة مجدداً.",
