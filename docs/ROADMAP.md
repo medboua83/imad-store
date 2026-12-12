@@ -1,6 +1,6 @@
 ## Live Shopping — candidat testé, 12 décembre 2026
 
-- [x] Régie, lecteur au clic, checkout épinglé et attribué, statistiques protégées, isolation et recettes locales.
+- [x] Régie, playlist visuelle cliquable pour l’animateur, catalogue paginé, lecteur vertical immersif au clic, checkout épinglé et attribué, statistiques protégées, isolation et recettes locales.
 - [ ] Valider les accès de diffusion du propriétaire et une répétition OBS simultanée Instagram/YouTube.
 - [ ] Publier et vérifier le candidat sur la démonstration avant toute activation de production.
 - [ ] Mesurer la charge attendue et valider sur des téléphones physiques.

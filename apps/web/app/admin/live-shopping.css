@@ -143,3 +143,115 @@
     width: 100%;
   }
 }
+.admin-live-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  max-height: 360px;
+}
+.admin-live-picker .admin-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  white-space: normal;
+}
+.admin-live-picker-photo {
+  width: 60px;
+  height: 76px;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #f1eadc;
+}
+.admin-live-picker-info {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.admin-live-picker-info strong {
+  overflow-wrap: anywhere;
+}
+.admin-live-picker-info small {
+  font-size: 12px;
+}
+.admin-live-picker .admin-button[aria-pressed="true"] {
+  border-color: #957025;
+  background: #f5e7c4;
+}
+.admin-live-catalogue-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 20px;
+  font-size: 13px;
+}
+.admin-live-catalogue-pages > span {
+  margin-inline-end: auto;
+}
+@media (max-width: 480px) {
+  .admin-live-picker {
+    grid-template-columns: 1fr;
+  }
+}
+.admin-live-playlist-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.admin-live-playlist-item > span:last-child {
+  display: grid;
+  gap: 6px;
+}
+.admin-live-playlist-item small {
+  font-size: 12px;
+  color: #716550;
+}
+.admin-live-onair h4 {
+  font-size: 18px;
+  margin-top: 12px;
+}
+.admin-live-regie-playlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+  margin: 14px 0;
+}
+.admin-live-regie-playlist li {
+  margin: 0;
+  min-width: 0;
+}
+.admin-live-regie-playlist .admin-button {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  text-align: start;
+  white-space: normal;
+}
+.admin-live-regie-playlist .admin-button > span:last-child {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.admin-live-regie-playlist strong {
+  overflow-wrap: anywhere;
+}
+.admin-live-regie-playlist small {
+  font-size: 12px;
+}
+.admin-live-regie-playlist [aria-pressed="true"] {
+  opacity: 1;
+  border: 2px solid #a37929;
+  background: #f4e5bd;
+}
+.admin-live-regie-playlist [aria-pressed="true"] small:last-child {
+  font-weight: 700;
+  color: #76531c;
+}

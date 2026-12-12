@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { ArrowDown, ArrowUp, Copy, ExternalLink, Play, Radio, Square, X } from "lucide-react";
-import { getProducts, type Product } from "@/lib/api";
+import { getAdminCataloguePage, type Product } from "@/lib/api";
+import { ProductPhoto } from "@/components/store/ProductPhoto";
 import {
   actLive,
   createLive,
@@ -25,6 +26,9 @@ export default function LiveShoppingTab() {
   const [search, setSearch] = useState(""),
     [products, setProducts] = useState<Product[]>([]),
     [catalogueError, setCatalogueError] = useState(false);
+  const [cataloguePage, setCataloguePage] = useState(1);
+  const [cataloguePagination, setCataloguePagination] = useState({ total: 0, pages: 1 });
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
   const [known, setKnown] = useState<Record<string, Product>>({});
   const lock = useRef(false);
   const [busy, setBusy] = useState(false),
@@ -58,7 +62,11 @@ export default function LiveShoppingTab() {
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      getProducts({ search: search || undefined, limit: 20 }, controller.signal)
+      setCatalogueLoading(true);
+      getAdminCataloguePage(
+        { search, publication: "ACTIVE", stock: "ALL", sort: "recent", page: cataloguePage },
+        controller.signal,
+      )
         .then((result) => {
           if (controller.signal.aborted) return;
           setKnown((previous) => ({
@@ -66,17 +74,23 @@ export default function LiveShoppingTab() {
             ...Object.fromEntries(result.data.map((p) => [p.id, p])),
           }));
           setProducts(result.data);
+          setCataloguePage(result.page);
+          setCataloguePagination({ total: result.total, pages: result.totalPages });
           setCatalogueError(false);
+          setCatalogueLoading(false);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setCatalogueError(true);
+          if (!controller.signal.aborted) {
+            setCatalogueError(true);
+            setCatalogueLoading(false);
+          }
         });
     }, 250);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [search]);
+  }, [search, cataloguePage]);
   async function mutate(run: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true;
@@ -103,12 +117,244 @@ export default function LiveShoppingTab() {
       return { ...f, productIds: ids };
     });
   }
-  const action = (session: LiveAdmin, value: string) =>
-    mutate(() => actLive(session.id, value, session.revision));
+  const action = (session: LiveAdmin, value: string, productId?: string) =>
+    mutate(() => actLive(session.id, value, session.revision, undefined, productId));
   const name = (id: string) =>
     known[id]?.nameFr ||
     sessions.flatMap((s) => s.productLabels).find((p) => p.id === id)?.nameFr ||
     id;
+  const details = (id: string) => {
+    const label = sessions.flatMap((s) => s.productLabels).find((p) => p.id === id);
+    return {
+      name: name(id),
+      image: known[id]?.images[0] ?? label?.image,
+      reference: known[id]?.reference ?? label?.reference,
+      price: known[id]?.price ?? label?.price,
+    };
+  };
+  const inProgress = sessions.some((s) => s.status === "LIVE");
+  const orderedSessions = [...sessions].sort(
+    (a, b) => Number(b.status === "LIVE") - Number(a.status === "LIVE"),
+  );
+  const regie = !loaded ? (
+    <p role="status">{t("Chargement…")}</p>
+  ) : !sessions.length ? (
+    <p className="admin-empty">{t("Aucun live préparé. Ajoutez des produits pour commencer.")}</p>
+  ) : (
+    <section className="admin-panel">
+      <h2>{t("Régie et historique des 50 derniers lives")}</h2>
+      {orderedSessions.map((session) => (
+        <article key={session.id} className="admin-live-session">
+          <div className="admin-panel-heading">
+            <div>
+              <span className="admin-tag">
+                {t(
+                  {
+                    DRAFT: "Brouillon",
+                    SCHEDULED: "Programmé",
+                    LIVE: "En direct",
+                    ENDED: "Terminé",
+                  }[session.status],
+                )}
+              </span>
+              <h3>{session.title}</h3>
+            </div>
+            <a
+              href={`/live?session=${session.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="admin-button"
+            >
+              {t("Ouvrir")}
+              <ExternalLink size={16} />
+            </a>
+          </div>
+          <div className="admin-live-actions">
+            <button
+              className="admin-button"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(`${location.origin}/live?session=${session.id}`)
+                  .then(() => setNotice(t("Lien copié.")))
+                  .catch(() =>
+                    setNotice(t("Copie impossible. Ouvrez le live et copiez son adresse.")),
+                  )
+              }
+            >
+              <Copy size={16} />
+              {t("Copier le lien")}
+            </button>
+            {["DRAFT", "SCHEDULED"].includes(session.status) && (
+              <>
+                <button
+                  className="admin-button"
+                  disabled={busy || failed}
+                  onClick={() => {
+                    setEditing({ id: session.id, revision: session.revision });
+                    setForm({
+                      title: session.title,
+                      productIds: session.productIds,
+                      videoId: session.videoId || "",
+                      scheduledAt: session.scheduledAt,
+                    });
+                  }}
+                >
+                  {t("Modifier")}
+                </button>
+                <button
+                  className="admin-button primary"
+                  disabled={busy || failed}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        t(
+                          "Démarrer ce live ? Il sera visible sur la boutique, même si la vidéo n’est pas connectée.",
+                        ),
+                      )
+                    )
+                      void action(session, "START");
+                  }}
+                >
+                  <Play size={16} />
+                  {t("Démarrer")}
+                </button>
+              </>
+            )}
+            {session.status === "LIVE" && (
+              <>
+                <button
+                  className="admin-button"
+                  disabled={busy || failed || session.currentIndex === 0}
+                  onClick={() => void action(session, "PREVIOUS")}
+                >
+                  {t("Précédent")}
+                </button>
+                <strong>
+                  {session.currentIndex + 1}/{session.productIds.length} ·{" "}
+                  {name(session.productIds[session.currentIndex])}
+                </strong>
+                <button
+                  className="admin-button primary"
+                  disabled={busy || failed || session.currentIndex >= session.productIds.length - 1}
+                  onClick={() => void action(session, "NEXT")}
+                >
+                  {t("Suivant")}
+                </button>
+                <button
+                  className="admin-button danger"
+                  disabled={busy || failed}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        t(
+                          "Terminer le live ? Les commandes déjà commencées pourront être finalisées jusqu’à expiration de leur sélection.",
+                        ),
+                      )
+                    )
+                      void action(session, "END");
+                  }}
+                >
+                  <Square size={16} />
+                  {t("Terminer")}
+                </button>
+              </>
+            )}
+          </div>
+          {session.status === "LIVE" && (
+            <section className="admin-live-onair">
+              <h4>{t("Playlist du live")}</h4>
+              <p className="admin-live-help">
+                {t("Cliquez sur un produit pour le présenter aux spectateurs.")}
+              </p>
+              <ol className="admin-live-regie-playlist" aria-label={t("Playlist du live")}>
+                {session.productIds.map((id, index) => (
+                  <li key={id} aria-current={index === session.currentIndex ? "true" : undefined}>
+                    <button
+                      type="button"
+                      className="admin-button"
+                      aria-pressed={index === session.currentIndex}
+                      aria-label={t("Présenter {name}", { name: name(id) })}
+                      disabled={busy || failed || index === session.currentIndex}
+                      onClick={() => void action(session, "SELECT", id)}
+                    >
+                      <span className="admin-live-picker-photo">
+                        <ProductPhoto
+                          thumbnail
+                          images={details(id).image ? [details(id).image!] : []}
+                          name={name(id)}
+                          sizes="60px"
+                          className="object-contain"
+                        />
+                      </span>
+                      <span>
+                        <small>
+                          {index + 1} · {details(id).reference}
+                        </small>
+                        <strong>{name(id)}</strong>
+                        {details(id).price !== undefined && (
+                          <span>{formatStoreAmount(details(id).price!)} MAD</span>
+                        )}
+                        <small>
+                          {t(
+                            index === session.currentIndex ? "À l’antenne" : "Présenter ce produit",
+                          )}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          <p>
+            {t("Pages actives consentantes (45 s)")} : {session.audience.optedInPages}
+          </p>
+          {session.stats ? (
+            <dl className="admin-live-stats">
+              {[
+                ["Commandes enregistrées", session.stats.orders],
+                ["Statut livré", session.stats.delivered],
+                ["Statut annulé", session.stats.cancelled],
+                ["Montant commandé (MAD)", formatStoreAmount(session.stats.orderedAmount)],
+                ["Commandes marquées payées (MAD)", formatStoreAmount(session.stats.paidAmount)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{t(String(label))}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p>
+              {t(
+                "La consultation des chiffres exige aussi la permission Commandes ou Statistiques.",
+              )}
+            </p>
+          )}
+          <p className="admin-live-help">
+            {t(
+              "Montants incluant la livraison. Le montant commandé inclut les annulations. « Payées » reflète le statut de paiement du CRM, sans déduire les remboursements partiels ni conclure qu’une commande livrée est encaissée. Aucune audience Instagram n’est estimée.",
+            )}
+          </p>
+          <details>
+            <summary>
+              {t("Produits présentés")} · {session.presentations.length}
+            </summary>
+            <ol>
+              {session.presentations.map((p) => (
+                <li key={p.id}>
+                  {p.productName} · {p.productReference} ·{" "}
+                  {new Date(p.createdAt).toLocaleString(locale === "ar" ? "ar-MA" : "fr-MA", {
+                    timeZone: "Africa/Casablanca",
+                  })}
+                </li>
+              ))}
+            </ol>
+          </details>
+        </article>
+      ))}
+    </section>
+  );
   return (
     <div className="admin-live" dir={locale === "ar" ? "rtl" : "ltr"}>
       <section className="admin-panel">
@@ -155,6 +401,7 @@ export default function LiveShoppingTab() {
           {notice}
         </p>
       )}
+      {inProgress && regie}
       <section className="admin-panel">
         <h2>{t(editing ? "Modifier le live" : "Préparer un live")}</h2>
         <form
@@ -215,36 +462,135 @@ export default function LiveShoppingTab() {
             </label>
             <label>
               {t("Chercher un produit ou une référence")}
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCataloguePage(1);
+                  setCatalogueLoading(true);
+                }}
+              />
             </label>
           </fieldset>
+          <p className="admin-live-help">
+            {t(
+              "Choisissez les articles de votre catalogue existant. Leurs photos, références, prix et stocks sont réutilisés sans créer de copie.",
+            )}
+          </p>
+          {catalogueLoading && <p role="status">{t("Actualisation du catalogue…")}</p>}
           {catalogueError ? (
             <p role="alert">{t("Catalogue indisponible. La sélection existante est conservée.")}</p>
           ) : (
-            <div className="admin-live-picker">
+            <div className="admin-live-picker" aria-busy={catalogueLoading}>
               {products.map((p) => (
                 <button
                   type="button"
                   className="admin-button"
                   key={p.id}
-                  disabled={busy || form.productIds.includes(p.id) || form.productIds.length >= 30}
+                  disabled={
+                    busy ||
+                    catalogueLoading ||
+                    !p.images.length ||
+                    form.productIds.includes(p.id) ||
+                    form.productIds.length >= 30
+                  }
+                  aria-pressed={form.productIds.includes(p.id)}
                   onClick={() => setForm((f) => ({ ...f, productIds: [...f.productIds, p.id] }))}
                 >
-                  <span>
-                    {p.nameFr} · {p.reference}
+                  <span className="admin-live-picker-photo">
+                    <ProductPhoto
+                      thumbnail
+                      images={p.images}
+                      name={p.nameFr}
+                      sizes="64px"
+                      className="object-contain"
+                    />
                   </span>
-                  <small>{formatStoreAmount(p.price)} MAD</small>
+                  <span className="admin-live-picker-info">
+                    <strong>{p.nameFr}</strong>
+                    <small>
+                      {p.reference} · {formatStoreAmount(p.price)} MAD
+                    </small>
+                    <small>
+                      {form.productIds.includes(p.id)
+                        ? t("Sélectionné")
+                        : !p.images.length
+                          ? t("Photo manquante")
+                          : p.variants.some((v) => v.stock > 0)
+                            ? t("En stock")
+                            : t("En rupture de stock")}
+                    </small>
+                  </span>
                 </button>
               ))}
             </div>
           )}
+          {!catalogueLoading && !catalogueError && !products.length && (
+            <p>{t("Aucun produit publié ne correspond à cette recherche.")}</p>
+          )}
+          <nav
+            className="admin-live-catalogue-pages"
+            aria-label={t("Pages du catalogue pour le live")}
+          >
+            <span>
+              {cataloguePagination.total} {t("produit(s) publié(s)")} · {cataloguePage}/
+              {cataloguePagination.pages}
+            </span>
+            <button
+              type="button"
+              className="admin-button"
+              disabled={busy || catalogueLoading || catalogueError || cataloguePage <= 1}
+              onClick={() => {
+                setCatalogueLoading(true);
+                setCataloguePage((p) => p - 1);
+              }}
+            >
+              {t("Page précédente")}
+            </button>
+            <button
+              type="button"
+              className="admin-button"
+              disabled={
+                busy ||
+                catalogueLoading ||
+                catalogueError ||
+                cataloguePage >= cataloguePagination.pages
+              }
+              onClick={() => {
+                setCatalogueLoading(true);
+                setCataloguePage((p) => p + 1);
+              }}
+            >
+              {t("Page suivante")}
+            </button>
+          </nav>
           <h3>
             {t("Ordre de présentation")} · {form.productIds.length}/30
           </h3>
           <ol className="admin-live-playlist">
             {form.productIds.map((id, i) => (
               <li key={id}>
-                <span>{name(id)}</span>
+                <span className="admin-live-playlist-item">
+                  <span className="admin-live-picker-photo">
+                    <ProductPhoto
+                      thumbnail
+                      images={details(id).image ? [details(id).image!] : []}
+                      name={name(id)}
+                      sizes="60px"
+                      className="object-contain"
+                    />
+                  </span>
+                  <span>
+                    <strong>{name(id)}</strong>
+                    <small>
+                      {details(id).reference}
+                      {details(id).price !== undefined
+                        ? ` · ${formatStoreAmount(details(id).price!)} MAD`
+                        : ""}
+                    </small>
+                  </span>
+                </span>
                 <div>
                   <button
                     type="button"
@@ -305,186 +651,7 @@ export default function LiveShoppingTab() {
           </div>
         </form>
       </section>
-      {!loaded ? (
-        <p role="status">{t("Chargement…")}</p>
-      ) : !sessions.length ? (
-        <p className="admin-empty">
-          {t("Aucun live préparé. Ajoutez des produits pour commencer.")}
-        </p>
-      ) : (
-        <section className="admin-panel">
-          <h2>{t("Régie et historique des 50 derniers lives")}</h2>
-          {sessions.map((session) => (
-            <article key={session.id} className="admin-live-session">
-              <div className="admin-panel-heading">
-                <div>
-                  <span className="admin-tag">
-                    {t(
-                      {
-                        DRAFT: "Brouillon",
-                        SCHEDULED: "Programmé",
-                        LIVE: "En direct",
-                        ENDED: "Terminé",
-                      }[session.status],
-                    )}
-                  </span>
-                  <h3>{session.title}</h3>
-                </div>
-                <a
-                  href={`/live?session=${session.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="admin-button"
-                >
-                  {t("Ouvrir")}
-                  <ExternalLink size={16} />
-                </a>
-              </div>
-              <div className="admin-live-actions">
-                <button
-                  className="admin-button"
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(`${location.origin}/live?session=${session.id}`)
-                      .then(() => setNotice(t("Lien copié.")))
-                      .catch(() =>
-                        setNotice(t("Copie impossible. Ouvrez le live et copiez son adresse.")),
-                      )
-                  }
-                >
-                  <Copy size={16} />
-                  {t("Copier le lien")}
-                </button>
-                {["DRAFT", "SCHEDULED"].includes(session.status) && (
-                  <>
-                    <button
-                      className="admin-button"
-                      disabled={busy || failed}
-                      onClick={() => {
-                        setEditing({ id: session.id, revision: session.revision });
-                        setForm({
-                          title: session.title,
-                          productIds: session.productIds,
-                          videoId: session.videoId || "",
-                          scheduledAt: session.scheduledAt,
-                        });
-                      }}
-                    >
-                      {t("Modifier")}
-                    </button>
-                    <button
-                      className="admin-button primary"
-                      disabled={busy || failed}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            t(
-                              "Démarrer ce live ? Il sera visible sur la boutique, même si la vidéo n’est pas connectée.",
-                            ),
-                          )
-                        )
-                          void action(session, "START");
-                      }}
-                    >
-                      <Play size={16} />
-                      {t("Démarrer")}
-                    </button>
-                  </>
-                )}
-                {session.status === "LIVE" && (
-                  <>
-                    <button
-                      className="admin-button"
-                      disabled={busy || failed || session.currentIndex === 0}
-                      onClick={() => void action(session, "PREVIOUS")}
-                    >
-                      {t("Précédent")}
-                    </button>
-                    <strong>
-                      {session.currentIndex + 1}/{session.productIds.length} ·{" "}
-                      {name(session.productIds[session.currentIndex])}
-                    </strong>
-                    <button
-                      className="admin-button primary"
-                      disabled={
-                        busy || failed || session.currentIndex >= session.productIds.length - 1
-                      }
-                      onClick={() => void action(session, "NEXT")}
-                    >
-                      {t("Suivant")}
-                    </button>
-                    <button
-                      className="admin-button danger"
-                      disabled={busy || failed}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            t(
-                              "Terminer le live ? Les commandes déjà commencées pourront être finalisées jusqu’à expiration de leur sélection.",
-                            ),
-                          )
-                        )
-                          void action(session, "END");
-                      }}
-                    >
-                      <Square size={16} />
-                      {t("Terminer")}
-                    </button>
-                  </>
-                )}
-              </div>
-              <p>
-                {t("Pages actives consentantes (45 s)")} : {session.audience.optedInPages}
-              </p>
-              {session.stats ? (
-                <dl className="admin-live-stats">
-                  {[
-                    ["Commandes enregistrées", session.stats.orders],
-                    ["Statut livré", session.stats.delivered],
-                    ["Statut annulé", session.stats.cancelled],
-                    ["Montant commandé (MAD)", formatStoreAmount(session.stats.orderedAmount)],
-                    [
-                      "Commandes marquées payées (MAD)",
-                      formatStoreAmount(session.stats.paidAmount),
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{t(String(label))}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p>
-                  {t(
-                    "La consultation des chiffres exige aussi la permission Commandes ou Statistiques.",
-                  )}
-                </p>
-              )}
-              <p className="admin-live-help">
-                {t(
-                  "Montants incluant la livraison. Le montant commandé inclut les annulations. « Payées » reflète le statut de paiement du CRM, sans déduire les remboursements partiels ni conclure qu’une commande livrée est encaissée. Aucune audience Instagram n’est estimée.",
-                )}
-              </p>
-              <details>
-                <summary>
-                  {t("Produits présentés")} · {session.presentations.length}
-                </summary>
-                <ol>
-                  {session.presentations.map((p) => (
-                    <li key={p.id}>
-                      {p.productName} · {p.productReference} ·{" "}
-                      {new Date(p.createdAt).toLocaleString(locale === "ar" ? "ar-MA" : "fr-MA", {
-                        timeZone: "Africa/Casablanca",
-                      })}
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            </article>
-          ))}
-        </section>
-      )}
+      {!inProgress && regie}
     </div>
   );
 }

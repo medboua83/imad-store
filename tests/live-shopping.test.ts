@@ -32,11 +32,11 @@ const auth = (user = owner) => ({
     jwt.sign({ id: user.id, role: user.role, sv: user.authVersion }, process.env.JWT_SECRET!),
 });
 const path = (id = session.id) => `/api/live/sessions/${id}/action`;
-async function action(value: string, expectedRevision = session.revision) {
+async function action(value: string, expectedRevision = session.revision, productId?: string) {
   const r = await request(app)
     .post(path())
     .set(auth(editor))
-    .send({ action: value, expectedRevision });
+    .send({ action: value, expectedRevision, ...(productId ? { productId } : {}) });
   if (r.status === 200) session = r.body.data;
   return r;
 }
@@ -200,6 +200,37 @@ test("Two viewers receive the same featured product, pin A, then see B without c
     .send({ presentationId: current.presentationId })
     .expect(409);
   assert.equal(await p.livePresentation.count({ where: { sessionId: session.id } }), 2);
+});
+
+test("Direct playlist selection is permission-bound, revision-checked, append-only and never creates a sale", async () => {
+  const revision = session.revision,
+    before = await p.livePresentation.count({ where: { sessionId: session.id } });
+  await request(app)
+    .post(path())
+    .set(auth(reader))
+    .send({ action: "SELECT", expectedRevision: revision, productId: a.id })
+    .expect(403);
+  await request(app)
+    .post(path())
+    .set(auth(editor))
+    .send({ action: "SELECT", expectedRevision: revision })
+    .expect(400);
+  assert.equal((await action("SELECT", revision, "f".repeat(24))).status, 409);
+  assert.equal((await action("SELECT", revision, a.id)).status, 200);
+  assert.equal(session.currentIndex, 0);
+  assert.equal((await action("SELECT", revision, b.id)).status, 409);
+  const sameRevision = session.revision;
+  assert.equal((await action("SELECT", sameRevision, a.id)).status, 200);
+  assert.equal(session.revision, sameRevision);
+  assert.equal(await p.livePresentation.count({ where: { sessionId: session.id } }), before + 1);
+  assert.equal((await action("SELECT", session.revision, b.id)).status, 200);
+  await p.product.update({ where: { id: a.id }, data: { status: "DRAFT" } });
+  assert.equal((await action("SELECT", session.revision, a.id)).status, 409);
+  await p.product.update({ where: { id: a.id }, data: { status: "ACTIVE" } });
+  assert.equal((await request(app).get("/api/live/active").expect(200)).body.data.product.id, b.id);
+  assert.equal(await p.livePresentation.count({ where: { sessionId: session.id } }), before + 2);
+  assert.equal(await p.order.count(), 0);
+  assert.equal((await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock, 5);
 });
 
 test("Signed checkout rejects modified token, wrong product, another store and expired selection atomically", async () => {

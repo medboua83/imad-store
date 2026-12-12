@@ -3,7 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
-import { Radio, Play, ShoppingBag, RefreshCw } from "lucide-react";
+import {
+  Radio,
+  Play,
+  ShoppingBag,
+  RefreshCw,
+  Maximize2,
+  Minimize2,
+  ArrowRight,
+} from "lucide-react";
 import { BrandName } from "@/components/BrandingProvider";
 import { ProductPhoto } from "@/components/store/ProductPhoto";
 import { formatStoreAmount } from "@/lib/store-money";
@@ -61,6 +69,33 @@ export default function LiveShopping() {
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const pinLock = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenMessage, setFullscreenMessage] = useState("");
+  useEffect(() => {
+    const changed = () =>
+      setFullscreen(
+        document.fullscreenElement === (root.current?.closest(".live-shell") ?? root.current),
+      );
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  async function toggleFullscreen() {
+    setFullscreenMessage("");
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        const element = root.current?.closest<HTMLElement>(".live-shell") ?? root.current;
+        if (!element?.requestFullscreen || !document.fullscreenEnabled)
+          throw new Error("Unavailable");
+        await element.requestFullscreen();
+      }
+    } catch {
+      setFullscreenMessage(
+        "المتصفح لا يسمح بملء الشاشة حالياً. تبقى الصفحة معروضة بحجم النافذة، ويمكنكم مواصلة المشاهدة والطلب.",
+      );
+    }
+  }
   const resolvedSession = useRef<string | undefined>(requestedId);
   const [counting, setCounting] = useState(false);
   const presenceId = useRef<string | null>(null);
@@ -132,23 +167,38 @@ export default function LiveShopping() {
     }
   }
   return (
-    <div className="live-page" data-ordering={!!pin || undefined}>
+    <div ref={root} className="live-page" data-ordering={!!pin || undefined}>
       <header className="live-heading">
+        <Link href="/shop" className="live-back">
+          <ArrowRight size={18} aria-hidden="true" />
+          <span>المتجر</span>
+        </Link>
         <div>
           <span className="live-eyebrow">
             <Radio size={16} aria-hidden="true" /> <BrandName />
           </span>
           <h1>{live?.title ?? "التسوق المباشر"}</h1>
-          <p>
-            {live?.status === "LIVE"
-              ? "شاهدوا، اختاروا، واطلبوا دون مغادرة البث."
-              : "منتجات نكتشفها معاً."}
-          </p>
         </div>
-        <Link href="/shop" className="live-back">
-          تصفح المتجر
-        </Link>
+        <button
+          type="button"
+          className="live-fullscreen"
+          aria-pressed={fullscreen}
+          onClick={() => void toggleFullscreen()}
+          aria-label={fullscreen ? "الخروج من ملء الشاشة" : "عرض بملء الشاشة"}
+        >
+          {fullscreen ? (
+            <Minimize2 size={20} aria-hidden="true" />
+          ) : (
+            <Maximize2 size={20} aria-hidden="true" />
+          )}
+          <span>{fullscreen ? "تصغير" : "ملء الشاشة"}</span>
+        </button>
       </header>
+      {fullscreenMessage && (
+        <p className="live-notice" role="status">
+          {fullscreenMessage}
+        </p>
+      )}
       {failed && (
         <p className="live-notice" role="alert">
           <RefreshCw size={16} />
@@ -188,30 +238,39 @@ export default function LiveShopping() {
                       : ""}
                 </span>
               </div>
-              <LiveVideo
-                key={`${live.id}:${live.videoId}`}
-                videoId={live.videoId}
-                status={live.status}
-              />
-              <p className="live-video-help">
-                الصوت والتشغيل تحت تحكمكم. تحديث المنتج لا يعيد تشغيل الفيديو.
-              </p>
-              <label className="live-video-help live-counting">
-                <input
-                  type="checkbox"
-                  checked={counting}
-                  onChange={(e) => setCounting(e.target.checked)}
+              <div className="live-canvas">
+                <LiveVideo
+                  key={`${live.id}:${live.videoId}`}
+                  videoId={live.videoId}
+                  status={live.status}
                 />
-                أوافق على إحصاء وجود هذه الصفحة مؤقتاً، دون اسمي أو رقم هاتفي. تُحترم خاصية عدم
-                التتبع.
-              </label>
+              </div>
+              <details className="live-video-options">
+                <summary>المشاهدة والخصوصية</summary>
+                <p className="live-video-help">
+                  الصوت والتشغيل تحت تحكمكم. تحديث المنتج لا يعيد تشغيل الفيديو.
+                </p>
+                <label className="live-video-help live-counting">
+                  <input
+                    type="checkbox"
+                    checked={counting}
+                    onChange={(e) => setCounting(e.target.checked)}
+                  />
+                  أوافق على إحصاء وجود هذه الصفحة مؤقتاً، دون اسمي أو رقم هاتفي. تُحترم خاصية عدم
+                  التتبع.
+                </label>
+              </details>
             </section>
             <div className="live-sidebar">
-              <aside className="live-product" aria-label="المنتج المعروض">
+              <aside className="live-product" aria-label="المنتج المعروض" inert={!!pin}>
                 <p className="live-eyebrow">المنتج المعروض الآن</p>
                 {live.product && live.status === "LIVE" ? (
                   <>
-                    <div className="live-product-photo">
+                    <Link
+                      href={`/products/${encodeURIComponent(live.product.slug)}`}
+                      className="live-product-photo"
+                      aria-label={`تفاصيل ${live.product.nameAr || live.product.nameFr}`}
+                    >
                       <ProductPhoto
                         eager
                         images={live.product.images}
@@ -219,7 +278,7 @@ export default function LiveShopping() {
                         sizes="(max-width: 760px) 45vw, 330px"
                         className="object-contain"
                       />
-                    </div>
+                    </Link>
                     <div aria-live="polite">
                       <span dir="ltr" className="live-reference">
                         {live.product.reference}
@@ -229,7 +288,7 @@ export default function LiveShopping() {
                         {formatStoreAmount(live.product.price)} MAD
                       </strong>
                     </div>
-                    <p>
+                    <p className="live-stock-help">
                       {live.product.variants.some((v) => v.stock > 0)
                         ? "اختاروا اللون والمقاس عند الطلب."
                         : "نفد المخزون حالياً"}

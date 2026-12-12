@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import {
   canonicalShippingCity,
@@ -35,6 +35,25 @@ export default function LiveCheckout({ pin, onClose }: { pin: LivePin; onClose: 
   const [message, setMessage] = useState(""),
     [receipt, setReceipt] = useState<AdminOrder | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !busy &&
+        !uncertain &&
+        e.target instanceof HTMLElement &&
+        panel.current?.contains(e.target) &&
+        !e.target.closest("dialog")
+      ) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [busy, uncertain, onClose]);
   const submitting = useRef(false),
     attempt = useRef<{ key: string; payload: GuestCheckoutPayload } | null>(null);
   const variant = product.variants.find((v) => v.id === variantId);
@@ -182,6 +201,7 @@ export default function LiveCheckout({ pin, onClose }: { pin: LivePin; onClose: 
   return (
     <section
       className="live-checkout"
+      ref={panel}
       id="live-checkout"
       tabIndex={-1}
       aria-labelledby="live-order-title"

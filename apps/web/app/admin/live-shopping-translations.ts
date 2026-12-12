@@ -1,4 +1,21 @@
 export const liveShoppingArabic: Record<string, string> = {
+  "Playlist du live": "قائمة عرض المنتجات",
+  "Cliquez sur un produit pour le présenter aux spectateurs.": "اضغطوا على المنتج لعرضه للمشاهدين.",
+  "Présenter {name}": "عرض {name}",
+  "À l’antenne": "معروض الآن",
+  "Présenter ce produit": "عرض هذا المنتج",
+
+  "Choisissez les articles de votre catalogue existant. Leurs photos, références, prix et stocks sont réutilisés sans créer de copie.":
+    "اختاروا من منتجات متجركم الموجودة. يتم استخدام صورها ومراجعها وأسعارها ومخزونها دون إنشاء نسخة منها.",
+  "Actualisation du catalogue…": "جارٍ تحديث المنتجات…",
+  Sélectionné: "تم الاختيار",
+  "Photo manquante": "الصورة غير متوفرة",
+  "Aucun produit publié ne correspond à cette recherche.": "لا يوجد منتج منشور يطابق هذا البحث.",
+  "Pages du catalogue pour le live": "صفحات منتجات البث",
+  "produit(s) publié(s)": "منتج منشور",
+  "Page précédente": "الصفحة السابقة",
+  "Page suivante": "الصفحة التالية",
+
   "Live Shopping": "التسوق المباشر",
   "Présentez vos produits et recevez les commandes pendant le direct.":
     "اعرضوا المنتجات واستقبلوا الطلبات أثناء البث المباشر.",

@@ -51,6 +51,16 @@ export default function StoreLayoutWrapper({ children, demonstration = false }: 
         return <>{demoNotice}{children}</>;
     }
 
+    // The live is a viewing room: its own compact controls replace shop navigation.
+    if (pathname === "/live") {
+        return <div className="live-shell">
+            {demoNotice}
+            {!demonstration && <StoreAnalytics />}
+            <main id="main-content">{children}</main>
+            {!demonstration && <MetaPixel />}
+        </div>;
+    }
+
     return (
         <div ref={shell} className={`store-shell${isProduct ? " compact-product-shell" : ""}`}>
             {demoNotice}

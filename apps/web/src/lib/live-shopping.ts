@@ -45,7 +45,13 @@ export type LiveAdmin = Omit<LiveDefinition, "videoId"> &
       revision: number;
       createdAt: string;
     }[];
-    productLabels: { id: string; nameFr: string; reference: string }[];
+    productLabels: {
+      id: string;
+      nameFr: string;
+      reference: string;
+      image: string | null;
+      price: number;
+    }[];
     stats: {
       orders: number;
       delivered: number;
@@ -69,12 +75,14 @@ export async function actLive(
   action: string,
   expectedRevision: number,
   definition?: LiveDefinition,
+  productId?: string,
 ) {
   return (
     await api.post(`/live/sessions/${encodeURIComponent(id)}/action`, {
       action,
       expectedRevision,
       ...(definition ? { definition } : {}),
+      ...(productId ? { productId } : {}),
     })
   ).data.data;
 }

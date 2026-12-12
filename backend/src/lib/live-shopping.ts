@@ -92,11 +92,16 @@ export async function liveAction(id: string, input: unknown) {
   liveId.parse(id);
   const data = z
     .object({
-      action: z.enum(["START", "NEXT", "PREVIOUS", "END", "EDIT"]),
+      action: z.enum(["START", "NEXT", "PREVIOUS", "SELECT", "END", "EDIT"]),
       expectedRevision: z.number().int().nonnegative(),
       definition: definition.optional(),
+      productId: liveId.optional(),
     })
     .strict()
+    .refine(
+      (d) => (d.action === "SELECT") === (d.productId !== undefined),
+      "Produit requis uniquement pour une sélection directe",
+    )
     .parse(input);
   return prisma.$transaction(async (tx) => {
     const session = await tx.liveSession.findUnique({ where: { id } });
@@ -134,10 +139,15 @@ export async function liveAction(id: string, input: unknown) {
       if (data.action === "END")
         patch = { ...patch, status: "ENDED", activeSlot: null, endedAt: new Date() };
       else {
-        index += data.action === "NEXT" ? 1 : -1;
+        index =
+          data.action === "SELECT"
+            ? session.productIds.indexOf(data.productId!)
+            : index + (data.action === "NEXT" ? 1 : -1);
         if (index < 0 || index >= session.productIds.length)
           throw new AppError("Fin de la sélection.", 409);
         await assertProducts(tx, [session.productIds[index]]);
+        if (data.action === "SELECT" && index === session.currentIndex)
+          return tx.liveSession.findUniqueOrThrow({ where: { id }, include });
         patch.currentIndex = index;
       }
     }
@@ -147,7 +157,7 @@ export async function liveAction(id: string, input: unknown) {
     });
     if (!changed.count)
       throw new AppError("La régie a changé. Actualisez avant de réessayer.", 409);
-    if (["START", "NEXT", "PREVIOUS"].includes(data.action)) {
+    if (["START", "NEXT", "PREVIOUS", "SELECT"].includes(data.action)) {
       const product = await tx.product.findUniqueOrThrow({
         where: { id: session.productIds[index] },
       });
@@ -251,7 +261,7 @@ export async function liveAdmin(withStatistics: boolean) {
   });
   const productLabels = await prisma.product.findMany({
     where: { id: { in: [...new Set(sessions.flatMap((s) => s.productIds))] } },
-    select: { id: true, nameFr: true, reference: true },
+    select: { id: true, nameFr: true, reference: true, images: true, price: true },
   });
   // Aggregate only, no customer data returned. A delivered order is never assumed paid.
   const groups = withStatistics
@@ -274,7 +284,15 @@ export async function liveAdmin(withStatistics: boolean) {
     return {
       ...session,
       stats: withStatistics ? stats : null,
-      productLabels: productLabels.filter((p) => session.productIds.includes(p.id)),
+      productLabels: productLabels
+        .filter((p) => session.productIds.includes(p.id))
+        .map((p) => ({
+          id: p.id,
+          nameFr: p.nameFr,
+          reference: p.reference,
+          image: p.images[0] ?? null,
+          price: p.price,
+        })),
     };
   });
 }
