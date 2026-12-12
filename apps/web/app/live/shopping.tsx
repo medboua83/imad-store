@@ -34,6 +34,11 @@ import { analyticsAllowed } from "@/lib/store-analytics";
 import LiveCheckout from "./checkout";
 import "./live.css";
 
+function enableSound(player: HTMLVideoElement) {
+  player.muted = false;
+  if (player.volume === 0) player.volume = 1;
+}
+
 // Leave native controls available for pause, volume and accessibility.
 function MediaAction({ video }: { video: HTMLVideoElement }) {
   const [muted, setMuted] = useState(true);
@@ -58,10 +63,7 @@ function MediaAction({ video }: { video: HTMLVideoElement }) {
       type="button"
       className="live-sound"
       onClick={() => {
-        if (!blocked) {
-          video.muted = false;
-          if (video.volume === 0) video.volume = 1;
-        }
+        if (!blocked) enableSound(video);
         if (video.paused) void video.play().catch(() => setBlocked(true));
       }}
     >
