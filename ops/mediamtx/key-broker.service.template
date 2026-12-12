@@ -1,0 +1,39 @@
+[Unit]
+Description=Private video key manager for one store
+After=imad-mediamtx.service
+
+[Service]
+User=root
+Group=__STORE_GROUP__
+EnvironmentFile=/etc/imad-video-keys-demo/service.env
+ExecStart=/usr/bin/python3 -I /opt/imad-mediamtx/key-broker.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+RuntimeDirectory=imad-video-keys-demo
+RuntimeDirectoryMode=0750
+StateDirectory=imad-video-keys-demo
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadWritePaths=/etc/imad-mediamtx /var/lib/imad-video-keys-demo /run/imad-video-keys-demo
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=CAP_CHOWN
+AmbientCapabilities=
+LockPersonality=true
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=96M
+CPUQuota=20%
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

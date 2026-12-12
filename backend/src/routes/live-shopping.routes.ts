@@ -1,6 +1,11 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { authenticate, requirePermission, type AuthRequest } from "../middleware/auth.middleware";
+import {
+  authenticate,
+  requirePermission,
+  requireAdmin,
+  type AuthRequest,
+} from "../middleware/auth.middleware";
 import { canAdmin } from "@imad-store/shared";
 import {
   liveAction,
@@ -11,6 +16,7 @@ import {
 } from "../lib/live-shopping";
 import { liveAudience, updateLivePresence } from "../lib/live-presence";
 import { liveVideoConfiguration } from "../lib/live-video";
+import { liveKeyStatus, readLiveKey, rotateLiveKey } from "../lib/live-video-keys";
 
 export const liveShoppingRoutes = Router();
 liveShoppingRoutes.use((_req, res, next) => {
@@ -22,6 +28,37 @@ liveShoppingRoutes.get("/active", async (_req, res) =>
 );
 liveShoppingRoutes.get("/video", authenticate, requirePermission("content.manage"), (_req, res) =>
   res.json({ success: true, data: liveVideoConfiguration() }),
+);
+const keyLimit = rateLimit({
+  windowMs: 15 * 60000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) =>
+    res.status(429).json({ success: false, error: "Trop d’essais. Réessayez dans 15 minutes." }),
+});
+liveShoppingRoutes.get(
+  "/video/key",
+  authenticate,
+  requirePermission("content.manage"),
+  async (req, res) =>
+    res.json({ success: true, data: await liveKeyStatus((req as AuthRequest).user!) }),
+);
+liveShoppingRoutes.post(
+  "/video/key/reveal",
+  authenticate,
+  requireAdmin,
+  keyLimit,
+  async (req, res) =>
+    res.json({ success: true, data: await readLiveKey((req as AuthRequest).user!, req.body) }),
+);
+liveShoppingRoutes.post(
+  "/video/key/rotate",
+  authenticate,
+  requireAdmin,
+  keyLimit,
+  async (req, res) =>
+    res.json({ success: true, data: await rotateLiveKey((req as AuthRequest).user!, req.body) }),
 );
 liveShoppingRoutes.get(
   "/sessions",

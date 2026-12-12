@@ -1,4 +1,55 @@
 export const liveShoppingArabic: Record<string, string> = {
+  "Dans OBS : service WHIP, adresse et clé dans le panneau Connexion OBS ci-dessus.":
+    "في OBS، اختاروا WHIP واستعملوا العنوان والمفتاح من لوحة ربط OBS أعلاه.",
+  "Le direct vidéo et la playlist se commandent séparément.":
+    "يُتحكم في بث الفيديو وقائمة المنتجات بشكل منفصل.",
+  "Choisissez YouTube ou le serveur MediaMTX de la boutique. Pour MediaMTX, connectez OBS avec l’adresse WHIP et votre clé privée. Le direct vidéo et le démarrage des produits sont deux actions distinctes.":
+    "اختاروا YouTube أو خادم MediaMTX الخاص بالمتجر. اربطوا OBS بعنوان WHIP والمفتاح السري. بدء الفيديو وبدء عرض المنتجات خطوتان منفصلتان.",
+  "Copie indisponible. Sélectionnez le texte pour le copier.": "تعذر النسخ. حددوا النص لنسخه.",
+  "Copié dans le presse-papiers.": "تم النسخ.",
+  "Résultat incertain. Actualisez la connexion avant de réessayer.":
+    "النتيجة غير مؤكدة. حدّثوا الاتصال قبل المحاولة مجدداً.",
+  "La connexion vidéo n’a pas pu être vérifiée. Actualisez avant de continuer.":
+    "تعذر التحقق من اتصال الفيديو. حدّثوه قبل المتابعة.",
+  "Nouvelle clé créée. L’ancienne est désactivée. Affichez la nouvelle clé pour reconnecter OBS.":
+    "تم إنشاء المفتاح الجديد وإيقاف القديم. أظهروا المفتاح الجديد لإعادة ربط OBS.",
+  "Clé visible pendant 60 secondes. Copiez-la uniquement dans OBS ou FFmpeg.":
+    "المفتاح ظاهر لمدة 60 ثانية. انسخوه فقط في OBS أو FFmpeg.",
+  Annuler: "إلغاء",
+  "Vérifier et afficher": "التحقق والإظهار",
+  "Confirmer la régénération": "تأكيد تغيير المفتاح",
+  "Vérification…": "جارٍ التحقق…",
+  "Je comprends qu’OBS sera déconnecté et que l’ancienne clé sera invalidée.":
+    "أفهم أن OBS سينقطع وأن المفتاح القديم سيتوقف.",
+  "Code Authenticator ou code de secours": "رمز Authenticator أو رمز احتياطي",
+  "Mot de passe actuel": "كلمة المرور الحالية",
+  "Confirmez votre identité. La clé sera affichée temporairement et cette consultation sera journalisée.":
+    "أكدوا هويتكم. سيظهر المفتاح مؤقتاً وسيُسجل الاطلاع عليه في السجل.",
+  "L’ancienne clé cessera de fonctionner immédiatement. Le direct vidéo sera interrompu et OBS devra utiliser la nouvelle clé.":
+    "سيتوقف المفتاح القديم فوراً وسينقطع الفيديو. يجب إدخال المفتاح الجديد في OBS.",
+  "Afficher la clé privée": "إظهار المفتاح السري",
+  "Régénérer la clé de diffusion": "إنشاء مفتاح بث جديد",
+  "Actualiser la connexion": "تحديث الاتصال",
+  "La gestion des clés doit être activée par l’installateur.":
+    "يجب على المثبّت تفعيل إدارة المفاتيح.",
+  "Seul l’administrateur peut afficher ou régénérer cette clé.":
+    "يمكن للمسؤول فقط إظهار هذا المفتاح أو تغييره.",
+  "Dernière régénération": "آخر تغيير للمفتاح",
+  "Régénérer la clé": "إنشاء مفتاح جديد",
+  "Afficher la clé": "إظهار المفتاح",
+  Masquer: "إخفاء",
+  "Copier la clé": "نسخ المفتاح",
+  "Clé privée OBS": "مفتاح OBS السري",
+  "À coller dans le champ Jeton Bearer d’OBS. Ne la partagez pas avec les spectateurs.":
+    "يُنسخ في حقل Bearer Token في OBS. لا تشاركوه مع المشاهدين.",
+  "Clé de diffusion": "مفتاح البث",
+  "Copier l’adresse": "نسخ العنوان",
+  "Dans OBS, choisissez le service WHIP.": "اختاروا خدمة WHIP في OBS.",
+  "Adresse du serveur": "عنوان الخادم",
+  "Clé privée": "مفتاح سري",
+  "Vidéo verticale 9:16 · WHIP · H.264 et Opus": "فيديو عمودي 9:16 · WHIP · H.264 وOpus",
+  "Votre studio vidéo": "استوديو البث الخاص بكم",
+  "Connexion OBS et clé de diffusion": "ربط OBS ومفتاح البث",
   "Source vidéo": "مصدر الفيديو",
   "Serveur vidéo du magasin (MediaMTX)": "خادم فيديو المتجر (MediaMTX)",
   "Adresse du serveur OBS (WHIP)": "عنوان خادم OBS ‏(WHIP)",

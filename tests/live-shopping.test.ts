@@ -467,9 +467,15 @@ test("A second merchant cannot see the live, reuse its checkout token or authent
 
 test("MediaMTX configuration is private, deployment-owned and disabled until activated", async () => {
   const ordersBefore = await p.order.count();
-  const stockBefore = (await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock;
+  const stockBefore = (await p.productVariant.findUnique({ where: { id: a.variants[0].id } }))
+    .stock;
   const active = (await request(app).get("/api/live/active")).body.data;
-  if (active) await request(app).post(`/api/live/sessions/${active.id}/action`).set(auth(editor)).send({ action: "END", expectedRevision: active.revision }).expect(200);
+  if (active)
+    await request(app)
+      .post(`/api/live/sessions/${active.id}/action`)
+      .set(auth(editor))
+      .send({ action: "END", expectedRevision: active.revision })
+      .expect(200);
   await request(app).get("/api/live/video").expect(401);
   await request(app).get("/api/live/video").set(auth(reader)).expect(403);
   const config = (await request(app).get("/api/live/video").set(auth(editor)).expect(200)).body
@@ -529,9 +535,152 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
       null,
     );
     assert.equal(await p.order.count(), ordersBefore);
-    assert.equal((await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock, stockBefore);
+    assert.equal(
+      (await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock,
+      stockBefore,
+    );
   } finally {
     delete process.env.IMAD_LIVE_MEDIAMTX_ENABLED;
     delete process.env.IMAD_LIVE_MEDIAMTX_PATH;
+  }
+});
+
+test("Video keys require administrator, password and fresh MFA; secret never reaches public data", async () => {
+  const net = await import("node:net");
+  const bcrypt = (await import("bcryptjs")).default;
+  const { sealMfaSecret, generateMfaSecret, mfaTotp, recoveryHash } =
+    await import("../backend/src/lib/admin-mfa");
+  const dir = await mkdtemp("/tmp/imad-live-key-");
+  const socket = join(dir, "broker.sock");
+  const oldRevision = "1".repeat(64),
+    newRevision = "2".repeat(64);
+  const fakeToken = "fixture-store:" + "a".repeat(64);
+  let calls: any[] = [];
+  let revokeDuringRead = false;
+  const server = net.createServer((client) => {
+    let buffer = "";
+    client.on("data", async (chunk) => {
+      buffer += chunk.toString();
+      if (!buffer.includes("\n")) return;
+      const body = JSON.parse(buffer);
+      calls.push(body);
+      assert.equal(body.currentPassword, undefined);
+      assert.equal(body.code, undefined);
+      const data =
+        body.action === "reveal"
+          ? { revision: oldRevision, rotatedAt: null, token: fakeToken }
+          : {
+              revision: body.action === "rotate" ? newRevision : oldRevision,
+              rotatedAt: body.action === "rotate" ? new Date().toISOString() : null,
+            };
+      if (revokeDuringRead)
+        await p.user.update({ where: { id: owner.id }, data: { authVersion: { increment: 1 } } });
+      client.end(JSON.stringify({ ok: true, data }) + "\n");
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(socket, resolve));
+  process.env.IMAD_LIVE_MEDIAMTX_ENABLED = "true";
+  process.env.IMAD_LIVE_MEDIAMTX_PATH = "fixture-store";
+  process.env.IMAD_LIVE_KEY_SOCKET = socket;
+  const hash = owner.passwordHash;
+  await p.user.update({
+    where: { id: owner.id },
+    data: { passwordHash: await bcrypt.hash("fixture-private-password", 4) },
+  });
+  const before = await p.order.count(),
+    stock = await p.productVariant.aggregate({ _sum: { stock: true } });
+  try {
+    await request(app).get("/api/live/video/key").expect(401);
+    await request(app).post("/api/live/video/key/reveal").set(auth(editor)).send({}).expect(403);
+    await request(app).post("/api/live/video/key/rotate").set(auth(reader)).send({}).expect(403);
+    assert.equal(calls.length, 0);
+    const status = (await request(app).get("/api/live/video/key").set(auth(owner)).expect(200)).body
+      .data;
+    assert.equal(status.configured, true);
+    assert.equal(status.token, undefined);
+    const input = { currentPassword: "fixture-private-password", expectedRevision: oldRevision };
+    await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, currentPassword: "wrong" })
+      .expect(400);
+    await request(app)
+      .post("/api/live/video/key/rotate")
+      .set(auth(owner))
+      .send({ ...input, operationId: randomUUID(), confirm: false })
+      .expect(400);
+    await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, path: "other-store" })
+      .expect(400);
+    const secret = generateMfaSecret(),
+      recovery = ["ABCD-1234-EFGH-5678", "IJKL-1234-MNOP-5678", "QRST-1234-UVWX-5678"];
+    await p.adminMfa.create({
+      data: {
+        userId: owner.id,
+        secretCiphertext: sealMfaSecret(owner.id, secret),
+        enabledAt: new Date(),
+        recoveryHashes: recovery.map((c) => recoveryHash(owner.id, c)),
+      },
+    });
+    await request(app).post("/api/live/video/key/reveal").set(auth(owner)).send(input).expect(400);
+    await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, code: "not-a-valid-factor" })
+      .expect(400);
+    const code = mfaTotp(secret).generate();
+    const result = await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, code })
+      .expect(200);
+    assert.equal(result.body.data.token, fakeToken);
+    assert.match(result.headers["cache-control"], /no-store/);
+    const count = calls.length;
+    await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, code })
+      .expect(400);
+    assert.equal(calls.length, count, "replayed MFA never reaches privileged helper");
+    const rotated = await request(app)
+      .post("/api/live/video/key/rotate")
+      .set(auth(owner))
+      .send({ ...input, code: recovery[0], operationId: randomUUID(), confirm: true })
+      .expect(200);
+    assert.equal(rotated.body.data.revision, newRevision);
+    assert.equal(rotated.body.data.token, undefined);
+    const publicData = (await request(app).get("/api/live/active")).body;
+    assert.doesNotMatch(JSON.stringify(publicData), new RegExp(fakeToken));
+    assert.equal(await p.order.count(), before);
+    assert.deepEqual(await p.productVariant.aggregate({ _sum: { stock: true } }), stock);
+    const events = await p.accessEvent.findMany({
+      where: { actorId: owner.id, action: { startsWith: "LIVE_VIDEO_KEY_" } },
+    });
+    assert.ok(events.some((e: any) => e.action === "LIVE_VIDEO_KEY_REVEALED"));
+    assert.ok(events.some((e: any) => e.action === "LIVE_VIDEO_KEY_ROTATED"));
+    assert.doesNotMatch(JSON.stringify(events), new RegExp(fakeToken));
+    revokeDuringRead = true;
+    const revoked = await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, code: recovery[1] })
+      .expect(401);
+    assert.doesNotMatch(JSON.stringify(revoked.body), new RegExp(fakeToken));
+  } finally {
+    await p.adminMfa.deleteMany({ where: { userId: owner.id } });
+    await p.user.update({
+      where: { id: owner.id },
+      data: { passwordHash: hash, authVersion: owner.authVersion },
+    });
+    delete process.env.IMAD_LIVE_KEY_SOCKET;
+    delete process.env.IMAD_LIVE_MEDIAMTX_ENABLED;
+    delete process.env.IMAD_LIVE_MEDIAMTX_PATH;
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await rm(dir, { recursive: true, force: true });
   }
 });
