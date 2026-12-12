@@ -61,6 +61,7 @@ async function fixture(context: BrowserContext, admin = false) {
     mediaEnabled: false,
     adaptive: false,
     videoViewers: null as number | null,
+    videoSignal: null as boolean | null,
     keyVersion: "1".repeat(64),
     keyCalls: [] as { action: string; body: Record<string, unknown> }[],
     orderWrites: [] as Record<string, unknown>[],
@@ -83,6 +84,7 @@ async function fixture(context: BrowserContext, admin = false) {
     videoProvider: state.videoProvider,
     mediaPlayerUrl: state.mediaPlayerUrl,
     videoViewers: state.videoViewers,
+    videoSignal: state.videoSignal,
     adaptive: state.adaptive,
     scheduledAt: null,
     startedAt: "2026-12-12T10:00:00Z",
@@ -613,17 +615,16 @@ for (const size of [
       playerReads++;
       return route.fulfill({
         contentType: "text/html",
-        body: '<html><body><video id="video" controls playsinline aria-label="FICTITIOUS STREAM"></video><div id="message"></div></body></html>',
+        body: '<html><body><video id="video" muted controls playsinline aria-label="FICTITIOUS STREAM"></video><div id="message"></div></body></html>',
       });
     });
     await page.goto(`/live?session=${id}`);
     await expect(page.locator(".live-product h2")).toHaveText(a.nameAr);
     await expect(page.locator(".live-viewers bdi")).toHaveText("0");
-    expect(playerReads).toBe(0);
-    await page.getByRole("button", { name: "تشغيل الفيديو", exact: true }).click();
+    await expect(page.getByRole("button", { name: "تشغيل الفيديو", exact: true })).toHaveCount(0);
     await expect(page.locator(".live-video iframe")).toHaveAttribute(
       "src",
-      "/media-live/webrtc/fixture-store?autoplay=true&muted=false&playsInline=true",
+      "/media-live/webrtc/fixture-store/?autoplay=true&muted=true&playsInline=true",
     );
     await expect.poll(() => playerReads).toBe(1);
     await expect(page.locator(".live-video")).toHaveClass(/live-video--media/);
@@ -839,7 +840,6 @@ test("HLS fallback keeps the same public live and product", async ({ page, conte
     route.fulfill({ contentType: "text/html", body: '<video id="video"></video>' }),
   );
   await page.goto("/live");
-  await page.getByRole("button", { name: "تشغيل الفيديو" }).click();
   await expect(page.locator(".live-video iframe")).toBeVisible({ timeout: 16000 });
   await expect(page.locator(".live-video iframe")).toHaveAttribute(
     "src",
@@ -867,17 +867,19 @@ test("HLS relay switches quality and pins a single player across products", asyn
   let masters = 0;
   await context.route("**/media-live/hls/imad-demo/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/auto.m3u8")) masters++;
+    if (path.endsWith("/auto.m3u8") && route.request().method() === "GET") masters++;
     const response = await route.fetch({ url: "http://127.0.0.1:18988" + path });
     await route.fulfill({ response });
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/live");
-  await page.getByRole("button", { name: "تشغيل الفيديو" }).click();
   const video = page.locator("video.live-hls");
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 14000 })
     .toBeGreaterThan(0.5);
+  await expect(video).toHaveJSProperty("muted", true);
+  await expect(video).toHaveJSProperty("playsInline", true);
+  await expect(page.locator(".live-sound")).toBeInViewport();
   const quality = page.locator(".live-quality");
   await expect(quality).toHaveValue("-1");
   const frames = () =>
@@ -886,6 +888,9 @@ test("HLS relay switches quality and pins a single player across products", asyn
   await expect.poll(frames, { timeout: 10000 }).toBeGreaterThan(before + 35);
   await expect(page.locator(".live-viewers bdi")).toHaveText("1");
   await page.screenshot({ path: info.outputPath("phone.png") });
+  await page.getByRole("button", { name: "تفعيل الصوت" }).click();
+  await expect(video).toHaveJSProperty("muted", false);
+  await expect(page.locator(".live-sound")).toHaveCount(0);
   for (const width of [360, 540]) {
     await quality.selectOption({ label: width + "p" });
     await expect
@@ -900,8 +905,68 @@ test("HLS relay switches quality and pins a single player across products", asyn
   const after = await frames();
   await expect.poll(frames, { timeout: 10000 }).toBeGreaterThan(after + 30);
   await page.screenshot({ path: info.outputPath("desktop.png") });
+  await expect(video).toHaveJSProperty("muted", false);
   expect(masters).toBe(1);
   expect(s.orderWrites).toHaveLength(0);
   s.status = "ENDED";
   await expect(video).toHaveCount(0);
+});
+
+test("Public page waits for OBS, autoplays on arrival and reconnects after signal loss", async ({
+  page,
+  context,
+}) => {
+  const s = await fixture(context);
+  Object.assign(s, {
+    videoProvider: "MEDIAMTX",
+    videoSignal: false,
+    videoViewers: 0,
+    mediaPlayerUrl: "/media-live/webrtc/imad-demo",
+  });
+  let reads = 0;
+  await context.route("**/media-live/webrtc/**", (route) => {
+    reads++;
+    return route.fulfill({
+      contentType: "text/html",
+      body: '<video id="video" muted playsinline controls></video>',
+    });
+  });
+  await page.goto("/live");
+  const waiting = page.getByText(/في انتظار إشارة البث/);
+  await expect(waiting).toBeVisible();
+  expect(reads).toBe(0);
+  s.videoSignal = true;
+  await expect(page.locator(".live-video iframe")).toHaveAttribute("src", /muted=true/);
+  await expect(page.locator(".live-sound")).toBeVisible();
+  expect(reads).toBe(1);
+  s.videoSignal = false;
+  await expect(waiting).toBeVisible();
+  await expect(page.locator(".live-video iframe")).toHaveCount(0);
+  s.videoSignal = true;
+  await expect.poll(() => reads).toBe(2);
+  expect(s.orderWrites).toEqual([]);
+  expect(s.presence).toBe(0);
+});
+test("Ending the session cancels pending HLS warm-up without loading WebRTC", async ({
+  page,
+  context,
+}) => {
+  const s = await fixture(context);
+  Object.assign(s, {
+    videoProvider: "MEDIAMTX",
+    videoSignal: true,
+    adaptive: true,
+    mediaPlayerUrl: "/media-live/webrtc/imad-demo",
+  });
+  let probes = 0;
+  await context.route("**/media-live/hls/**", (route) => {
+    if (route.request().method() === "HEAD") probes++;
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("/live");
+  await expect.poll(() => probes).toBeGreaterThan(0);
+  s.status = "ENDED";
+  await expect(page.locator(".live-hls")).toHaveCount(0);
+  await expect(page.locator(".live-video iframe")).toHaveCount(0);
+  await expect(page.locator(".live-sound")).toHaveCount(0);
 });

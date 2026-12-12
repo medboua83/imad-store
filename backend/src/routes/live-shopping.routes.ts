@@ -15,7 +15,7 @@ import {
   pinLiveCheckout,
 } from "../lib/live-shopping";
 import { liveAudience, updateLivePresence } from "../lib/live-presence";
-import { videoViewers } from "../lib/live-viewers";
+import { videoStatus } from "../lib/live-viewers";
 import { adaptivePort, liveVideoConfiguration } from "../lib/live-video";
 import { liveKeyStatus, readLiveKey, rotateLiveKey } from "../lib/live-video-keys";
 
@@ -30,7 +30,7 @@ async function publicSession(id?: string) {
   return {
     ...session,
     adaptive: !!session.mediaPlayerUrl && !!adaptivePort(),
-    videoViewers: await videoViewers(session),
+    ...(await videoStatus(session)),
   };
 }
 liveShoppingRoutes.get("/active", async (_req, res) =>
@@ -84,7 +84,7 @@ liveShoppingRoutes.get(
           ...s,
           audience: liveAudience(s.id),
           adaptive: s.status === "LIVE" && s.videoProvider === "MEDIAMTX" && !!adaptivePort(),
-          videoViewers: await videoViewers(s),
+          videoViewers: (await videoStatus(s)).videoViewers,
         })),
       ),
     });

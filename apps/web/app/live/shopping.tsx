@@ -7,6 +7,7 @@ import Link from "next/link";
 import { isAxiosError } from "axios";
 import {
   Eye,
+  Volume2,
   ShieldCheck,
   Scan,
   Radio,
@@ -33,7 +34,44 @@ import { analyticsAllowed } from "@/lib/store-analytics";
 import LiveCheckout from "./checkout";
 import "./live.css";
 
-// Remains mounted as the regie changes products; starting the external player requires a click.
+// Leave native controls available for pause, volume and accessibility.
+function MediaAction({ video }: { video: HTMLVideoElement }) {
+  const [muted, setMuted] = useState(true);
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    const sync = () => setMuted(video.muted || video.volume === 0);
+    const playing = () => setBlocked(false);
+    const denied = () => setBlocked(true);
+    sync();
+    video.addEventListener("volumechange", sync);
+    video.addEventListener("playing", playing);
+    video.addEventListener("live-play-denied", denied);
+    return () => {
+      video.removeEventListener("volumechange", sync);
+      video.removeEventListener("playing", playing);
+      video.removeEventListener("live-play-denied", denied);
+    };
+  }, [video]);
+  if (!muted && !blocked) return null;
+  return (
+    <button
+      type="button"
+      className="live-sound"
+      onClick={() => {
+        if (!blocked) {
+          video.muted = false;
+          if (video.volume === 0) video.volume = 1;
+        }
+        if (video.paused) void video.play().catch(() => setBlocked(true));
+      }}
+    >
+      {blocked ? <Play size={17} aria-hidden /> : <Volume2 size={17} aria-hidden />}
+      {blocked ? "تشغيل الفيديو" : "تفعيل الصوت"}
+    </button>
+  );
+}
+
+// Only the external YouTube player requires consent before loading.
 function LiveVideo({
   fitSlot,
   videoId,
@@ -51,7 +89,8 @@ function LiveVideo({
 }) {
   const [fallback, setFallback] = useState(false);
   const useDirect = useCallback(() => setFallback(true), []);
-  const [allowed, setAllowed] = useState(false);
+  const [youtubeAllowed, setYoutubeAllowed] = useState(false);
+  const [media, setMedia] = useState<HTMLVideoElement | null>(null);
   const [fill, setFill] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const ownPlayer = provider === "MEDIAMTX";
@@ -60,6 +99,7 @@ function LiveVideo({
     const doc = frame.current?.contentDocument;
     const video = doc?.querySelector<HTMLVideoElement>("video#video");
     if (!doc || !video) return;
+    setMedia(video);
     video.style.objectFit = fill ? "cover" : "contain";
     video.style.objectPosition = "50% 20%";
     video.style.background = "transparent";
@@ -104,11 +144,12 @@ function LiveVideo({
   const playable = status === "LIVE" && (ownPlayer ? !!mediaUrl : !!videoId);
   return (
     <div className={ownPlayer ? "live-video live-video--media" : "live-video"}>
-      {allowed && playable ? (
+      {(ownPlayer || youtubeAllowed) && playable ? (
         ownPlayer && adaptive && !fallback && mediaUrl ? (
           <AdaptiveVideo
             fill={fill}
             fallback={useDirect}
+            onVideo={setMedia}
             src={mediaUrl.replace("/webrtc/", "/hls/") + "/auto.m3u8"}
           />
         ) : (
@@ -118,7 +159,7 @@ function LiveVideo({
             title="البث المباشر"
             src={
               ownPlayer
-                ? `${mediaUrl}?autoplay=true&muted=false&playsInline=true`
+                ? `${mediaUrl}/?autoplay=true&muted=true&playsInline=true`
                 : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`
             }
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
@@ -132,23 +173,25 @@ function LiveVideo({
           <h2>{status === "LIVE" ? "شاهدوا التشكيلة مباشرة" : "التسوق المباشر"}</h2>
           {playable ? (
             <>
-              <p>
-                {ownPlayer
-                  ? "مشاهدة مباشرة عبر خادم فيديو المتجر."
-                  : "تشغيل الفيديو يتصل بخدمة YouTube الخارجية."}
-              </p>
-              <button className="live-button" onClick={() => setAllowed(true)}>
+              <p>تشغيل الفيديو يتصل بخدمة YouTube الخارجية.</p>
+              <button className="live-button" onClick={() => setYoutubeAllowed(true)}>
                 <Play size={18} />
                 تشغيل الفيديو
               </button>
             </>
           ) : (
-            <p>الفيديو غير متصل بعد. لا يتم بث صور أو فيديوهات وهمية هنا.</p>
+            <p role="status">
+              {ownPlayer && status === "WAITING"
+                ? "في انتظار إشارة البث. سيبدأ الفيديو تلقائياً دون صوت."
+                : status === "ENDED"
+                  ? "انتهى البث."
+                  : "الفيديو غير متصل بعد."}
+            </p>
           )}
         </div>
       )}
+      {ownPlayer && playable && media && <MediaAction video={media} />}
       {ownPlayer &&
-        allowed &&
         playable &&
         fitSlot &&
         createPortal(
@@ -276,6 +319,9 @@ export default function LiveShopping() {
       pinLock.current = false;
     }
   }
+  // A session can be on air before OBS connects. Zero readers does not mean no signal.
+  const waiting =
+    live?.status === "LIVE" && live.videoProvider === "MEDIAMTX" && live.videoSignal === false;
   const product = live?.product;
   const available = product?.variants.some((variant) => variant.stock > 0) ?? false;
   const colors = product
@@ -369,12 +415,14 @@ export default function LiveShopping() {
           <div className="live-layout">
             <section className="live-stage" aria-label="الفيديو">
               <div className="live-stage-bar" aria-label="حالة البث">
-                <span className={live.status === "LIVE" ? "live-dot" : ""}>
-                  {live.status === "LIVE"
-                    ? "مباشر"
-                    : live.status === "ENDED"
-                      ? "انتهى البث"
-                      : "موعد البث"}
+                <span className={live.status === "LIVE" && !waiting ? "live-dot" : ""}>
+                  {waiting
+                    ? "قريباً"
+                    : live.status === "LIVE"
+                      ? "مباشر"
+                      : live.status === "ENDED"
+                        ? "انتهى البث"
+                        : "موعد البث"}
                 </span>
                 {live.status === "LIVE" &&
                   live.videoProvider === "MEDIAMTX" &&
@@ -403,9 +451,9 @@ export default function LiveShopping() {
                 <LiveVideo
                   adaptive={live.adaptive === true}
                   fitSlot={fitSlot}
-                  key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}`}
+                  key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}:${live.status}:${waiting}`}
                   videoId={live.videoId}
-                  status={live.status}
+                  status={waiting ? "WAITING" : live.status}
                   provider={live.videoProvider}
                   mediaPlayerUrl={live.mediaPlayerUrl}
                 />
