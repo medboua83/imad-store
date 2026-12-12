@@ -861,6 +861,7 @@ test("HLS relay switches quality and pins a single player across products", asyn
   Object.assign(s, {
     videoProvider: "MEDIAMTX",
     adaptive: true,
+    videoViewers: 1,
     mediaPlayerUrl: "/media-live/webrtc/imad-demo",
   });
   let masters = 0;
@@ -879,6 +880,11 @@ test("HLS relay switches quality and pins a single player across products", asyn
     .toBeGreaterThan(0.5);
   const quality = page.locator(".live-quality");
   await expect(quality).toHaveValue("-1");
+  const frames = () =>
+    video.evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames);
+  const before = await frames();
+  await expect.poll(frames, { timeout: 10000 }).toBeGreaterThan(before + 35);
+  await expect(page.locator(".live-viewers bdi")).toHaveText("1");
   await page.screenshot({ path: info.outputPath("phone.png") });
   for (const width of [360, 540]) {
     await quality.selectOption({ label: width + "p" });
@@ -891,6 +897,8 @@ test("HLS relay switches quality and pins a single player across products", asyn
   s.revision++;
   await expect(page.getByText(b.nameAr).first()).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
+  const after = await frames();
+  await expect.poll(frames, { timeout: 10000 }).toBeGreaterThan(after + 30);
   await page.screenshot({ path: info.outputPath("desktop.png") });
   expect(masters).toBe(1);
   expect(s.orderWrites).toHaveLength(0);
