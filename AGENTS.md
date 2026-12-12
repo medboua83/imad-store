@@ -1,3 +1,11 @@
+## Page publique Live — candidat du 12 décembre 2026
+
+Refonte de la salle publique : scène vidéo sur toute la largeur, en-tête sombre compact, fiche produit flottante sur ordinateur et barre d’achat dédiée sur téléphone/tablette portrait. Photo, référence, prix, couleurs réellement disponibles et stock provenant du produit présenté ; rupture explicitée sur le bouton. Le compagnon ne couvre pas le premier plan 9:16 dans les cinq formats de recette. Contrôles de cadrage éloignés des contrôles natifs du lecteur. Formulaire à défilement propre, choix épinglé et vidéo conservée pendant les changements de produit.
+
+Recette locale : 22 scénarios UI réussis, compilation web réussie et lint sans erreur (avertissement commerce-tab préexistant). Cinq formats de 390 × 844 à 1440 × 900, cas additionnel 320 × 568, formulaire ordinateur/téléphone, rupture, consentement, plein écran, diffusion et sélection épinglée.
+
+Aucun endpoint, schéma, clé ou accès nouveau ; pas de modification des photos, prix, stock, paiements ni données commerciales. Le gestionnaire de clés de la PR #221 reste une activation séparée non autorisée à ce stade. Les trois contrôles applicatifs et verify de la PR #221 sont réussis (795 UI), fusion ac2206d ; la version f857494 est déployée sur la seule démo. Ce nouveau rendu reste candidat tant que sa publication n’est pas attestée dans les preuves privées outputs/live-public-studio-20261212 sur DATA. Production et portail opérateur exclus, sauvegardes automatiques toujours en pause.
+
 ## Régie vidéo et gestion de clé — candidat du 12 décembre 2026
 
 Panneau Connexion OBS en français/arabe, adresse copiée séparément, clé masquée par défaut et jamais préchargée. Consultation et régénération ADMIN avec mot de passe et MFA éventuelle, limitation des essais et historique sans secret. Affichage éphémère 60 s, retrait au départ/masquage/déconnexion ; rotation séparée avec avertissement de coupure OBS, révision, identifiant idempotent et copie age avant modification. Service Unix root dédié à un seul UID marchand et au seul flux configuré ; aucun shell, port TCP ou lecture de fichier protégé par le serveur web. Retour arrière et journal de reprise. Pas de schéma nouveau. Script d’installation explicite limité à la démo, sans régénération pendant l’installation ; activation de ce nouvel accès au secret à confirmer séparément.

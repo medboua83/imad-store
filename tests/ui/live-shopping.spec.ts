@@ -66,6 +66,7 @@ async function fixture(context: BrowserContext, admin = false) {
     presence: 0,
     external: [] as string[],
     failLive: false,
+    soldOut: false,
     loseOrderResponse: false,
     catalogueProducts: [a, b],
     catalogueReads: [] as string[],
@@ -84,7 +85,14 @@ async function fixture(context: BrowserContext, admin = false) {
     endedAt: null,
     revision: state.revision,
     presentationId: state.index ? secondPresentation : firstPresentation,
-    product: state.index ? b : a,
+    product: state.soldOut
+      ? {
+          ...(state.index ? b : a),
+          variants: (state.index ? b : a).variants.map((v) => ({ ...v, stock: 0 })),
+        }
+      : state.index
+        ? b
+        : a,
   });
   const session = () => ({
     ...current(),
@@ -268,6 +276,14 @@ for (const size of formats) {
     await expect(page.locator(".site-header, footer, .mobile-dock")).toHaveCount(0);
     const frame = (await page.locator(".live-video").boundingBox())!;
     expect(frame.width / frame.height).toBeCloseTo(9 / 16, 2);
+    // Buying remains reachable without covering the foreground picture.
+    const productCard = (await page.locator(".live-product").boundingBox())!;
+    expect(
+      productCard.x + productCard.width <= frame.x + 1 ||
+        frame.x + frame.width <= productCard.x + 1 ||
+        productCard.y >= frame.y + frame.height - 1,
+    ).toBe(true);
+    expect((await page.locator(".live-stage").boundingBox())!.width).toBe(size.width);
     const shell = (await page.locator(".live-shell").boundingBox())!;
     expect(shell.height).toBe(size.height);
     await expect(
@@ -309,6 +325,42 @@ for (const size of formats) {
     expect(state.orderWrites).toHaveLength(0);
   });
 }
+test("The public product companion follows availability and never offers an out-of-stock order", async ({
+  page,
+  context,
+}) => {
+  const state = await fixture(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/live?session=${id}`);
+  await expect(page.locator(".live-availability")).toHaveText("متوفر للطلب");
+  await expect(page.getByRole("list", { name: "الألوان المتوفرة" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.getByRole("button", { name: "أطلب هذا المنتج", exact: true })).toBeInViewport();
+  await noOverflow(page);
+  state.soldOut = true;
+  await expect(page.locator(".live-availability")).toHaveText("نفد المخزون");
+  await expect(page.getByRole("button", { name: "نفد المخزون", exact: true })).toBeDisabled();
+  await expect(page.getByRole("list", { name: "الألوان المتوفرة" })).toHaveCount(0);
+  expect(state.orderWrites).toHaveLength(0);
+  expect(state.writePaths).toHaveLength(0);
+});
+test("Desktop buying companion opens the pinned form without leaving or scrolling the video stage", async ({
+  page,
+  context,
+}) => {
+  const state = await fixture(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/live?session=${id}`);
+  await page.getByRole("button", { name: "أطلب هذا المنتج", exact: true }).click();
+  await expect(page.getByRole("button", { name: "إغلاق الطلب", exact: true })).toBeInViewport();
+  await expect(page.getByLabel("الاسم الكامل", { exact: true })).toBeInViewport();
+  await expect(page.locator(".live-product")).toHaveAttribute("inert", "");
+  expect((await page.locator(".live-stage").boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await noOverflow(page);
+  await page.getByRole("button", { name: "إغلاق الطلب", exact: true }).click();
+  await expect(page.locator("#live-checkout")).toHaveCount(0);
+  expect(state.orderWrites).toHaveLength(0);
+});
 test("A regie change reaches two viewers without reloading the selected video", async ({
   context,
   page,

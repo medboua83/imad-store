@@ -11,6 +11,8 @@ import {
   Maximize2,
   Minimize2,
   ArrowRight,
+  ArrowUpLeft,
+  Check,
 } from "lucide-react";
 import { BrandName } from "@/components/BrandingProvider";
 import { ProductPhoto } from "@/components/store/ProductPhoto";
@@ -246,6 +248,17 @@ export default function LiveShopping() {
       pinLock.current = false;
     }
   }
+  const product = live?.product;
+  const available = product?.variants.some((variant) => variant.stock > 0) ?? false;
+  const colors = product
+    ? [
+        ...new Map(
+          product.variants
+            .filter((variant) => variant.stock > 0)
+            .map((variant) => [variant.color, variant]),
+        ).values(),
+      ].filter((variant) => /^#[a-f0-9]{6}$/i.test(variant.color))
+    : [];
   return (
     <div ref={root} className="live-page" data-ordering={!!pin || undefined}>
       <header className="live-heading">
@@ -253,7 +266,7 @@ export default function LiveShopping() {
           <ArrowRight size={18} aria-hidden="true" />
           <span>المتجر</span>
         </Link>
-        <div>
+        <div className="live-heading-identity">
           <span className="live-eyebrow">
             <Radio size={16} aria-hidden="true" /> <BrandName />
           </span>
@@ -300,7 +313,7 @@ export default function LiveShopping() {
         <>
           <div className="live-layout">
             <section className="live-stage" aria-label="الفيديو">
-              <div className="live-stage-bar">
+              <div className="live-stage-bar" aria-label="حالة البث">
                 <span className={live.status === "LIVE" ? "live-dot" : ""}>
                   {live.status === "LIVE"
                     ? "مباشر"
@@ -308,7 +321,8 @@ export default function LiveShopping() {
                       ? "انتهى البث"
                       : "موعد البث"}
                 </span>
-                <span>
+                <span className="live-sync-label">
+                  {live.status === "LIVE" && <RefreshCw size={12} aria-hidden="true" />}
                   {live.status === "LIVE"
                     ? "المنتج يتحدث تلقائياً"
                     : live.scheduledAt
@@ -345,7 +359,15 @@ export default function LiveShopping() {
             </section>
             <div className="live-sidebar">
               <aside className="live-product" aria-label="المنتج المعروض" inert={!!pin}>
-                <p className="live-eyebrow">المنتج المعروض الآن</p>
+                <div className="live-product-kicker">
+                  <span>
+                    <ShoppingBag size={14} aria-hidden="true" />
+                    المنتج المعروض الآن
+                  </span>
+                  {live.status === "LIVE" && (
+                    <span className="live-product-on-air">على الهواء</span>
+                  )}
+                </div>
                 {live.product && live.status === "LIVE" ? (
                   <>
                     <Link
@@ -357,44 +379,70 @@ export default function LiveShopping() {
                         eager
                         images={live.product.images}
                         name={live.product.nameAr || live.product.nameFr}
-                        sizes="(max-width: 760px) 45vw, 330px"
+                        sizes="(max-width: 900px) 80px, 300px"
                         className="object-contain"
                       />
                     </Link>
-                    <div aria-live="polite">
-                      <span dir="ltr" className="live-reference">
-                        {live.product.reference}
-                      </span>
+                    <div className="live-product-info" aria-live="polite">
+                      <div className="live-product-meta">
+                        <span dir="ltr" className="live-reference">
+                          {live.product.reference}
+                        </span>
+                        <span className="live-availability" data-available={available}>
+                          {available ? <Check size={12} aria-hidden="true" /> : null}
+                          {available ? "متوفر للطلب" : "نفد المخزون"}
+                        </span>
+                      </div>
                       <h2>{live.product.nameAr || live.product.nameFr}</h2>
-                      <strong className="live-price" dir="ltr">
-                        {formatStoreAmount(live.product.price)} MAD
-                      </strong>
+                      <div className="live-product-price-row">
+                        <strong className="live-price" dir="ltr">
+                          {formatStoreAmount(live.product.price)} <span>MAD</span>
+                        </strong>
+                        {colors.length > 0 && (
+                          <ul className="live-product-colors" aria-label="الألوان المتوفرة">
+                            {colors.slice(0, 4).map((variant) => (
+                              <li
+                                key={variant.color}
+                                aria-label={variant.colorNameAr || variant.colorNameFr}
+                                title={variant.colorNameAr || variant.colorNameFr}
+                                style={{ backgroundColor: variant.color }}
+                              />
+                            ))}
+                            {colors.length > 4 && (
+                              <li className="live-product-more-colors">+{colors.length - 4}</li>
+                            )}
+                          </ul>
+                        )}
+                      </div>
                     </div>
-                    <p className="live-stock-help">
-                      {live.product.variants.some((v) => v.stock > 0)
-                        ? "اختاروا اللون والمقاس عند الطلب."
-                        : "نفد المخزون حالياً"}
-                    </p>
-                    <button
-                      className="live-button"
-                      disabled={
-                        failed || busy || !!pin || !live.product.variants.some((v) => v.stock > 0)
-                      }
-                      onClick={choose}
-                    >
-                      <ShoppingBag size={18} />
-                      {busy
-                        ? "جارٍ الاختيار…"
-                        : pin
-                          ? "طلبكم قيد التحضير أسفله"
-                          : "أطلب هذا المنتج"}
-                    </button>
-                    <Link
-                      href={`/products/${encodeURIComponent(live.product.slug)}`}
-                      className="live-details"
-                    >
-                      تفاصيل المنتج
-                    </Link>
+                    <div className="live-product-actions">
+                      <button
+                        className="live-button"
+                        disabled={
+                          failed || busy || !!pin || !live.product.variants.some((v) => v.stock > 0)
+                        }
+                        onClick={choose}
+                      >
+                        <ShoppingBag size={18} aria-hidden="true" />
+                        {busy
+                          ? "جارٍ الاختيار…"
+                          : !available
+                            ? "نفد المخزون"
+                            : pin
+                              ? "طلبكم قيد التحضير أسفله"
+                              : "أطلب هذا المنتج"}
+                        <ArrowUpLeft className="live-order-arrow" size={18} aria-hidden="true" />
+                      </button>
+                      <div className="live-product-footnote">
+                        <p className="live-stock-help">اللون والمقاس في الخطوة التالية</p>
+                        <Link
+                          href={`/products/${encodeURIComponent(live.product.slug)}`}
+                          className="live-details"
+                        >
+                          تفاصيل المنتج
+                        </Link>
+                      </div>
+                    </div>
                   </>
                 ) : (
                   <p>
