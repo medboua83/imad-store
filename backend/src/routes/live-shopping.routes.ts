@@ -15,7 +15,8 @@ import {
   pinLiveCheckout,
 } from "../lib/live-shopping";
 import { liveAudience, updateLivePresence } from "../lib/live-presence";
-import { liveVideoConfiguration } from "../lib/live-video";
+import { videoViewers } from "../lib/live-viewers";
+import { adaptivePort, liveVideoConfiguration } from "../lib/live-video";
 import { liveKeyStatus, readLiveKey, rotateLiveKey } from "../lib/live-video-keys";
 
 export const liveShoppingRoutes = Router();
@@ -23,8 +24,17 @@ liveShoppingRoutes.use((_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
+async function publicSession(id?: string) {
+  const session = await livePublic(id);
+  if (!session || session.status !== "LIVE" || session.videoProvider !== "MEDIAMTX") return session;
+  return {
+    ...session,
+    adaptive: !!session.mediaPlayerUrl && !!adaptivePort(),
+    videoViewers: await videoViewers(session),
+  };
+}
 liveShoppingRoutes.get("/active", async (_req, res) =>
-  res.json({ success: true, data: await livePublic() }),
+  res.json({ success: true, data: await publicSession() }),
 );
 liveShoppingRoutes.get("/video", authenticate, requirePermission("content.manage"), (_req, res) =>
   res.json({ success: true, data: liveVideoConfiguration() }),
@@ -69,7 +79,14 @@ liveShoppingRoutes.get(
     const statistics = canAdmin(access, "orders.read") || canAdmin(access, "analytics.read");
     res.json({
       success: true,
-      data: (await liveAdmin(statistics)).map((s) => ({ ...s, audience: liveAudience(s.id) })),
+      data: await Promise.all(
+        (await liveAdmin(statistics)).map(async (s) => ({
+          ...s,
+          audience: liveAudience(s.id),
+          adaptive: s.status === "LIVE" && s.videoProvider === "MEDIAMTX" && !!adaptivePort(),
+          videoViewers: await videoViewers(s),
+        })),
+      ),
     });
   },
 );
@@ -86,7 +103,7 @@ liveShoppingRoutes.post(
   async (req, res) => res.json({ success: true, data: await liveAction(req.params.id, req.body) }),
 );
 liveShoppingRoutes.get("/:id", async (req, res) => {
-  const data = await livePublic(req.params.id);
+  const data = await publicSession(req.params.id);
   res.status(data ? 200 : 404).json({ success: !!data, data });
 });
 liveShoppingRoutes.post(

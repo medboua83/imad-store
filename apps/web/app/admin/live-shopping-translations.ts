@@ -1,4 +1,9 @@
 export const liveShoppingArabic: Record<string, string> = {
+  "HLS et WebRTC · Les aperçus sont inclus. Le public peut voir la vidéo avec quelques secondes de retard.":
+    "يشمل العدد معاينات البث واتصالات HLS وWebRTC. قد تصل الصورة إلى الجمهور بتأخير بضع ثوانٍ.",
+  "Contrôle WebRTC": "معاينة WebRTC",
+  "Lectures en direct": "اتصالات المشاهدة الآن",
+  "Un même spectateur peut ouvrir plusieurs lecteurs.": "يمكن للمشاهد نفسه فتح البث أكثر من مرة.",
   "Dans OBS : service WHIP, adresse et clé dans le panneau Connexion OBS ci-dessus.":
     "في OBS، اختاروا WHIP واستعملوا العنوان والمفتاح من لوحة ربط OBS أعلاه.",
   "Le direct vidéo et la playlist se commandent séparément.":

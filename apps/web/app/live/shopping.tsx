@@ -1,10 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import AdaptiveVideo from "./adaptive";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import {
+  Eye,
   ShieldCheck,
   Scan,
   Radio,
@@ -38,13 +40,17 @@ function LiveVideo({
   status,
   provider,
   mediaPlayerUrl,
+  adaptive,
 }: {
   fitSlot: HTMLDivElement | null;
   videoId: string | null;
   status: string;
   provider?: string;
+  adaptive?: boolean;
   mediaPlayerUrl?: string | null;
 }) {
+  const [fallback, setFallback] = useState(false);
+  const useDirect = useCallback(() => setFallback(true), []);
   const [allowed, setAllowed] = useState(false);
   const [fill, setFill] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -99,19 +105,27 @@ function LiveVideo({
   return (
     <div className={ownPlayer ? "live-video live-video--media" : "live-video"}>
       {allowed && playable ? (
-        <iframe
-          ref={frame}
-          onLoad={frameFit}
-          title="البث المباشر"
-          src={
-            ownPlayer
-              ? `${mediaUrl}?autoplay=true&muted=false&playsInline=true`
-              : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`
-          }
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
+        ownPlayer && adaptive && !fallback && mediaUrl ? (
+          <AdaptiveVideo
+            fill={fill}
+            fallback={useDirect}
+            src={mediaUrl.replace("/webrtc/", "/hls/") + "/auto.m3u8"}
+          />
+        ) : (
+          <iframe
+            ref={frame}
+            onLoad={frameFit}
+            title="البث المباشر"
+            src={
+              ownPlayer
+                ? `${mediaUrl}?autoplay=true&muted=false&playsInline=true`
+                : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`
+            }
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        )
       ) : (
         <div className="live-video-placeholder">
           <Radio size={38} aria-hidden="true" />
@@ -362,6 +376,21 @@ export default function LiveShopping() {
                       ? "انتهى البث"
                       : "موعد البث"}
                 </span>
+                {live.status === "LIVE" &&
+                  live.videoProvider === "MEDIAMTX" &&
+                  !failed &&
+                  typeof live.videoViewers === "number" &&
+                  Number.isSafeInteger(live.videoViewers) &&
+                  live.videoViewers >= 0 && (
+                    <span
+                      className="live-viewers"
+                      title="عدد اتصالات المشاهدة، وقد يشاهد الشخص نفسه من أكثر من جهاز"
+                    >
+                      <Eye size={16} aria-hidden="true" />
+                      <span className="sr-only">اتصالات المشاهدة الآن </span>
+                      <bdi dir="ltr">{live.videoViewers}</bdi>
+                    </span>
+                  )}
                 {live.status !== "LIVE" && live.scheduledAt && (
                   <span className="live-sync-label">
                     {new Date(live.scheduledAt).toLocaleString("ar-MA", {
@@ -372,6 +401,7 @@ export default function LiveShopping() {
               </div>
               <div className="live-canvas">
                 <LiveVideo
+                  adaptive={live.adaptive === true}
                   fitSlot={fitSlot}
                   key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}`}
                   videoId={live.videoId}

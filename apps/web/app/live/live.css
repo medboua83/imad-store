@@ -180,6 +180,17 @@
   background: #211c16ad;
   backdrop-filter: blur(16px);
 }
+.live-stage-bar > .live-viewers {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff9ef;
+  gap: 6px;
+  background: #211c16d9;
+}
+.live-viewers svg {
+  color: #edcf91;
+}
 .live-stage-bar > span:empty {
   display: none;
 }
@@ -941,4 +952,33 @@
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+.live-blur, .live-hls {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-position: 50% 20%;
+}
+.live-blur {
+  pointer-events: none;
+  object-fit: cover;
+  transform: scale(1.12);
+  filter: blur(28px) brightness(.58);
+}
+.live-quality {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  max-width: 92px;
+  padding: 4px 10px;
+  border: 1px solid #fff8e54d;
+  border-radius: 22px;
+  background: #211c16e6;
+  color: #fff9ef;
+  font: inherit;
+  font-size: 13px;
 }

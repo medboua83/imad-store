@@ -99,3 +99,30 @@ Le serveur web ne reçoit pas le droit de lire `/etc/imad-mediamtx` et ne lance 
 ### Affichage vertical
 
 Pour MediaMTX, le lecteur occupe toute la zone vidéo. Le cadrage entier 9:16 est conservé et le même flux alimente un fond flouté qui remplit les bandes, sans seconde connexion réseau. Le bouton « Remplir » recadre volontairement l’image ; « Voir en entier » rétablit le cadrage original sans reconnecter le direct. La pause et la fin arrêtent aussi le fond. Une source YouTube externe n’est jamais inspectée ou modifiée par cette adaptation.
+
+## Lectures en direct
+
+Pour chaque boutique, définir `IMAD_LIVE_MEDIAMTX_API_PORT` dans son profil serveur avec le port de contrôle local de son instance MediaMTX. Par exemple, utiliser `9997` si le service de cette boutique écoute sur `127.0.0.1:9997`. Conserver l’API sur la boucle locale, sans accès public. Ne pas renseigner le port vidéo WebRTC. Vérifier que le chemin configuré correspond au flux du marchand.
+
+Lors d’une session Live Shopping MediaMTX en direct, la régie et la page publique affichent le nombre de connexions de lecture établies ayant reçu des paquets du serveur. Le compteur inclut les lecteurs directs et les aperçus connectés au même flux. Il exclut la source OBS et les connexions en cours de négociation. Une personne peut ouvrir plusieurs lecteurs. Une vidéo en pause peut rester connectée. Le chiffre ne prouve pas que les images sont fluides.
+
+La lecture du serveur est mutualisée pendant deux secondes. La requête demande au maximum 1 000 sessions WebRTC par instance, émetteurs compris. Une réponse partielle est traitée comme indisponible pour éviter de sous-estimer l’audience. Les pages visibles se mettent à jour en quelques secondes. Sans diffusion connectée, le compteur vaut zéro. Si les mesures sont indisponibles ou incomplètes, la régie affiche « — » et le badge public disparaît. Seul le total est transmis. Les pages actives avec consentement restent un indicateur distinct dans la régie. Aucun comptage YouTube ou Instagram n’est déduit de cette mesure.
+
+### Diffusion verticale adaptative (optionnelle)
+
+OBS continue de publier en WHIP vers le chemin habituel. La régie utilise le lien de contrôle WebRTC. Le lecteur public ouvre HLS au clic, uniquement si le serveur annonce le mode adaptatif. Les navigateurs compatibles HLS natif gèrent le débit automatiquement. Les autres utilisent hls.js, avec un choix Auto, 360p ou 540p. En cas d’échec ou de démarrage trop lent, le lecteur essaie WebRTC. Le produit change au rythme de la régie. Le décalage vidéo peut atteindre plusieurs secondes. Annoncer la référence et vérifier la sélection avant commande.
+
+1. Préparer une instance par boutique avec ses propres ports locaux. Les exemples de services et de routage concernent exclusivement la démo. Ne pas les installer sur un relais actif. Sauvegarder la configuration et la version courante.
+2. Dans le fichier privé MediaMTX, remplacer uniquement la ligne qui désactive RTSP par les trois lignes ci-dessous. Garder les règles de publication, le chemin et le mot de passe existants. Le port 18554 ne doit écouter que sur la boucle locale. Ne jamais publier les ports de contrôle.
+
+```yaml
+rtsp: true
+rtspAddress: 127.0.0.1:18554
+rtspTransports: [tcp]
+```
+
+3. Installer FFmpeg avec libx264 et AAC. Le service isolé donné dans `ops/mediamtx/imad-hls-demo.service` utilise Node et `adaptive.cjs`, avec un plafond de 512 Mio et un cœur. Le chemin absolu du convertisseur peut être défini via FFMPEG_BIN. Le relais ne lance qu’un encodeur par source prête. Segments temporaires d’une seconde dans le répertoire d’exécution, fenêtre de huit segments, sans enregistrement long terme.
+4. Insérer le bloc `nginx-hls-demo.conf` uniquement dans le site HTTPS de démonstration. Vérifier la configuration avant rechargement. Contrôler que le flux reste inaccessible hors diffusion et que /readers reste privé. Le lecteur n’utilise ni CDN externe ni clé de publication.
+5. Une fois le service testé, ajouter au profil privé de la démo IMAD_LIVE_MEDIAMTX_API_PORT=9997 et IMAD_LIVE_HLS_PORT=18988. Relancer uniquement cette boutique. Pour revenir à WebRTC, retirer IMAD_LIVE_HLS_PORT puis relancer la boutique avant de désactiver le relais HLS.
+
+Le compteur additionne les lectures WebRTC et les sessions HLS ayant reçu un segment au cours des dix dernières secondes. Une session de lecture HLS utilise un identifiant aléatoire temporaire en mémoire, sans cookie, adresse IP conservée ni lien client. Changer de qualité conserve la session. Les sessions inactives expirent après environ une minute. Après un changement de protocole, les deux lectures peuvent se chevaucher durant dix secondes. Si une mesure est indisponible, aucun total partiel n’est publié. Le plafond de 5 000 sessions temporaires est une limite mémoire, sans garantie de débit. Les plafonds de lecteurs WebRTC/RTSP restent ceux du relais, distincts du nombre de spectateurs HLS.

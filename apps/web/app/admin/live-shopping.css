@@ -394,3 +394,31 @@
     padding: 20px;
   }
 }
+
+.admin-live-viewers {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-top: 16px;
+  background: #fcf6e9;
+  border: 1px solid #e6d6b6;
+  border-radius: 12px;
+  color: #382c1d;
+}
+.admin-live-viewers svg {
+  flex: none;
+  color: #886329;
+}
+.admin-live-viewers small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.5;
+  color: #665742;
+}
+.admin-live-viewers bdi {
+  margin-inline-start: auto;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
