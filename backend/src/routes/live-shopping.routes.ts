@@ -10,6 +10,7 @@ import {
   pinLiveCheckout,
 } from "../lib/live-shopping";
 import { liveAudience, updateLivePresence } from "../lib/live-presence";
+import { liveVideoConfiguration } from "../lib/live-video";
 
 export const liveShoppingRoutes = Router();
 liveShoppingRoutes.use((_req, res, next) => {
@@ -18,6 +19,9 @@ liveShoppingRoutes.use((_req, res, next) => {
 });
 liveShoppingRoutes.get("/active", async (_req, res) =>
   res.json({ success: true, data: await livePublic() }),
+);
+liveShoppingRoutes.get("/video", authenticate, requirePermission("content.manage"), (_req, res) =>
+  res.json({ success: true, data: liveVideoConfiguration() }),
 );
 liveShoppingRoutes.get(
   "/sessions",

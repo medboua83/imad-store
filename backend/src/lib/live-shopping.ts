@@ -6,6 +6,7 @@ import { prisma } from "./prisma";
 import { publicProductVisibility } from "./public-product-visibility";
 import { storeIdentity } from "./store-installation";
 import { AppError } from "../middleware/error.middleware";
+import { assertLiveVideo, liveVideoConfiguration } from "./live-video";
 
 export const liveId = z.string().regex(/^[a-f0-9]{24}$/);
 const definition = z
@@ -18,6 +19,7 @@ const definition = z
       .refine((ids) => new Set(ids).size === ids.length),
     // Only the public YouTube video ID. No stream key, arbitrary iframe HTML or server fetch.
     videoId: z.union([z.literal(""), z.string().regex(/^[a-zA-Z0-9_-]{11}$/)]).default(""),
+    videoProvider: z.enum(["YOUTUBE", "MEDIAMTX"]).default("YOUTUBE"),
     scheduledAt: z.string().datetime().nullable().default(null),
   })
   .strict();
@@ -57,6 +59,11 @@ export async function livePublic(id?: string) {
     title: session.title,
     status: session.status,
     videoId: session.videoId,
+    videoProvider: session.videoProvider,
+    mediaPlayerUrl:
+      session.videoProvider === "MEDIAMTX" && session.status === "LIVE"
+        ? liveVideoConfiguration().playerUrl
+        : null,
     scheduledAt: session.scheduledAt,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
@@ -68,6 +75,7 @@ export async function livePublic(id?: string) {
 
 export async function liveCreate(input: unknown) {
   const data = definition.parse(input);
+  assertLiveVideo(data.videoProvider, data.videoId);
   return prisma.$transaction(async (tx) => {
     await assertProducts(tx, data.productIds);
     return tx.liveSession.create({
@@ -115,6 +123,7 @@ export async function liveAction(id: string, input: unknown) {
       if (["LIVE", "ENDED"].includes(session.status) || !data.definition)
         throw new AppError("Seul un live non commencé peut être modifié.", 409);
       await assertProducts(tx, data.definition.productIds);
+      assertLiveVideo(data.definition.videoProvider, data.definition.videoId);
       patch = {
         ...patch,
         ...data.definition,
@@ -126,6 +135,7 @@ export async function liveAction(id: string, input: unknown) {
       if (!["DRAFT", "SCHEDULED"].includes(session.status))
         throw new AppError("Ce live ne peut pas être démarré.", 409);
       await assertProducts(tx, session.productIds);
+      assertLiveVideo(session.videoProvider, session.videoId);
       index = 0;
       patch = {
         ...patch,

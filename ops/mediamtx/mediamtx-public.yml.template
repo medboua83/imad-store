@@ -1,0 +1,47 @@
+# Render only in a private directory after approving public activation.
+# Replace the placeholders locally; never commit the rendered file or OBS token.
+logLevel: warn
+logDestinations: [stdout]
+authMethod: internal
+authInternalUsers:
+  - user: imad-demo
+    pass: 'sha256:__PUBLISHER_PASSWORD_SHA256_BASE64__'
+    permissions:
+      - action: publish
+        path: imad-demo
+  - user: any
+    permissions:
+      - action: read
+        path: imad-demo
+  - user: any
+    ips: [127.0.0.1, '::1']
+    permissions:
+      - action: api
+      - action: metrics
+api: true
+apiAddress: 127.0.0.1:9997
+metrics: true
+metricsAddress: 127.0.0.1:9998
+pprof: false
+playback: false
+rtsp: false
+rtmp: false
+hls: false
+webrtc: true
+webrtcAddress: 127.0.0.1:8889
+webrtcAllowOrigins: ['https://demo.imadmode.com']
+webrtcTrustedProxies: [127.0.0.1/32]
+webrtcLocalUDPAddress: 0.0.0.0:8189
+webrtcLocalTCPAddress: 0.0.0.0:8189
+webrtcIPsFromInterfaces: false
+webrtcAdditionalHosts: ['__PUBLIC_IPV4__']
+webrtcICEServers2: []
+srt: false
+moq: false
+pathDefaults:
+  record: false
+  overridePublisher: false
+  maxReaders: 50
+paths:
+  imad-demo:
+    source: publisher

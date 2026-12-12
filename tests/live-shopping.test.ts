@@ -174,6 +174,7 @@ test("Two viewers receive the same featured product, pin A, then see B without c
   assert.deepEqual(Object.keys(current).sort(), [
     "endedAt",
     "id",
+    "mediaPlayerUrl",
     "presentationId",
     "product",
     "revision",
@@ -182,6 +183,7 @@ test("Two viewers receive the same featured product, pin A, then see B without c
     "status",
     "title",
     "videoId",
+    "videoProvider",
   ]);
   pin = (
     await request(app)
@@ -460,5 +462,76 @@ test("A second merchant cannot see the live, reuse its checkout token or authent
       });
     await second?.$disconnect();
     await dropDatabase(otherDb);
+  }
+});
+
+test("MediaMTX configuration is private, deployment-owned and disabled until activated", async () => {
+  const ordersBefore = await p.order.count();
+  const stockBefore = (await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock;
+  const active = (await request(app).get("/api/live/active")).body.data;
+  if (active) await request(app).post(`/api/live/sessions/${active.id}/action`).set(auth(editor)).send({ action: "END", expectedRevision: active.revision }).expect(200);
+  await request(app).get("/api/live/video").expect(401);
+  await request(app).get("/api/live/video").set(auth(reader)).expect(403);
+  const config = (await request(app).get("/api/live/video").set(auth(editor)).expect(200)).body
+    .data;
+  assert.equal(config.mediamtxAvailable, false);
+  const media = {
+    title: "Live vidéo privé",
+    productIds: [a.id],
+    videoId: "",
+    videoProvider: "MEDIAMTX",
+  };
+  await request(app).post("/api/live/sessions").set(auth(editor)).send(media).expect(409);
+  process.env.IMAD_LIVE_MEDIAMTX_ENABLED = "true";
+  process.env.IMAD_LIVE_MEDIAMTX_PATH = "../another-store?token=secret";
+  await request(app).post("/api/live/sessions").set(auth(editor)).send(media).expect(409);
+  process.env.IMAD_LIVE_MEDIAMTX_PATH = "fixture-store";
+  try {
+    const ready = (await request(app).get("/api/live/video").set(auth(editor)).expect(200)).body
+      .data;
+    assert.deepEqual(ready, {
+      mediamtxAvailable: true,
+      playerUrl: "/media-live/webrtc/fixture-store",
+      whipUrl: "/media-live/webrtc/fixture-store/whip",
+    });
+    await request(app)
+      .post("/api/live/sessions")
+      .set(auth(editor))
+      .send({ ...media, videoId: "abc123XYZ_0" })
+      .expect(400);
+    await request(app)
+      .post("/api/live/sessions")
+      .set(auth(editor))
+      .send({ ...media, playerUrl: "https://evil.invalid" })
+      .expect(400);
+    const created = (
+      await request(app).post("/api/live/sessions").set(auth(editor)).send(media).expect(201)
+    ).body.data;
+    const started = (
+      await request(app)
+        .post(`/api/live/sessions/${created.id}/action`)
+        .set(auth(editor))
+        .send({ action: "START", expectedRevision: created.revision })
+        .expect(200)
+    ).body.data;
+    const viewed = (await request(app).get("/api/live/active").expect(200)).body.data;
+    assert.equal(viewed.videoProvider, "MEDIAMTX");
+    assert.equal(viewed.mediaPlayerUrl, "/media-live/webrtc/fixture-store");
+    assert.equal(viewed.videoId, null);
+    assert.equal(viewed.whipUrl, undefined);
+    await request(app)
+      .post(`/api/live/sessions/${created.id}/action`)
+      .set(auth(editor))
+      .send({ action: "END", expectedRevision: started.revision })
+      .expect(200);
+    assert.equal(
+      (await request(app).get(`/api/live/${created.id}`).expect(200)).body.data.mediaPlayerUrl,
+      null,
+    );
+    assert.equal(await p.order.count(), ordersBefore);
+    assert.equal((await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock, stockBefore);
+  } finally {
+    delete process.env.IMAD_LIVE_MEDIAMTX_ENABLED;
+    delete process.env.IMAD_LIVE_MEDIAMTX_PATH;
   }
 });

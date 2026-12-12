@@ -2,6 +2,8 @@
 
 La boutique et ses clés restent indépendantes des autres marchands. Aucune API Meta, diffusion OBS, création de chaîne ou émission vidéo n'est déclenchée par le module. Les essais applicatifs utilisent des bases et commandes fictives isolées ; ils ne certifient pas le fonctionnement d'un véritable direct.
 
+Une source vidéo MediaMTX peut être activée séparément par l’exploitant ; voir [installation, sécurité et recette](LIVE_MEDIAMTX.md). Les sessions existantes gardent YouTube.
+
 ## Parcours marchand
 
 - Ouvrir `/admin?tab=live`. L'accès à la régie exige `content.manage` ; un administrateur y accède également. Les chiffres commerciaux nécessitent en plus `orders.read` ou `analytics.read`. Un opérateur de support n'obtient aucun nouvel accès.

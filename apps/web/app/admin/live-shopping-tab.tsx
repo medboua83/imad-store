@@ -8,6 +8,8 @@ import {
   actLive,
   createLive,
   readLives,
+  readLiveVideoConfiguration,
+  type LiveVideoConfiguration,
   type LiveAdmin,
   type LiveDefinition,
 } from "@/lib/live-shopping";
@@ -15,12 +17,34 @@ import { formatStoreAmount } from "@/lib/store-money";
 import { useAdminLocale } from "./admin-locale";
 import "./live-shopping.css";
 
-const blank = (): LiveDefinition => ({ title: "", productIds: [], videoId: "", scheduledAt: null });
+const blank = (): LiveDefinition => ({
+  title: "",
+  productIds: [],
+  videoId: "",
+  videoProvider: "YOUTUBE",
+  scheduledAt: null,
+});
 export default function LiveShoppingTab() {
   const { t, locale } = useAdminLocale();
   const [sessions, setSessions] = useState<LiveAdmin[]>([]),
     [failed, setFailed] = useState(false),
     [loaded, setLoaded] = useState(false);
+  const [videoConfig, setVideoConfig] = useState<LiveVideoConfiguration | null>(null);
+  const [videoConfigError, setVideoConfigError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    readLiveVideoConfiguration(controller.signal)
+      .then((config) => {
+        if (!controller.signal.aborted) {
+          setVideoConfig(config);
+          setVideoConfigError(false);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setVideoConfigError(true);
+      });
+    return () => controller.abort();
+  }, []);
   const [form, setForm] = useState(blank),
     [editing, setEditing] = useState<{ id: string; revision: number } | null>(null);
   const [search, setSearch] = useState(""),
@@ -195,6 +219,7 @@ export default function LiveShoppingTab() {
                       title: session.title,
                       productIds: session.productIds,
                       videoId: session.videoId || "",
+                      videoProvider: session.videoProvider || "YOUTUBE",
                       scheduledAt: session.scheduledAt,
                     });
                   }}
@@ -379,7 +404,12 @@ export default function LiveShoppingTab() {
           <summary>{t("Comment connecter la vidéo ?")}</summary>
           <p>
             {t(
-              "Cette première version accepte un direct YouTube intégrable : renseignez son identifiant public de 11 caractères. La vidéo se charge après le clic du visiteur. Un live lancé uniquement dans l’application Instagram n’est pas automatiquement repris sur le site. Pour diffuser sur les deux plateformes, un dispositif de diffusion compatible doit être configuré et testé séparément.",
+              "Choisissez YouTube ou le serveur MediaMTX de la boutique. Pour MediaMTX, OBS utilise le service WHIP et une clé privée fournie séparément ; la régie ne reçoit jamais cette clé. Le direct vidéo et le démarrage des produits sont deux actions distinctes.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Pour YouTube, renseignez son identifiant public de 11 caractères. La vidéo se charge après le clic du visiteur. Un live lancé uniquement dans l’application Instagram n’est pas automatiquement repris sur le site. Pour diffuser sur les deux plateformes, un dispositif de diffusion compatible doit être configuré et testé séparément.",
             )}
           </p>
           <p>
@@ -428,16 +458,63 @@ export default function LiveShoppingTab() {
               />
             </label>
             <label>
-              {t("Identifiant vidéo YouTube (facultatif)")}
-              <input
-                dir="ltr"
-                maxLength={11}
-                pattern="[a-zA-Z0-9_-]{11}"
-                placeholder="Ex. abc123XYZ_0"
-                value={form.videoId}
-                onChange={(e) => setForm((f) => ({ ...f, videoId: e.target.value }))}
-              />
+              {t("Source vidéo")}
+              <select
+                aria-label={t("Source vidéo")}
+                value={form.videoProvider || "YOUTUBE"}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    videoProvider: e.target.value as "YOUTUBE" | "MEDIAMTX",
+                    videoId: "",
+                  }))
+                }
+              >
+                <option value="YOUTUBE">YouTube</option>
+                <option value="MEDIAMTX" disabled={!videoConfig?.mediamtxAvailable}>
+                  {t("Serveur vidéo du magasin (MediaMTX)")}
+                </option>
+              </select>
             </label>
+            {form.videoProvider === "MEDIAMTX" ? (
+              <div>
+                <p>
+                  {t(
+                    "Dans OBS : service WHIP, serveur ci-dessous et clé privée dans le champ Jeton Bearer. Ne partagez jamais la clé avec les spectateurs.",
+                  )}
+                </p>
+                {videoConfig?.mediamtxAvailable && videoConfig.whipUrl ? (
+                  <label>
+                    {t("Adresse du serveur OBS (WHIP)")}
+                    <input
+                      readOnly
+                      dir="ltr"
+                      value={
+                        typeof window === "undefined"
+                          ? videoConfig.whipUrl
+                          : `${window.location.origin}${videoConfig.whipUrl}`
+                      }
+                    />
+                  </label>
+                ) : (
+                  <p role="alert">
+                    {t("MediaMTX indisponible. Demandez son activation avant de créer ce live.")}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <label>
+                {t("Identifiant vidéo YouTube (facultatif)")}
+                <input
+                  dir="ltr"
+                  maxLength={11}
+                  pattern="[a-zA-Z0-9_-]{11}"
+                  placeholder="Ex. abc123XYZ_0"
+                  value={form.videoId}
+                  onChange={(e) => setForm((f) => ({ ...f, videoId: e.target.value }))}
+                />
+              </label>
+            )}
             <label>
               {t("Date prévue (heure de votre appareil)")}
               <input
@@ -473,6 +550,13 @@ export default function LiveShoppingTab() {
               />
             </label>
           </fieldset>
+          {videoConfigError && (
+            <p role="status">
+              {t(
+                "La disponibilité du serveur vidéo n’a pas pu être vérifiée. YouTube reste disponible.",
+              )}
+            </p>
+          )}
           <p className="admin-live-help">
             {t(
               "Choisissez les articles de votre catalogue existant. Leurs photos, références, prix et stocks sont réutilisés sans créer de copie.",

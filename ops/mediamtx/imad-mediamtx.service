@@ -1,0 +1,35 @@
+[Unit]
+Description=Imad isolated video relay (MediaMTX)
+After=network.target
+
+[Service]
+User=imadmedia
+Group=imadmedia
+ExecStart=/opt/imad-mediamtx/mediamtx /etc/imad-mediamtx/mediamtx.yml
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128
+LimitNOFILE=4096
+# Initial staging stays private; Internet activation is a separate, reviewed operation.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

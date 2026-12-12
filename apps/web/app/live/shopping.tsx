@@ -27,15 +27,36 @@ import LiveCheckout from "./checkout";
 import "./live.css";
 
 // Remains mounted as the regie changes products; starting the external player requires a click.
-function LiveVideo({ videoId, status }: { videoId: string | null; status: string }) {
+function LiveVideo({
+  videoId,
+  status,
+  provider,
+  mediaPlayerUrl,
+}: {
+  videoId: string | null;
+  status: string;
+  provider?: string;
+  mediaPlayerUrl?: string | null;
+}) {
   const [allowed, setAllowed] = useState(false);
+  const ownPlayer = provider === "MEDIAMTX";
+  // Refuse foreign origins, query strings, stream keys and arbitrary iframe HTML even in an invalid response.
+  const mediaUrl =
+    mediaPlayerUrl && /^\/media-live\/webrtc\/[a-z0-9][a-z0-9-]{2,63}$/.test(mediaPlayerUrl)
+      ? mediaPlayerUrl
+      : null;
+  const playable = status === "LIVE" && (ownPlayer ? !!mediaUrl : !!videoId);
   return (
     <div className="live-video">
-      {allowed && videoId ? (
+      {allowed && playable ? (
         <iframe
           title="البث المباشر"
-          src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`}
-          allow="encrypted-media; picture-in-picture; fullscreen"
+          src={
+            ownPlayer
+              ? `${mediaUrl}?autoplay=true&muted=false&playsInline=true`
+              : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`
+          }
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
         />
@@ -43,9 +64,13 @@ function LiveVideo({ videoId, status }: { videoId: string | null; status: string
         <div className="live-video-placeholder">
           <Radio size={38} aria-hidden="true" />
           <h2>{status === "LIVE" ? "شاهدوا التشكيلة مباشرة" : "التسوق المباشر"}</h2>
-          {videoId ? (
+          {playable ? (
             <>
-              <p>تشغيل الفيديو يتصل بخدمة YouTube الخارجية.</p>
+              <p>
+                {ownPlayer
+                  ? "مشاهدة مباشرة عبر خادم فيديو المتجر."
+                  : "تشغيل الفيديو يتصل بخدمة YouTube الخارجية."}
+              </p>
               <button className="live-button" onClick={() => setAllowed(true)}>
                 <Play size={18} />
                 تشغيل الفيديو
@@ -240,9 +265,11 @@ export default function LiveShopping() {
               </div>
               <div className="live-canvas">
                 <LiveVideo
-                  key={`${live.id}:${live.videoId}`}
+                  key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}`}
                   videoId={live.videoId}
                   status={live.status}
+                  provider={live.videoProvider}
+                  mediaPlayerUrl={live.mediaPlayerUrl}
                 />
               </div>
               <details className="live-video-options">

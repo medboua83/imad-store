@@ -56,6 +56,9 @@ async function fixture(context: BrowserContext, admin = false) {
     index: 0,
     revision: 1,
     status: "LIVE",
+    videoProvider: "YOUTUBE" as "YOUTUBE" | "MEDIAMTX",
+    mediaPlayerUrl: null as string | null,
+    mediaEnabled: false,
     orderWrites: [] as Record<string, unknown>[],
     orderKeys: [] as string[],
     presence: 0,
@@ -72,6 +75,8 @@ async function fixture(context: BrowserContext, admin = false) {
     title: "Live de démonstration",
     status: state.status,
     videoId: "abc123XYZ_0",
+    videoProvider: state.videoProvider,
+    mediaPlayerUrl: state.mediaPlayerUrl,
     scheduledAt: null,
     startedAt: "2026-12-12T10:00:00Z",
     endedAt: null,
@@ -123,6 +128,12 @@ async function fixture(context: BrowserContext, admin = false) {
         codEnabled: true,
         metaPixelEnabled: false,
         branding: { ...defaultStoreBranding, name: "Atelier Démonstration" },
+      });
+    if (path === "/api/live/video")
+      return reply({
+        mediamtxAvailable: state.mediaEnabled,
+        playerUrl: state.mediaEnabled ? "/media-live/webrtc/fixture-store" : null,
+        whipUrl: state.mediaEnabled ? "/media-live/webrtc/fixture-store/whip" : null,
       });
     if (path === "/api/live/sessions") {
       if (req.method() === "POST") {
@@ -496,4 +507,88 @@ test("The immersive live shell does not remove navigation from shop or ordinary 
     await expect(page.locator("footer")).toHaveCount(1);
     await expect(page.locator(".live-shell")).toHaveCount(0);
   }
+});
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+]) {
+  test(`MediaMTX remains mounted on product changes and stops at end ${size.width}x${size.height}`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize(size);
+    const state = await fixture(context);
+    state.videoProvider = "MEDIAMTX";
+    state.mediaPlayerUrl = "/media-live/webrtc/fixture-store";
+    let playerReads = 0;
+    await context.route("**/media-live/webrtc/**", (route) => {
+      playerReads++;
+      return route.fulfill({
+        contentType: "text/html",
+        body: '<html><body><video controls playsinline aria-label="FICTITIOUS STREAM"></video></body></html>',
+      });
+    });
+    await page.goto(`/live?session=${id}`);
+    await expect(page.locator(".live-product h2")).toHaveText(a.nameAr);
+    expect(playerReads).toBe(0);
+    await page.getByRole("button", { name: "تشغيل الفيديو", exact: true }).click();
+    await expect(page.locator(".live-video iframe")).toHaveAttribute(
+      "src",
+      "/media-live/webrtc/fixture-store?autoplay=true&muted=false&playsInline=true",
+    );
+    await expect.poll(() => playerReads).toBe(1);
+    state.index = 1;
+    state.revision++;
+    await expect(page.locator(".live-product h2")).toHaveText(b.nameAr);
+    expect(playerReads).toBe(1);
+    expect(state.external).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    state.status = "ENDED";
+    state.revision++;
+    await expect(page.locator(".live-video iframe")).toHaveCount(0);
+    expect(state.orderWrites).toHaveLength(0);
+  });
+}
+
+test("MediaMTX never embeds an arbitrary URL from a malformed response", async ({
+  page,
+  context,
+}) => {
+  const state = await fixture(context);
+  state.videoProvider = "MEDIAMTX";
+  state.mediaPlayerUrl = "https://evil.invalid/player?token=private";
+  await page.goto(`/live?session=${id}`);
+  await expect(page.locator(".live-product h2")).toHaveText(a.nameAr);
+  await expect(page.locator(".live-video iframe")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "تشغيل الفيديو", exact: true })).toHaveCount(0);
+});
+
+test("Regie offers only deployment-enabled MediaMTX and sends no stream credentials", async ({
+  page,
+  context,
+}) => {
+  const state = await fixture(context, true);
+  state.mediaEnabled = true;
+  await page.goto("/admin?tab=live");
+  await expect(page.getByLabel("Source vidéo", { exact: true })).toBeVisible();
+  await page.getByLabel("Source vidéo", { exact: true }).selectOption("MEDIAMTX");
+  await expect(page.getByLabel("Adresse du serveur OBS (WHIP)", { exact: true })).toHaveValue(
+    "http://127.0.0.1:3131/media-live/webrtc/fixture-store/whip",
+  );
+  await expect(
+    page.getByLabel("Identifiant vidéo YouTube (facultatif)", { exact: true }),
+  ).toHaveCount(0);
+  await page.getByLabel("Titre du live", { exact: true }).fill("Recette serveur vidéo");
+  await page.locator(".admin-live-picker button").first().click();
+  await page.getByRole("button", { name: "Créer le live", exact: true }).click();
+  await expect.poll(() => state.liveDefinitions.length).toBe(1);
+  expect(state.liveDefinitions[0]).toMatchObject({ videoProvider: "MEDIAMTX", videoId: "" });
+  expect(Object.keys(state.liveDefinitions[0]).some((k) => /token|key|password|url/i.test(k))).toBe(
+    false,
+  );
 });
