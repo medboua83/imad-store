@@ -1,6 +1,13 @@
 import { AppError } from "../middleware/error.middleware";
 
 // A deployment-owned path, never an arbitrary URL supplied by an administrator or visitor.
+export function adaptivePort() {
+  const port = process.env.IMAD_LIVE_HLS_PORT ?? "";
+  return /^[1-9]\d{3,4}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535
+    ? Number(port)
+    : null;
+}
+
 export function liveVideoConfiguration() {
   const path = process.env.IMAD_LIVE_MEDIAMTX_PATH ?? "";
   const available =

@@ -545,6 +545,8 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
     try {
       process.env.IMAD_LIVE_MEDIAMTX_API_PORT = "29971";
       globalThis.fetch = (async (url, options) => {
+        if (url === "http://127.0.0.1:29972/readers")
+          return Response.json({ path: "fixture-store", readers: 7 });
         if (url !== "http://127.0.0.1:29971/v3/webrtcsessions/list?itemsPerPage=1000")
           return denyExternal(url, options);
         calls++;
@@ -569,7 +571,14 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
         );
       }
       assert.equal(calls, 1);
+      assert.equal(activeData.body.data.adaptive, false);
+      process.env.IMAD_LIVE_HLS_PORT = "29972";
+      const withHls = await request(app).get("/api/live/active").expect(200);
+      assert.equal(withHls.body.data.videoViewers, 157);
+      assert.equal(withHls.body.data.adaptive, true);
+      assert.doesNotMatch(JSON.stringify(withHls.body), /29972|127[.]0[.]0[.]1/);
     } finally {
+      delete process.env.IMAD_LIVE_HLS_PORT;
       delete process.env.IMAD_LIVE_MEDIAMTX_API_PORT;
       globalThis.fetch = denyExternal;
     }

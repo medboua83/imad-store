@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import AdaptiveVideo from "./adaptive";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -39,13 +40,17 @@ function LiveVideo({
   status,
   provider,
   mediaPlayerUrl,
+  adaptive,
 }: {
   fitSlot: HTMLDivElement | null;
   videoId: string | null;
   status: string;
   provider?: string;
+  adaptive?: boolean;
   mediaPlayerUrl?: string | null;
 }) {
+  const [fallback, setFallback] = useState(false);
+  const useDirect = useCallback(() => setFallback(true), []);
   const [allowed, setAllowed] = useState(false);
   const [fill, setFill] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -100,19 +105,27 @@ function LiveVideo({
   return (
     <div className={ownPlayer ? "live-video live-video--media" : "live-video"}>
       {allowed && playable ? (
-        <iframe
-          ref={frame}
-          onLoad={frameFit}
-          title="البث المباشر"
-          src={
-            ownPlayer
-              ? `${mediaUrl}?autoplay=true&muted=false&playsInline=true`
-              : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`
-          }
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
+        ownPlayer && adaptive && !fallback && mediaUrl ? (
+          <AdaptiveVideo
+            fill={fill}
+            fallback={useDirect}
+            src={mediaUrl.replace("/webrtc/", "/hls/") + "/auto.m3u8"}
+          />
+        ) : (
+          <iframe
+            ref={frame}
+            onLoad={frameFit}
+            title="البث المباشر"
+            src={
+              ownPlayer
+                ? `${mediaUrl}?autoplay=true&muted=false&playsInline=true`
+                : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`
+            }
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        )
       ) : (
         <div className="live-video-placeholder">
           <Radio size={38} aria-hidden="true" />
@@ -388,6 +401,7 @@ export default function LiveShopping() {
               </div>
               <div className="live-canvas">
                 <LiveVideo
+                  adaptive={live.adaptive === true}
                   fitSlot={fitSlot}
                   key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}`}
                   videoId={live.videoId}

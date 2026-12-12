@@ -20,6 +20,7 @@ export type LivePublic = {
   status: "DRAFT" | "SCHEDULED" | "LIVE" | "ENDED";
   videoId: string | null;
   videoProvider?: "YOUTUBE" | "MEDIAMTX";
+  adaptive?: boolean;
   videoViewers?: number | null;
   mediaPlayerUrl?: string | null;
   scheduledAt: string | null;

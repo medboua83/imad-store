@@ -404,6 +404,20 @@ export default function LiveShoppingTab() {
             <div>
               <strong>{t("Lectures en direct")}</strong>
               <small>{t("Un même spectateur peut ouvrir plusieurs lecteurs.")}</small>
+              {currentLive.adaptive && (
+                <small>
+                  {t(
+                    "HLS et WebRTC · Les aperçus sont inclus. Le public peut voir la vidéo avec quelques secondes de retard.",
+                  )}
+                </small>
+              )}
+              {currentLive.adaptive &&
+                videoConfig?.playerUrl &&
+                /^\/media-live\/webrtc\/[a-z0-9][a-z0-9-]{2,63}$/.test(videoConfig.playerUrl) && (
+                  <a target="_blank" rel="noopener noreferrer" href={videoConfig.playerUrl + "/"}>
+                    {t("Contrôle WebRTC")}
+                  </a>
+                )}
             </div>
             <bdi dir="ltr">
               {!failed &&

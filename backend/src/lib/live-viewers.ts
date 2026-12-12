@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { liveVideoConfiguration } from "./live-video";
+import { adaptivePort, liveVideoConfiguration } from "./live-video";
 
 // Control API values never leave this module. Only an aggregate goes to the browser.
 const sessions = z.object({
@@ -25,7 +25,18 @@ async function sample(port: number, path: string): Promise<number | null> {
     if (items.length !== itemCount) return null;
     const peers = items.filter((x) => x.path === path && x.peerConnectionEstablished);
     if (!peers.some((x) => x.state === "publish")) return 0;
-    return peers.filter((x) => x.state === "read" && x.outboundRTPPackets > 0).length;
+    const webRTC = peers.filter((x) => x.state === "read" && x.outboundRTPPackets > 0).length;
+    const hls = adaptivePort();
+    if (!hls) return webRTC;
+    const reading = await fetch(`http://127.0.0.1:${hls}/readers`, {
+      redirect: "error",
+      signal: AbortSignal.timeout(300),
+    });
+    if (!reading.ok) return null;
+    const stats = z
+      .object({ path: z.literal(path), readers: z.number().int().min(0).max(5000) })
+      .parse(await reading.json());
+    return webRTC + stats.readers;
   } catch {
     return null;
   }
@@ -46,7 +57,7 @@ export async function videoViewers(session: { id: string; status: string; videoP
     port > 65535
   )
     return null;
-  const key = JSON.stringify([session.id, path, port]);
+  const key = JSON.stringify([session.id, path, port, adaptivePort()]);
   const now = Date.now();
   if (!cache || cache.key !== key || cache.expires <= now) {
     cache = { key, expires: now + 2000, count: sample(port, path) };

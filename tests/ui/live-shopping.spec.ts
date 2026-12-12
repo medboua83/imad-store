@@ -59,6 +59,7 @@ async function fixture(context: BrowserContext, admin = false) {
     videoProvider: "YOUTUBE" as "YOUTUBE" | "MEDIAMTX",
     mediaPlayerUrl: null as string | null,
     mediaEnabled: false,
+    adaptive: false,
     videoViewers: null as number | null,
     keyVersion: "1".repeat(64),
     keyCalls: [] as { action: string; body: Record<string, unknown> }[],
@@ -82,6 +83,7 @@ async function fixture(context: BrowserContext, admin = false) {
     videoProvider: state.videoProvider,
     mediaPlayerUrl: state.mediaPlayerUrl,
     videoViewers: state.videoViewers,
+    adaptive: state.adaptive,
     scheduledAt: null,
     startedAt: "2026-12-12T10:00:00Z",
     endedAt: null,
@@ -819,4 +821,79 @@ test("Audience counts match in the control room and public live and disappear on
   await expect(dashboard).toHaveCount(0);
   await expect(badge).toHaveCount(0);
   expect(state.orderWrites).toHaveLength(0);
+});
+
+test("HLS fallback keeps the same public live and product", async ({ page, context }) => {
+  const s = await fixture(context);
+  Object.assign(s, {
+    videoProvider: "MEDIAMTX",
+    adaptive: true,
+    mediaPlayerUrl: "/media-live/webrtc/imad-demo",
+  });
+  let hits = 0;
+  await context.route("**/media-live/hls/**", (route) => {
+    hits++;
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await context.route("**/media-live/webrtc/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: '<video id="video"></video>' }),
+  );
+  await page.goto("/live");
+  await page.getByRole("button", { name: "تشغيل الفيديو" }).click();
+  await expect(page.locator(".live-video iframe")).toBeVisible({ timeout: 16000 });
+  await expect(page.locator(".live-video iframe")).toHaveAttribute(
+    "src",
+    /^\/media-live\/webrtc\/imad-demo\?/,
+  );
+  expect(hits).toBeGreaterThan(0);
+  await expect(page.locator(".live-hls")).toHaveCount(0);
+  s.status = "ENDED";
+  await expect(page.locator(".live-video iframe")).toHaveCount(0);
+  expect(s.orderWrites).toHaveLength(0);
+});
+
+test("HLS relay switches quality and pins a single player across products", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(process.env.IMAD_HLS_FIXTURE !== "1", "Requires the isolated local relay");
+  const s = await fixture(context);
+  Object.assign(s, {
+    videoProvider: "MEDIAMTX",
+    adaptive: true,
+    mediaPlayerUrl: "/media-live/webrtc/imad-demo",
+  });
+  let masters = 0;
+  await context.route("**/media-live/hls/imad-demo/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/auto.m3u8")) masters++;
+    const response = await route.fetch({ url: "http://127.0.0.1:18988" + path });
+    await route.fulfill({ response });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/live");
+  await page.getByRole("button", { name: "تشغيل الفيديو" }).click();
+  const video = page.locator("video.live-hls");
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 14000 })
+    .toBeGreaterThan(0.5);
+  const quality = page.locator(".live-quality");
+  await expect(quality).toHaveValue("-1");
+  await page.screenshot({ path: info.outputPath("phone.png") });
+  for (const width of [360, 540]) {
+    await quality.selectOption({ label: width + "p" });
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 12000 })
+      .toBe(width);
+  }
+  await quality.selectOption("-1");
+  s.index = 1;
+  s.revision++;
+  await expect(page.getByText(b.nameAr).first()).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: info.outputPath("desktop.png") });
+  expect(masters).toBe(1);
+  expect(s.orderWrites).toHaveLength(0);
+  s.status = "ENDED";
+  await expect(video).toHaveCount(0);
 });

@@ -1,0 +1,33 @@
+[Unit]
+Description=IMAD demo adaptive video
+After=imad-mediamtx.service
+
+[Service]
+DynamicUser=yes
+User=imad-hls-demo
+RuntimeDirectory=imad-hls-demo
+RuntimeDirectoryMode=0700
+Environment=TMPDIR=/run/imad-hls-demo
+Environment=IMAD_LIVE_MEDIAMTX_PATH=imad-demo
+Environment=IMAD_LIVE_MEDIAMTX_API_PORT=9997
+Environment=IMAD_LIVE_RTSP_PORT=18554
+Environment=IMAD_LIVE_HLS_PORT=18988
+ExecStart=/usr/local/bin/node /opt/imad-hls-demo/adaptive.cjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=80
+Nice=8
+
+[Install]
+WantedBy=multi-user.target

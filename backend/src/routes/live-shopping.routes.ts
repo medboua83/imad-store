@@ -16,7 +16,7 @@ import {
 } from "../lib/live-shopping";
 import { liveAudience, updateLivePresence } from "../lib/live-presence";
 import { videoViewers } from "../lib/live-viewers";
-import { liveVideoConfiguration } from "../lib/live-video";
+import { adaptivePort, liveVideoConfiguration } from "../lib/live-video";
 import { liveKeyStatus, readLiveKey, rotateLiveKey } from "../lib/live-video-keys";
 
 export const liveShoppingRoutes = Router();
@@ -27,7 +27,11 @@ liveShoppingRoutes.use((_req, res, next) => {
 async function publicSession(id?: string) {
   const session = await livePublic(id);
   if (!session || session.status !== "LIVE" || session.videoProvider !== "MEDIAMTX") return session;
-  return { ...session, videoViewers: await videoViewers(session) };
+  return {
+    ...session,
+    adaptive: !!session.mediaPlayerUrl && !!adaptivePort(),
+    videoViewers: await videoViewers(session),
+  };
 }
 liveShoppingRoutes.get("/active", async (_req, res) =>
   res.json({ success: true, data: await publicSession() }),
@@ -79,6 +83,7 @@ liveShoppingRoutes.get(
         (await liveAdmin(statistics)).map(async (s) => ({
           ...s,
           audience: liveAudience(s.id),
+          adaptive: s.status === "LIVE" && s.videoProvider === "MEDIAMTX" && !!adaptivePort(),
           videoViewers: await videoViewers(s),
         })),
       ),
