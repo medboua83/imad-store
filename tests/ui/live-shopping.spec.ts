@@ -843,7 +843,7 @@ test("HLS fallback keeps the same public live and product", async ({ page, conte
   await expect(page.locator(".live-video iframe")).toBeVisible({ timeout: 16000 });
   await expect(page.locator(".live-video iframe")).toHaveAttribute(
     "src",
-    /^\/media-live\/webrtc\/imad-demo\?/,
+    "/media-live/webrtc/imad-demo/?autoplay=true&muted=true&playsInline=true",
   );
   expect(hits).toBeGreaterThan(0);
   await expect(page.locator(".live-hls")).toHaveCount(0);
