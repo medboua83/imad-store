@@ -31,18 +31,21 @@ def install(apply=False):
     credential = Path('/etc/imad-mediamtx/obs-imad-demo.json')
     configuration = Path('/etc/imad-mediamtx/mediamtx.yml')
     recipient = Path('/root/imad-demo-recovery-20261210/recipient.txt')
+    user = command(['systemctl', 'show', 'imad-demo', '-p', 'User', '--value'])
+    account = pwd.getpwnam(user)
+    assert account.pw_uid > 0 and account.pw_gid > 0 and re.fullmatch(r'[a-z_][a-z0-9_-]*', user)
     for file in [profile, credential, configuration, recipient]:
         info = file.lstat()
-        assert stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022
+        # Existing per-store profiles may belong to the isolated store account.
+        # Root credentials, configuration and recovery recipient must remain root-owned.
+        allowed_owners = (0, account.pw_uid) if file == profile else (0,)
+        assert stat.S_ISREG(info.st_mode) and info.st_uid in allowed_owners and not info.st_mode & 0o022
     assert not credential.stat().st_mode & 0o077 and not profile.stat().st_mode & 0o077
     original = profile.read_bytes()
     assert profile_value(original.decode(), 'SITE_URL') == 'https://demo.imadmode.com'
     assert profile_value(original.decode(), 'IMAD_LIVE_MEDIAMTX_PATH') == 'imad-demo'
     assert profile_value(original.decode(), 'IMAD_LIVE_MEDIAMTX_ENABLED') == 'true'
     assert 'IMAD_LIVE_KEY_SOCKET=' not in original.decode()
-    user = command(['systemctl', 'show', 'imad-demo', '-p', 'User', '--value'])
-    account = pwd.getpwnam(user)
-    assert account.pw_uid > 0 and account.pw_gid > 0 and re.fullmatch(r'[a-z_][a-z0-9_-]*', user)
     group = command(['systemctl', 'show', 'imad-demo', '-p', 'Group', '--value']) or user
     import grp
     gid = grp.getgrnam(group).gr_gid
