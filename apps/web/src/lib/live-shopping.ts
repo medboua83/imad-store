@@ -19,6 +19,8 @@ export type LivePublic = {
   title: string;
   status: "DRAFT" | "SCHEDULED" | "LIVE" | "ENDED";
   videoId: string | null;
+  videoProvider?: "YOUTUBE" | "MEDIAMTX";
+  mediaPlayerUrl?: string | null;
   scheduledAt: string | null;
   startedAt: string | null;
   endedAt: string | null;
@@ -30,6 +32,7 @@ export type LiveDefinition = {
   title: string;
   productIds: string[];
   videoId: string;
+  videoProvider?: "YOUTUBE" | "MEDIAMTX";
   scheduledAt: string | null;
 };
 export type LiveAdmin = Omit<LiveDefinition, "videoId"> &
@@ -61,6 +64,16 @@ export type LiveAdmin = Omit<LiveDefinition, "videoId"> &
     } | null;
   };
 export type LivePin = { token: string; expiresAt: string; product: LiveProduct };
+export type LiveVideoConfiguration = {
+  mediamtxAvailable: boolean;
+  playerUrl: string | null;
+  whipUrl: string | null;
+};
+export async function readLiveVideoConfiguration(
+  signal?: AbortSignal,
+): Promise<LiveVideoConfiguration> {
+  return (await api.get("/live/video", { signal })).data.data;
+}
 export async function readLive(id?: string, signal?: AbortSignal): Promise<LivePublic | null> {
   return (await api.get("/live/" + (id ? encodeURIComponent(id) : "active"), { signal })).data.data;
 }

@@ -1,4 +1,17 @@
 export const liveShoppingArabic: Record<string, string> = {
+  "Source vidéo": "مصدر الفيديو",
+  "Serveur vidéo du magasin (MediaMTX)": "خادم فيديو المتجر (MediaMTX)",
+  "Adresse du serveur OBS (WHIP)": "عنوان خادم OBS ‏(WHIP)",
+  "Choisissez YouTube ou le serveur MediaMTX de la boutique. Pour MediaMTX, OBS utilise le service WHIP et une clé privée fournie séparément ; la régie ne reçoit jamais cette clé. Le direct vidéo et le démarrage des produits sont deux actions distinctes.":
+    "اختاروا YouTube أو خادم MediaMTX الخاص بالمتجر. يستعمل OBS خدمة WHIP ومفتاحاً سرياً يُسلّم بشكل منفصل ولا يُحفظ في لوحة البث. بدء الفيديو وعرض المنتجات خطوتان منفصلتان.",
+  "Pour YouTube, renseignez son identifiant public de 11 caractères. La vidéo se charge après le clic du visiteur. Un live lancé uniquement dans l’application Instagram n’est pas automatiquement repris sur le site. Pour diffuser sur les deux plateformes, un dispositif de diffusion compatible doit être configuré et testé séparément.":
+    "بالنسبة إلى YouTube، أدخلوا معرّف الفيديو المكون من 11 رمزاً. يبدأ تحميله بعد ضغط الزائر. لا يتم نقل بث Instagram تلقائياً إلى المتجر، ويجب إعداد البث المتزامن واختباره بشكل منفصل.",
+  "Dans OBS : service WHIP, serveur ci-dessous et clé privée dans le champ Jeton Bearer. Ne partagez jamais la clé avec les spectateurs.":
+    "في OBS: اختاروا خدمة WHIP والعنوان أدناه، وأدخلوا المفتاح السري في حقل Bearer Token. لا تشاركوا المفتاح مع المشاهدين.",
+  "MediaMTX indisponible. Demandez son activation avant de créer ce live.":
+    "خادم MediaMTX غير متاح. يجب تفعيله قبل إنشاء هذا البث.",
+  "La disponibilité du serveur vidéo n’a pas pu être vérifiée. YouTube reste disponible.":
+    "تعذر التحقق من خادم الفيديو. يبقى YouTube متاحاً.",
   "Playlist du live": "قائمة عرض المنتجات",
   "Cliquez sur un produit pour le présenter aux spectateurs.": "اضغطوا على المنتج لعرضه للمشاهدين.",
   "Présenter {name}": "عرض {name}",

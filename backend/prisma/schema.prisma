@@ -364,6 +364,7 @@ model LiveSession {
   status         String @default("DRAFT")
   activeSlot     String? @unique
   videoId        String?
+  videoProvider  String @default("YOUTUBE")
   scheduledAt    DateTime?
   startedAt      DateTime?
   endedAt        DateTime?
