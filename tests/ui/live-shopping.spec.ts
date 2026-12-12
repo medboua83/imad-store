@@ -59,6 +59,8 @@ async function fixture(context: BrowserContext, admin = false) {
     videoProvider: "YOUTUBE" as "YOUTUBE" | "MEDIAMTX",
     mediaPlayerUrl: null as string | null,
     mediaEnabled: false,
+    keyVersion: "1".repeat(64),
+    keyCalls: [] as { action: string; body: Record<string, unknown> }[],
     orderWrites: [] as Record<string, unknown>[],
     orderKeys: [] as string[],
     presence: 0,
@@ -129,6 +131,28 @@ async function fixture(context: BrowserContext, admin = false) {
         metaPixelEnabled: false,
         branding: { ...defaultStoreBranding, name: "Atelier Démonstration" },
       });
+    if (path === "/api/live/video/key")
+      return reply({
+        canManage: true,
+        configured: true,
+        mfaEnabled: true,
+        revision: state.keyVersion,
+        rotatedAt: null,
+      });
+    if (path.startsWith("/api/live/video/key/")) {
+      const action = path.endsWith("/rotate") ? "rotate" : "reveal";
+      const body = req.postDataJSON();
+      state.keyCalls.push({ action, body });
+      if (action === "rotate") {
+        state.keyVersion = "2".repeat(64);
+        return reply({ revision: state.keyVersion, rotatedAt: new Date().toISOString() });
+      }
+      return reply({
+        revision: state.keyVersion,
+        rotatedAt: null,
+        token: "fixture-store:" + "a".repeat(64),
+      });
+    }
     if (path === "/api/live/video")
       return reply({
         mediamtxAvailable: state.mediaEnabled,
@@ -528,7 +552,7 @@ for (const size of [
       playerReads++;
       return route.fulfill({
         contentType: "text/html",
-        body: '<html><body><video controls playsinline aria-label="FICTITIOUS STREAM"></video></body></html>',
+        body: '<html><body><video id="video" controls playsinline aria-label="FICTITIOUS STREAM"></video><div id="message"></div></body></html>',
       });
     });
     await page.goto(`/live?session=${id}`);
@@ -540,6 +564,17 @@ for (const size of [
       "/media-live/webrtc/fixture-store?autoplay=true&muted=false&playsInline=true",
     );
     await expect.poll(() => playerReads).toBe(1);
+    await expect(page.locator(".live-video")).toHaveClass(/live-video--media/);
+    const canvas = (await page.locator(".live-canvas").boundingBox())!,
+      player = (await page.locator(".live-video").boundingBox())!;
+    expect(Math.abs(canvas.width - player.width)).toBeLessThan(2);
+    expect(Math.abs(canvas.height - player.height)).toBeLessThan(2);
+    await expect(page.frameLocator("iframe").locator("#video")).toHaveCSS("object-fit", "contain");
+    await expect(page.frameLocator("iframe").locator("video[data-live-background]")).toHaveCount(1);
+    await page.getByRole("button", { name: "ملء الإطار", exact: true }).click();
+    await expect(page.frameLocator("iframe").locator("#video")).toHaveCSS("object-fit", "cover");
+    await page.getByRole("button", { name: "عرض الفيديو كاملاً", exact: true }).click();
+    await expect(page.frameLocator("iframe").locator("#video")).toHaveCSS("object-fit", "contain");
     state.index = 1;
     state.revision++;
     await expect(page.locator(".live-product h2")).toHaveText(b.nameAr);
@@ -592,3 +627,54 @@ test("Regie offers only deployment-enabled MediaMTX and sends no stream credenti
     false,
   );
 });
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`Private video key challenge and explicit rotation at ${size.width}x${size.height}`, async ({
+    page,
+    context,
+  }, info) => {
+    await page.setViewportSize(size);
+    const state = await fixture(context, true);
+    state.mediaEnabled = true;
+    await page.goto("/admin?tab=live");
+    const panel = page.getByRole("region", { name: "Connexion OBS et clé de diffusion" });
+    const input = panel.getByLabel("Clé privée OBS", { exact: true });
+    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    expect(state.keyCalls).toHaveLength(0);
+    await panel.getByRole("button", { name: "Afficher la clé", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel("Mot de passe actuel", { exact: true }).fill("fake-password-only");
+    await dialog
+      .getByLabel("Code Authenticator ou code de secours", { exact: true })
+      .fill("123456");
+    await dialog.getByRole("button", { name: "Vérifier et afficher", exact: true }).click();
+    await expect(input).toHaveValue("fixture-store:" + "a".repeat(64));
+    await expect(dialog).not.toBeVisible();
+    await panel.getByRole("button", { name: "Masquer", exact: true }).click();
+    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await panel.getByRole("button", { name: "Régénérer la clé", exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("L’ancienne clé cessera de fonctionner immédiatement.");
+    await dialog.getByLabel("Mot de passe actuel", { exact: true }).fill("fake-password-only");
+    await dialog
+      .getByLabel("Code Authenticator ou code de secours", { exact: true })
+      .fill("654321");
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Confirmer la régénération", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(panel).toContainText("Nouvelle clé créée.");
+    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    expect(state.keyCalls.map((x) => x.action)).toEqual(["reveal", "rotate"]);
+    expect(state.keyCalls[1].body).toMatchObject({
+      confirm: true,
+      expectedRevision: "1".repeat(64),
+    });
+    expect(state.orderWrites).toHaveLength(0);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath("video-key-panel.png"), fullPage: true });
+  });
+}

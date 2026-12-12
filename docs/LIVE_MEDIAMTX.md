@@ -81,3 +81,21 @@ Références : [MediaMTX](https://mediamtx.org/docs/kickoff/introduction),
 [authentification OBS](https://mediamtx.org/docs/features/authentication),
 [proxy en sous-dossier](https://mediamtx.org/docs/features/expose-the-server-in-a-subfolder),
 [compatibilité WebRTC](https://mediamtx.org/docs/features/webrtc-specific-features).
+
+## Clé privée dans la régie (gestion accompagnée)
+
+Le panneau « Connexion OBS et clé de diffusion » affiche l’adresse WHIP à copier et une clé masquée. La clé n’est jamais chargée par les lectures ordinaires du catalogue, du live ou de sa configuration. L’administrateur confirme son mot de passe et, si elle est activée, sa MFA pour l’afficher pendant 60 secondes. Elle disparaît aussi au changement de visibilité, à la déconnexion et au départ de la régie ; une copie volontaire dans le presse-papiers reste sous le contrôle de l’utilisateur. Les collaborateurs peuvent préparer les produits, mais pas afficher ou régénérer la clé.
+
+La régénération nécessite une confirmation explicite de la coupure OBS, le mot de passe, la MFA éventuelle, la révision actuelle et un identifiant d’opération. Elle ne renvoie pas automatiquement le nouveau secret. Le gestionnaire local crée d’abord une copie age chiffrée de récupération, remplace le hash MediaMTX et le fichier privé, puis redémarre le seul service vidéo. L’ancienne clé et les connexions existantes sont invalidées. Une réponse perdue ne provoque pas de deuxième rotation pour la même opération ; une révision dépassée est refusée. En cas d’échec du rechargement, les fichiers précédents sont rétablis. Un journal privé permet de reprendre une interruption entre les écritures.
+
+Les consultations et demandes de rotation sont journalisées dans AccessEvent, sans mot de passe, code MFA ou clé. Aucun identifiant de publication n’apparaît dans les réponses publiques. Aucun changement de schéma n’est requis.
+
+### Installation distincte de l’application
+
+Le serveur web ne reçoit pas le droit de lire `/etc/imad-mediamtx` et ne lance pas systemctl. Un petit service root séparé expose uniquement `status`, `reveal` et `rotate` sur un socket Unix ; UID du processus web vérifié par le noyau, chemin de flux fixé au déploiement, aucun port TCP ni commande arbitraire. Le profil marchand contient seulement `IMAD_LIVE_KEY_SOCKET`, jamais le secret. Les profils d’autres boutiques restent sans ce socket et ne gagnent aucun accès. Chaque futur magasin doit avoir son propre UID, socket, fichiers privés, service vidéo et clé ; ce mécanisme n’accorde aucun accès global au portail opérateur.
+
+`ops/mediamtx/install-demo-key-broker.py` est volontairement limité à la démo déjà configurée. Sans argument, il vérifie les prérequis sans installer ; `--apply` est une opération séparée à autoriser après examen. Il ne régénère pas la clé existante. Ne pas l’utiliser pour une autre boutique ni pour la production. Le modèle systemd et le gestionnaire sont inclus au kit. La sauvegarde de récupération est sur le VPS : son transfert chiffré hors serveur reste une opération distincte.
+
+### Affichage vertical
+
+Pour MediaMTX, le lecteur occupe toute la zone vidéo. Le cadrage entier 9:16 est conservé et le même flux alimente un fond flouté qui remplit les bandes, sans seconde connexion réseau. Le bouton « Remplir » recadre volontairement l’image ; « Voir en entier » rétablit le cadrage original sans reconnecter le direct. La pause et la fin arrêtent aussi le fond. Une source YouTube externe n’est jamais inspectée ou modifiée par cette adaptation.

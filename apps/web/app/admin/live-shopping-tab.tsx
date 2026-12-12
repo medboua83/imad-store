@@ -16,6 +16,7 @@ import {
 import { formatStoreAmount } from "@/lib/store-money";
 import { useAdminLocale } from "./admin-locale";
 import "./live-shopping.css";
+import LiveVideoConnection from "./live-video-connection";
 
 const blank = (): LiveDefinition => ({
   title: "",
@@ -404,7 +405,7 @@ export default function LiveShoppingTab() {
           <summary>{t("Comment connecter la vidéo ?")}</summary>
           <p>
             {t(
-              "Choisissez YouTube ou le serveur MediaMTX de la boutique. Pour MediaMTX, OBS utilise le service WHIP et une clé privée fournie séparément ; la régie ne reçoit jamais cette clé. Le direct vidéo et le démarrage des produits sont deux actions distinctes.",
+              "Choisissez YouTube ou le serveur MediaMTX de la boutique. Pour MediaMTX, connectez OBS avec l’adresse WHIP et votre clé privée. Le direct vidéo et le démarrage des produits sont deux actions distinctes.",
             )}
           </p>
           <p>
@@ -419,6 +420,9 @@ export default function LiveShoppingTab() {
           </p>
         </details>
       </section>
+      {videoConfig?.mediamtxAvailable && videoConfig.whipUrl && (
+        <LiveVideoConnection whipUrl={videoConfig.whipUrl} />
+      )}
       {failed && (
         <p role="alert" className="admin-alert">
           {t(
@@ -480,22 +484,13 @@ export default function LiveShoppingTab() {
               <div>
                 <p>
                   {t(
-                    "Dans OBS : service WHIP, serveur ci-dessous et clé privée dans le champ Jeton Bearer. Ne partagez jamais la clé avec les spectateurs.",
+                    "Dans OBS : service WHIP, adresse et clé dans le panneau Connexion OBS ci-dessus.",
                   )}
                 </p>
                 {videoConfig?.mediamtxAvailable && videoConfig.whipUrl ? (
-                  <label>
-                    {t("Adresse du serveur OBS (WHIP)")}
-                    <input
-                      readOnly
-                      dir="ltr"
-                      value={
-                        typeof window === "undefined"
-                          ? videoConfig.whipUrl
-                          : `${window.location.origin}${videoConfig.whipUrl}`
-                      }
-                    />
-                  </label>
+                  <p className="admin-live-help">
+                    {t("Le direct vidéo et la playlist se commandent séparément.")}
+                  </p>
                 ) : (
                   <p role="alert">
                     {t("MediaMTX indisponible. Demandez son activation avant de créer ce live.")}

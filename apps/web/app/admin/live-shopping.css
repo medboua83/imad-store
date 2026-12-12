@@ -255,3 +255,142 @@
   font-weight: 700;
   color: #76531c;
 }
+
+/* Connection stays separate from the programme: no key is loaded with the history. */
+.admin-live-connection {
+  border-color: #c8ab70;
+  background: linear-gradient(120deg, #fffdf8, #f6efdf);
+}
+.admin-live-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  color: #806023;
+}
+.admin-live-connection .admin-panel-heading h2 {
+  margin-top: 10px;
+}
+.admin-live-connection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 20px;
+}
+.admin-live-connection-step {
+  position: relative;
+  min-width: 0;
+  border: 1px solid #dfd2b9;
+  border-radius: 14px;
+  background: #fffdf8;
+  padding: 20px;
+}
+.admin-live-connection-step h3 {
+  font-size: 19px;
+  margin: 8px 0;
+}
+.admin-live-connection-step p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #6b5a40;
+  margin-bottom: 14px;
+}
+.admin-live-step-number {
+  color: #98743a;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+}
+.admin-live-connection label,
+.admin-live-key-dialog label {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  font-size: 13px;
+}
+.admin-live-connection input:not([type="checkbox"]),
+.admin-live-key-dialog input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 100%;
+  padding: 13px;
+  font-size: 16px;
+  border: 1px solid #cdbc9e;
+  border-radius: 8px;
+  background: #fff;
+  color: #30291f;
+  min-height: 48px;
+}
+.admin-live-connection-step > .admin-button {
+  margin-top: 12px;
+}
+.admin-live-connection .admin-live-rotate {
+  color: #874b24;
+  border-color: #d2b38a;
+}
+.admin-live-connection .admin-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-live-key-notice {
+  padding: 12px 16px;
+  border-inline-start: 3px solid #a47a32;
+  background: #f4ecdc;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.admin-live-key-dialog {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid #c6ac7b;
+  border-radius: 18px;
+  padding: 24px;
+  color: #30291f;
+  background: #fffdf8;
+}
+.admin-live-key-dialog::backdrop {
+  background: #211c1670;
+  backdrop-filter: blur(3px);
+}
+.admin-live-key-dialog h2 {
+  font-size: 23px;
+  margin: 12px 0;
+}
+.admin-live-key-dialog p {
+  line-height: 1.65;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+.admin-live-key-dialog label {
+  margin-top: 16px;
+}
+.admin-live-key-dialog .admin-live-key-confirm {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  line-height: 1.6;
+}
+.admin-live-key-confirm input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+}
+.admin-live-key-dialog :focus-visible {
+  outline: 3px solid #99732c;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .admin-live-connection-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .admin-live-connection-step {
+    padding: 16px;
+  }
+  .admin-live-key-dialog {
+    padding: 20px;
+  }
+}

@@ -39,7 +39,50 @@ function LiveVideo({
   mediaPlayerUrl?: string | null;
 }) {
   const [allowed, setAllowed] = useState(false);
+  const [fill, setFill] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
   const ownPlayer = provider === "MEDIAMTX";
+  function frameFit() {
+    if (!ownPlayer) return;
+    const doc = frame.current?.contentDocument;
+    const video = doc?.querySelector<HTMLVideoElement>("video#video");
+    if (!doc || !video) return;
+    video.style.objectFit = fill ? "cover" : "contain";
+    video.style.objectPosition = "50% 20%";
+    video.style.background = "transparent";
+    video.style.zIndex = "1";
+    let background = doc.querySelector<HTMLVideoElement>("video[data-live-background]");
+    if (!background) {
+      background = doc.createElement("video");
+      background.dataset.liveBackground = "true";
+      background.muted = true;
+      background.playsInline = true;
+      background.setAttribute("aria-hidden", "true");
+      background.style.cssText =
+        "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) brightness(.58);transform:scale(1.12);pointer-events:none;z-index:0";
+      doc.body.prepend(background);
+      const backdrop = background;
+      const start = () => {
+        backdrop.srcObject = video.srcObject;
+        if (!video.paused) void backdrop.play().catch(() => {});
+      };
+      video.addEventListener("loadedmetadata", start);
+      video.addEventListener("play", start);
+      video.addEventListener("pause", () => backdrop.pause());
+      for (const event of ["ended", "emptied", "error"])
+        video.addEventListener(event, () => {
+          backdrop.srcObject = null;
+        });
+      start();
+      const message = doc.getElementById("message");
+      if (message) message.style.zIndex = "2";
+    }
+    background.style.visibility = fill ? "hidden" : "visible";
+  }
+  // Same-origin MediaMTX player only. Changing the fit never reconnects WebRTC.
+  useEffect(() => {
+    frameFit();
+  }, [fill, ownPlayer]); // eslint-disable-line react-hooks/exhaustive-deps
   // Refuse foreign origins, query strings, stream keys and arbitrary iframe HTML even in an invalid response.
   const mediaUrl =
     mediaPlayerUrl && /^\/media-live\/webrtc\/[a-z0-9][a-z0-9-]{2,63}$/.test(mediaPlayerUrl)
@@ -47,9 +90,11 @@ function LiveVideo({
       : null;
   const playable = status === "LIVE" && (ownPlayer ? !!mediaUrl : !!videoId);
   return (
-    <div className="live-video">
+    <div className={ownPlayer ? "live-video live-video--media" : "live-video"}>
       {allowed && playable ? (
         <iframe
+          ref={frame}
+          onLoad={frameFit}
           title="البث المباشر"
           src={
             ownPlayer
@@ -80,6 +125,16 @@ function LiveVideo({
             <p>الفيديو غير متصل بعد. لا يتم بث صور أو فيديوهات وهمية هنا.</p>
           )}
         </div>
+      )}
+      {ownPlayer && allowed && playable && (
+        <button
+          type="button"
+          className="live-fit"
+          aria-pressed={fill}
+          onClick={() => setFill((value) => !value)}
+        >
+          {fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
+        </button>
       )}
     </div>
   );
