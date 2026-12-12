@@ -21,6 +21,7 @@ export type LivePublic = {
   videoId: string | null;
   videoProvider?: "YOUTUBE" | "MEDIAMTX";
   adaptive?: boolean;
+  videoSignal?: boolean | null;
   videoViewers?: number | null;
   mediaPlayerUrl?: string | null;
   scheduledAt: string | null;

@@ -6,10 +6,12 @@ export default function AdaptiveVideo({
   src,
   fill,
   fallback,
+  onVideo,
 }: {
   src: string;
   fill: boolean;
   fallback: () => void;
+  onVideo: (video: HTMLVideoElement | null) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,14 +30,15 @@ export default function AdaptiveVideo({
       timeout = setTimeout(fail, 9500);
     };
     const ready = () => clearTimeout(timeout);
+    video.muted = true;
+    onVideo(video);
     const start = () => {
       ready();
-      void video.play().catch(() => {
-        if (!closed && video.paused) {
-          video.muted = true;
-          void video.play().catch(() => {}); // Native controls remain available.
-        }
-      });
+      if (video.paused)
+        void video.play().catch((error) => {
+          if (!closed && video.paused && error.name === "NotAllowedError")
+            video.dispatchEvent(new Event("live-play-denied"));
+        });
     };
     video.addEventListener("error", fail);
     video.addEventListener("ended", fail);
@@ -43,42 +46,68 @@ export default function AdaptiveVideo({
     video.addEventListener("playing", ready);
     video.addEventListener("pause", ready);
     video.addEventListener("waiting", wait);
+    // The first HLS segment may not exist yet when WHIP connects. HEAD
+    // does not allocate a viewing session. Bound warm-up before WebRTC fallback.
+    const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout>;
+    const open = async (attempt = 0): Promise<void> => {
+      try {
+        const response = await fetch(src, {
+          method: "HEAD",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (closed) return;
+        if (response.status === 404 && attempt < 6) {
+          retry = setTimeout(() => void open(attempt + 1), 1200);
+          return;
+        }
+        if (response.status === 404) return fail();
+      } catch {
+        if (closed) return;
+      }
+      wait();
+      const native = video.canPlayType("application/vnd.apple.mpegurl");
+      if (native && (!window.MediaSource || navigator.vendor === "Apple Computer, Inc.")) {
+        video.src = src;
+      } else {
+        void import("hls.js")
+          .then(({ default: Hls }) => {
+            if (closed) return;
+            if (!Hls.isSupported()) {
+              if (native) video.src = src;
+              else fail();
+              return;
+            }
+            const hls = (engine.current = new Hls({
+              enableWorker: false,
+              liveSyncDurationCount: 3,
+              liveMaxLatencyDurationCount: 6,
+              maxLiveSyncPlaybackRate: 1.08,
+              backBufferLength: 5,
+              maxBufferLength: 6,
+              startLevel: -1,
+              abrEwmaDefaultEstimate: 550000,
+            }));
+            hls.on(Hls.Events.ERROR, (_, event) => {
+              if (event.fatal) fail();
+            });
+            hls.on(Hls.Events.MANIFEST_PARSED, () => {
+              if (!closed) setLevels(hls.levels.map((level) => level.width));
+            });
+            hls.attachMedia(video);
+            hls.loadSource(src);
+          })
+          .catch(fail);
+      }
+    };
     wait();
-    const native = video.canPlayType("application/vnd.apple.mpegurl");
-    if (native && (!window.MediaSource || navigator.vendor === "Apple Computer, Inc.")) {
-      video.src = src;
-    } else {
-      void import("hls.js")
-        .then(({ default: Hls }) => {
-          if (closed) return;
-          if (!Hls.isSupported()) {
-            if (native) video.src = src;
-            else fail();
-            return;
-          }
-          const hls = (engine.current = new Hls({
-            enableWorker: false,
-            liveSyncDurationCount: 3,
-            liveMaxLatencyDurationCount: 6,
-            maxLiveSyncPlaybackRate: 1.08,
-            backBufferLength: 5,
-            maxBufferLength: 6,
-            startLevel: -1,
-            abrEwmaDefaultEstimate: 550000,
-          }));
-          hls.on(Hls.Events.ERROR, (_, event) => {
-            if (event.fatal) fail();
-          });
-          hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            if (!closed) setLevels(hls.levels.map((level) => level.width));
-          });
-          hls.attachMedia(video);
-          hls.loadSource(src);
-        })
-        .catch(fail);
-    }
+    void open();
     return () => {
       closed = true;
+      controller.abort();
+      clearTimeout(retry);
+      onVideo(null);
       ready();
       video.removeEventListener("error", fail);
       video.removeEventListener("ended", fail);
@@ -91,7 +120,7 @@ export default function AdaptiveVideo({
       video.removeAttribute("src");
       video.load();
     };
-  }, [src, fallback]);
+  }, [src, fallback, onVideo]);
 
   useEffect(() => {
     if (fill) return;
@@ -112,6 +141,8 @@ export default function AdaptiveVideo({
       <video
         className="live-hls"
         ref={ref}
+        autoPlay
+        muted
         playsInline
         controls
         aria-label="البث المباشر"

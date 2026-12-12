@@ -526,6 +526,7 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
     assert.equal(viewed.videoId, null);
     assert.equal(viewed.whipUrl, undefined);
     assert.equal(viewed.videoViewers, null);
+    assert.equal(viewed.videoSignal, null);
     let calls = 0;
     const peer = {
       path: "fixture-store",
@@ -571,11 +572,20 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
         );
       }
       assert.equal(calls, 1);
+      assert.equal(activeData.body.data.videoSignal, true);
+      assert.equal(byId.body.data.videoSignal, true);
       assert.equal(activeData.body.data.adaptive, false);
       process.env.IMAD_LIVE_HLS_PORT = "29972";
       const withHls = await request(app).get("/api/live/active").expect(200);
       assert.equal(withHls.body.data.videoViewers, 157);
       assert.equal(withHls.body.data.adaptive, true);
+      assert.equal(withHls.body.data.videoSignal, true);
+      // Change the cache key, leaving only an unrelated store publishing.
+      delete process.env.IMAD_LIVE_HLS_PORT;
+      peers[0] = { ...peers[0], path: "other-store" };
+      const offline = (await request(app).get("/api/live/active").expect(200)).body.data;
+      assert.equal(offline.videoSignal, false);
+      assert.equal(offline.videoViewers, 0);
       assert.doesNotMatch(JSON.stringify(withHls.body), /29972|127[.]0[.]0[.]1/);
     } finally {
       delete process.env.IMAD_LIVE_HLS_PORT;
