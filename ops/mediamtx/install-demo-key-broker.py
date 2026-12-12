@@ -47,6 +47,9 @@ def install(apply=False):
     import grp
     gid = grp.getgrnam(group).gr_gid
     assert gid > 0
+    for other in ['imadmode', 'imad-operator']:
+        other_user = command(['systemctl', 'show', other, '-p', 'User', '--value']) or 'root'
+        assert pwd.getpwnam(other_user).pw_uid != account.pw_uid, 'A separate store UID is required'
     recipients = [s.strip() for s in recipient.read_text().splitlines() if s.strip() and not s.lstrip().startswith('#')]
     assert recipients and all(re.fullmatch(r'age1[a-z0-9]{50,80}', s) for s in recipients)
     private = Path('/etc/imad-video-keys-demo')

@@ -556,9 +556,10 @@ test("Video keys require administrator, password and fresh MFA; secret never rea
     newRevision = "2".repeat(64);
   const fakeToken = "fixture-store:" + "a".repeat(64);
   let calls: any[] = [];
+  let revokeDuringRead = false;
   const server = net.createServer((client) => {
     let buffer = "";
-    client.on("data", (chunk) => {
+    client.on("data", async (chunk) => {
       buffer += chunk.toString();
       if (!buffer.includes("\n")) return;
       const body = JSON.parse(buffer);
@@ -572,6 +573,8 @@ test("Video keys require administrator, password and fresh MFA; secret never rea
               revision: body.action === "rotate" ? newRevision : oldRevision,
               rotatedAt: body.action === "rotate" ? new Date().toISOString() : null,
             };
+      if (revokeDuringRead)
+        await p.user.update({ where: { id: owner.id }, data: { authVersion: { increment: 1 } } });
       client.end(JSON.stringify({ ok: true, data }) + "\n");
     });
   });
@@ -659,9 +662,19 @@ test("Video keys require administrator, password and fresh MFA; secret never rea
     assert.ok(events.some((e: any) => e.action === "LIVE_VIDEO_KEY_REVEALED"));
     assert.ok(events.some((e: any) => e.action === "LIVE_VIDEO_KEY_ROTATED"));
     assert.doesNotMatch(JSON.stringify(events), new RegExp(fakeToken));
+    revokeDuringRead = true;
+    const revoked = await request(app)
+      .post("/api/live/video/key/reveal")
+      .set(auth(owner))
+      .send({ ...input, code: recovery[1] })
+      .expect(401);
+    assert.doesNotMatch(JSON.stringify(revoked.body), new RegExp(fakeToken));
   } finally {
     await p.adminMfa.deleteMany({ where: { userId: owner.id } });
-    await p.user.update({ where: { id: owner.id }, data: { passwordHash: hash } });
+    await p.user.update({
+      where: { id: owner.id },
+      data: { passwordHash: hash, authVersion: owner.authVersion },
+    });
     delete process.env.IMAD_LIVE_KEY_SOCKET;
     delete process.env.IMAD_LIVE_MEDIAMTX_ENABLED;
     delete process.env.IMAD_LIVE_MEDIAMTX_PATH;

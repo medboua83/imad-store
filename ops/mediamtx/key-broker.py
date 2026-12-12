@@ -114,7 +114,7 @@ class Broker:
             meta = self.metadata(value)
             if action == 'status':
                 return meta
-            if action == 'rotate' and value.get('lastRotationRequest') == request['operationId'] and value.get('previousRevision') == request['expectedRevision']:
+            if action == 'rotate' and value.get('lastRotationRequest') == request['operationId'] and value.get('previousRevision') == request['expectedRevision'] and value.get('lastRotationActor') == request['actorId']:
                 return meta  # Lost response: same rotation, never a second key.
             if meta['revision'] != request['expectedRevision']:
                 raise Conflict()

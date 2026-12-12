@@ -146,8 +146,9 @@ export async function readLiveKey(actor: Actor, raw: unknown) {
     value.token.split(":")[0] !== process.env.IMAD_LIVE_MEDIAMTX_PATH
   )
     throw new AppError("La clé a changé. Actualisez les réglages vidéo.", 409);
-  await prisma.accessEvent.create({
-    data: { actorId: actor.id, action: "LIVE_VIDEO_KEY_REVEALED" },
+  await prisma.$transaction(async (tx) => {
+    await lockTeam(tx, actor);
+    await tx.accessEvent.create({ data: { actorId: actor.id, action: "LIVE_VIDEO_KEY_REVEALED" } });
   });
   return value;
 }
@@ -162,8 +163,9 @@ export async function rotateLiveKey(actor: Actor, raw: unknown) {
       actorId: actor.id,
     }),
   );
-  await prisma.accessEvent.create({
-    data: { actorId: actor.id, action: "LIVE_VIDEO_KEY_ROTATED" },
+  await prisma.$transaction(async (tx) => {
+    await lockTeam(tx, actor);
+    await tx.accessEvent.create({ data: { actorId: actor.id, action: "LIVE_VIDEO_KEY_ROTATED" } });
   });
   return data;
 }
