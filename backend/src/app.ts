@@ -33,6 +33,7 @@ import { telegramRoutes } from "./routes/telegram.routes";
 import { errorMiddleware } from "./middleware/error.middleware";
 
 import { hasAdminCookie } from "./lib/admin-cookies";
+import { liveShoppingRoutes } from "./routes/live-shopping.routes";
 
 export const app: Application = express();
 // Only opt in behind a local reverse proxy that overwrites X-Forwarded-For.
@@ -91,6 +92,7 @@ app.use("/api", (req, res, next) => {
     next();
 });
 app.use("/api/content", contentRoutes);
+app.use("/api/live", liveShoppingRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/media-buyer", mediaBuyerRoutes);
 app.use("/api/integrations/ai-media-buyer", aiMediaBuyerServiceRoutes);

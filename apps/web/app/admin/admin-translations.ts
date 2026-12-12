@@ -2,6 +2,7 @@ import { posArabic } from "./pos-translations";
 import { teamArabic } from "./team-translations";
 import { supportArabic } from "./support-translations";
 import { onboardingArabic } from "./onboarding-translations";
+import { liveShoppingArabic } from "./live-shopping-translations";
 export const adminArabic: Record<string, string> = {
     "Recherche dans toutes les variantes des produits en vente.": "البحث في جميع خيارات المنتجات المعروضة للبيع.",
     "Actualisation du stock…": "جار تحديث المخزون…",
@@ -253,6 +254,7 @@ export const adminArabic: Record<string, string> = {
     ...teamArabic,
     ...supportArabic,
     ...onboardingArabic,
+    ...liveShoppingArabic,
     ...posArabic,
     "Validation de l’envoi Olivraison": "الموافقة على الإرسال إلى Olivraison",
     "Validation requise avant Olivraison": "الموافقة مطلوبة قبل الإرسال إلى Olivraison",

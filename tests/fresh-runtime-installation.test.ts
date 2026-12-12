@@ -143,12 +143,34 @@ test('Runtime grants cover migrated application tables and keep migrations, sche
     const tables = await p.$queryRaw`SELECT tablename,has_table_privilege(current_user,quote_ident(schemaname)||'.'||quote_ident(tablename),'SELECT') AS readable,has_table_privilege(current_user,quote_ident(schemaname)||'.'||quote_ident(tablename),'TRUNCATE') AS truncatable FROM pg_tables WHERE schemaname='public'`;
     assert(tables.length >= 30);
     for (const table of tables) { assert.equal(table.readable, table.tablename !== '_prisma_migrations', table.tablename); assert.equal(table.truncatable, false, table.tablename); }
-    for (const table of ['carrier_incident_closures', 'pos_sales', 'pos_sale_items', 'pos_adjustments', 'pos_adjustment_items', 'pos_cash_closings', 'pos_cash_sessions']) {
+    for (const table of ['live_presentations', 'carrier_incident_closures', 'pos_sales', 'pos_sale_items', 'pos_adjustments', 'pos_adjustment_items', 'pos_cash_closings', 'pos_cash_sessions']) {
         const [privilege] = await p.$queryRawUnsafe(`SELECT has_table_privilege(current_user,'${table}','INSERT') AS append,has_table_privilege(current_user,'${table}','UPDATE') AS edit,has_table_privilege(current_user,'${table}','DELETE') AS remove`);
         assert.deepEqual(privilege, { append: true, edit: false, remove: false });
     }
     await assert.rejects(p.$executeRawUnsafe('CREATE TABLE public.forbidden_delivery_table (id int)'));
     await assert.rejects(p.$executeRawUnsafe('DELETE FROM carrier_incident_closures'));
+    const migration = new URL(databaseUrl(db));
+    const upgrade = (target: string) => spawnSync('psql', ['-Xq', '--dbname=' + db, '-v', 'app_role=' + target, '-f', 'scripts/live-shopping-permissions.sql'], {
+        env: { ...process.env, PGHOST: migration.hostname, PGPORT: migration.port || '5432', PGUSER: decodeURIComponent(migration.username), PGPASSWORD: decodeURIComponent(migration.password) }, encoding: 'utf8',
+    });
+    const beforeUpgrade = await commerce();
+    assert.equal(upgrade(role).status, 0); assert.equal(upgrade(role).status, 0);
+    assert.notEqual(upgrade(decodeURIComponent(migration.username)).status, 0, 'Migration owner must not become a web role');
+    assert.equal(await commerce(), beforeUpgrade);
+});
+
+test('Fresh runtime can prepare and finish a live, without mutable presentation history or commercial movement', async () => {
+    const baseline = await commerce();
+    const category = await p.category.create({ data: { slug: 'live-runtime-fixture', nameFr: 'Live fixture', nameAr: 'تجربة', nameEn: 'Fixture' } });
+    const item = await p.product.create({ data: { slug: 'runtime-live-only', nameFr: 'Live fictif', nameAr: 'تجربة', nameEn: 'Fixture', descriptionFr: '', descriptionAr: '', descriptionEn: '', price: 30,
+        images: ['/images/cat-abayas.png'], status: 'ACTIVE', categoryId: category.id } });
+    const saved = (await privateRequest('post', '/api/live/sessions').send({ title: 'Runtime live fixture', productIds: [item.id] }).expect(201)).body.data;
+    const started = (await privateRequest('post', `/api/live/sessions/${saved.id}/action`).send({ action: 'START', expectedRevision: 0 }).expect(200)).body.data;
+    assert.equal((await request(app).get('/api/live/active').expect(200)).body.data.product.id, item.id);
+    await assert.rejects(p.$executeRawUnsafe('UPDATE live_presentations SET revision=revision WHERE false'));
+    await assert.rejects(p.$executeRawUnsafe('DELETE FROM live_presentations WHERE false'));
+    await privateRequest('post', `/api/live/sessions/${saved.id}/action`).send({ action: 'END', expectedRevision: started.revision }).expect(200);
+    assert.equal(await commerce(), baseline);
 });
 
 test('An independently bootstrapped owner publishes photo/color variants and a repeated order cancels without changing payment', async () => {

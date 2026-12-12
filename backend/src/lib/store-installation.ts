@@ -53,6 +53,8 @@ export async function assertStoreInstallation() {
             prisma.deskcommOutbox,
             prisma.deskcommIntegration,
             prisma.siteContent,
+            prisma.liveSession,
+            prisma.livePresentation,
             prisma.storeBranding,
             prisma.deskcommStatusReceipt,
             prisma.deskcommConnection,

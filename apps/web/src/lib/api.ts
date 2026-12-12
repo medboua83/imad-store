@@ -240,6 +240,7 @@ export interface ProductsResponse {
 
 // Guest-only checkout — no user account required
 export interface GuestCheckoutPayload {
+    liveCheckoutToken?: string;
     confirmationMode?: "SITE";
     aiServiceConsent?: boolean;
     aiServiceConsentVersion?: string;

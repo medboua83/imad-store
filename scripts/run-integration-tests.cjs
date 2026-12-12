@@ -30,6 +30,7 @@ const result = spawnSync(
         "tsx",
         "--test",
         "tests/integration.test.ts",
+        "tests/live-shopping.test.ts",
         "tests/cart.test.ts",
         "tests/catalog-return.test.ts",
         "tests/priority-colour-fixes.test.ts",

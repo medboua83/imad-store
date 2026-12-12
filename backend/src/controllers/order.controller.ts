@@ -25,10 +25,13 @@ import { transitionOrderStatus } from "../lib/order-lifecycle";
 import { refreshOlivraisonTracking } from "../lib/olivraison";
 import { CarrierError } from "../lib/olivraison-api";
 
+import { liveForOrder } from "../lib/live-shopping";
+
 // Guest-only checkout schema — COD only (card payments disabled)
 const createOrderSchema = z
     .object({
         campaignAttribution: z.unknown().optional(),
+        liveCheckoutToken: z.string().min(40).max(1200).optional(),
         paymentMethod: z.enum(["COD"]).default("COD"),
         confirmationMode: z.literal("SITE").optional(),
         // Accepted only for old clients/idempotent retries; never controls CRM delivery.
@@ -108,6 +111,7 @@ export async function createOrder(req: Request, res: Response) {
         .update(
             JSON.stringify({
                 ...(body.confirmationMode ? { confirmationMode: body.confirmationMode } : {}),
+                ...(body.liveCheckoutToken ? { liveCheckoutToken: body.liveCheckoutToken } : {}),
                 customer: body.customer,
                 paymentMethod: body.paymentMethod,
                 crmConsent: body.crmConsent,
@@ -269,6 +273,7 @@ export async function createOrder(req: Request, res: Response) {
                         data: {
                             idempotencyKey: key,
                             ...campaignForOrder(body.campaignAttribution, req),
+                            ...await liveForOrder(tx, body.liveCheckoutToken, orderItems),
                             requestFingerprint,
                             inventoryReserved: true,
                             orderServiceRequested: managedAssistance ? orderServiceRequested : null,

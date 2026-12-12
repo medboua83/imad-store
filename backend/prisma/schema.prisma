@@ -303,6 +303,11 @@ model ProductVariant {
 // ─── Order ──────────────────────────────────────────────────────────────────
 
 model Order {
+  liveSessionId         String?
+  livePresentationId    String?
+  liveSession           LiveSession? @relation(fields: [liveSessionId], references: [id], onDelete: Restrict)
+  livePresentation      LivePresentation? @relation(fields: [livePresentationId], references: [id], onDelete: Restrict)
+  @@index([liveSessionId, createdAt])
   campaignAttribution Json?
   campaignAttributionExpiresAt DateTime?
   @@index([campaignAttributionExpiresAt], map: "orders_campaign_retention")
@@ -350,6 +355,41 @@ model Order {
   @@index([status])
   @@index([createdAt])
   @@map("orders")
+}
+
+// One database per merchant. History is append-only; public responses never contain orders.
+model LiveSession {
+  id             String @id @default(dbgenerated("substr(replace(gen_random_uuid()::text, '-', ''), 1, 24)"))
+  title          String
+  status         String @default("DRAFT")
+  activeSlot     String? @unique
+  videoId        String?
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  endedAt        DateTime?
+  productIds     String[]
+  currentIndex   Int @default(0)
+  revision       Int @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  presentations  LivePresentation[]
+  orders         Order[]
+  @@index([status, createdAt])
+  @@map("live_sessions")
+}
+
+model LivePresentation {
+  id        String @id @default(dbgenerated("substr(replace(gen_random_uuid()::text, '-', ''), 1, 24)"))
+  sessionId String
+  session   LiveSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  productId String
+  productName String
+  productReference String
+  revision  Int
+  createdAt DateTime @default(now())
+  orders    Order[]
+  @@unique([sessionId, revision])
+  @@map("live_presentations")
 }
 
 model OrderItem {

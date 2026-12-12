@@ -22,7 +22,7 @@ const nextConfig = {
             "img-src 'self' data: blob: https://res.cloudinary.com https://placeholder.co https://www.facebook.com",
             "font-src 'self' data:",
             `connect-src 'self'${development ? " ws: wss:" : ""} https://www.facebook.com https://connect.facebook.net`,
-            "frame-src https://www.facebook.com",
+            "frame-src https://www.facebook.com https://www.youtube-nocookie.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
