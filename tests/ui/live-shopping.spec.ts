@@ -66,6 +66,7 @@ async function fixture(context: BrowserContext, admin = false) {
     presence: 0,
     external: [] as string[],
     failLive: false,
+    soldOut: false,
     loseOrderResponse: false,
     catalogueProducts: [a, b],
     catalogueReads: [] as string[],
@@ -84,7 +85,14 @@ async function fixture(context: BrowserContext, admin = false) {
     endedAt: null,
     revision: state.revision,
     presentationId: state.index ? secondPresentation : firstPresentation,
-    product: state.index ? b : a,
+    product: state.soldOut
+      ? {
+          ...(state.index ? b : a),
+          variants: (state.index ? b : a).variants.map((v) => ({ ...v, stock: 0 })),
+        }
+      : state.index
+        ? b
+        : a,
   });
   const session = () => ({
     ...current(),
@@ -266,8 +274,20 @@ for (const size of formats) {
     await expect(page.locator(".live-product h2")).toHaveText(a.nameAr);
     await expect(page.locator(".live-price")).toContainText("100");
     await expect(page.locator(".site-header, footer, .mobile-dock")).toHaveCount(0);
+    await expect(page.locator(".live-availability")).toBeInViewport();
     const frame = (await page.locator(".live-video").boundingBox())!;
     expect(frame.width / frame.height).toBeCloseTo(9 / 16, 2);
+    // Buying remains reachable without covering the foreground picture.
+    const productCard = (await page.locator(".live-product").boundingBox())!;
+    expect(
+      productCard.x + productCard.width <= frame.x + 1 ||
+        frame.x + frame.width <= productCard.x + 1 ||
+        productCard.y >= frame.y + frame.height - 1,
+    ).toBe(true);
+    if (productCard.x + productCard.width <= frame.x + 1) {
+      expect(frame.x - productCard.x - productCard.width).toBeLessThanOrEqual(74);
+    }
+    expect((await page.locator(".live-stage").boundingBox())!.width).toBe(size.width);
     const shell = (await page.locator(".live-shell").boundingBox())!;
     expect(shell.height).toBe(size.height);
     await expect(
@@ -309,6 +329,42 @@ for (const size of formats) {
     expect(state.orderWrites).toHaveLength(0);
   });
 }
+test("The public product companion follows availability and never offers an out-of-stock order", async ({
+  page,
+  context,
+}) => {
+  const state = await fixture(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/live?session=${id}`);
+  await expect(page.locator(".live-availability")).toHaveText("متوفر للطلب");
+  await expect(page.getByRole("list", { name: "الألوان المتوفرة" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.getByRole("button", { name: "أطلب هذا المنتج", exact: true })).toBeInViewport();
+  await noOverflow(page);
+  state.soldOut = true;
+  await expect(page.locator(".live-availability")).toHaveText("نفد المخزون");
+  await expect(page.getByRole("button", { name: "نفد المخزون", exact: true })).toBeDisabled();
+  await expect(page.getByRole("list", { name: "الألوان المتوفرة" })).toHaveCount(0);
+  expect(state.orderWrites).toHaveLength(0);
+  expect(state.writePaths).toHaveLength(0);
+});
+test("Desktop buying companion opens the pinned form without leaving or scrolling the video stage", async ({
+  page,
+  context,
+}) => {
+  const state = await fixture(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/live?session=${id}`);
+  await page.getByRole("button", { name: "أطلب هذا المنتج", exact: true }).click();
+  await expect(page.getByRole("button", { name: "إغلاق الطلب", exact: true })).toBeInViewport();
+  await expect(page.getByLabel("الاسم الكامل", { exact: true })).toBeInViewport();
+  await expect(page.locator(".live-product")).toHaveAttribute("inert", "");
+  expect((await page.locator(".live-stage").boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await noOverflow(page);
+  await page.getByRole("button", { name: "إغلاق الطلب", exact: true }).click();
+  await expect(page.locator("#live-checkout")).toHaveCount(0);
+  expect(state.orderWrites).toHaveLength(0);
+});
 test("A regie change reaches two viewers without reloading the selected video", async ({
   context,
   page,
@@ -569,6 +625,19 @@ for (const size of [
       player = (await page.locator(".live-video").boundingBox())!;
     expect(Math.abs(canvas.width - player.width)).toBeLessThan(2);
     expect(Math.abs(canvas.height - player.height)).toBeLessThan(2);
+    // Leave native controls accessible, including at the sides of the blurred stream.
+    const privacy = (await page.locator(".live-video-options").boundingBox())!;
+    expect(privacy.y + privacy.height).toBeLessThanOrEqual(player.y + player.height - 64);
+    const fit = (await page.locator(".live-fit").boundingBox())!;
+    expect(fit.y + fit.height).toBeLessThanOrEqual(player.y + 1);
+    await expect(page.locator(".live-fit")).toBeInViewport();
+    await page.locator(".live-video-options summary").click();
+    await expect(page.locator(".live-counting input")).toBeInViewport();
+    await page.locator(".live-video-options summary").click();
+    const card = (await page.locator(".live-product").boundingBox())!;
+    expect(card.x + card.width <= player.x + 1 || card.y >= player.y + player.height - 1).toBe(
+      true,
+    );
     await expect(page.frameLocator("iframe").locator("#video")).toHaveCSS("object-fit", "contain");
     await expect(page.frameLocator("iframe").locator("video[data-live-background]")).toHaveCount(1);
     await page.getByRole("button", { name: "ملء الإطار", exact: true }).click();
@@ -642,7 +711,8 @@ for (const size of [
     await page.goto("/admin?tab=live");
     const panel = page.getByRole("region", { name: "Connexion OBS et clé de diffusion" });
     const input = panel.getByLabel("Clé privée OBS", { exact: true });
-    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeDisabled();
     expect(state.keyCalls).toHaveLength(0);
     await panel.getByRole("button", { name: "Afficher la clé", exact: true }).click();
     const dialog = page.getByRole("dialog");
@@ -654,8 +724,32 @@ for (const size of [
     await dialog.getByRole("button", { name: "Vérifier et afficher", exact: true }).click();
     await expect(input).toHaveValue("fixture-store:" + "a".repeat(64));
     await expect(dialog).not.toBeVisible();
+    // Never write to the machine clipboard, including when simulating a denied permission.
+    await page.evaluate((deny) => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            if (deny) throw new DOMException("Denied", "NotAllowedError");
+            if (text !== "fixture-store:" + "a".repeat(64)) throw new Error("Incorrect token");
+          },
+        },
+      });
+    }, size.width === 390);
+    await panel.getByRole("button", { name: "Copier la clé", exact: true }).click();
+    if (size.width === 390) {
+      await expect(panel).toContainText("Texte sélectionné");
+      await expect(input).toBeFocused();
+      expect(
+        await input.evaluate(
+          (el: HTMLInputElement) => el.selectionStart === 0 && el.selectionEnd === el.value.length,
+        ),
+      ).toBe(true);
+    } else {
+      await expect(panel).toContainText("Copié dans le presse-papiers.");
+    }
     await panel.getByRole("button", { name: "Masquer", exact: true }).click();
-    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeDisabled();
     await panel.getByRole("button", { name: "Régénérer la clé", exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("L’ancienne clé cessera de fonctionner immédiatement.");
@@ -667,7 +761,8 @@ for (const size of [
     await dialog.getByRole("button", { name: "Confirmer la régénération", exact: true }).click();
     await expect(dialog).not.toBeVisible();
     await expect(panel).toContainText("Nouvelle clé créée.");
-    await expect(input).toHaveValue("••••••••••••••••••••••••");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeDisabled();
     expect(state.keyCalls.map((x) => x.action)).toEqual(["reveal", "rotate"]);
     expect(state.keyCalls[1].body).toMatchObject({
       confirm: true,

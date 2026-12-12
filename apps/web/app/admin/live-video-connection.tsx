@@ -23,6 +23,8 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
     [code, setCode] = useState("");
   const [confirmed, setConfirmed] = useState(false),
     [busy, setBusy] = useState(false);
+  const keyField = useRef<HTMLInputElement>(null);
+  const serverField = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null),
     pending = useRef<AbortController | null>(null);
   const generation = useRef(0),
@@ -30,6 +32,7 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
   const server = typeof window === "undefined" ? whipUrl : window.location.origin + whipUrl;
   function clearSensitive() {
     generation.current++;
+    setNotice("");
     pending.current?.abort();
     setKey(null);
     setPassword("");
@@ -74,7 +77,7 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
   }, []);
   useEffect(() => {
     if (!key) return;
-    const timer = setTimeout(() => setKey(null), 60000);
+    const timer = setTimeout(clearSensitive, 60000);
     return () => clearTimeout(timer);
   }, [key]);
   useEffect(() => {
@@ -148,12 +151,17 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
       }
     }
   }
-  async function copy(value: string) {
+  async function copy(field: HTMLInputElement | null) {
+    if (!field || !field.value || field.disabled) return;
+    const identity = generation.current;
     try {
-      await navigator.clipboard.writeText(value);
-      setNotice(t("Copié dans le presse-papiers."));
+      await navigator.clipboard.writeText(field.value);
+      if (identity === generation.current) setNotice(t("Copié dans le presse-papiers."));
     } catch {
-      setNotice(t("Copie indisponible. Sélectionnez le texte pour le copier."));
+      if (identity !== generation.current || !field.isConnected || field.disabled) return;
+      field.focus();
+      field.select();
+      setNotice(t("Texte sélectionné. Utilisez Copier, Ctrl+C ou ⌘C."));
     }
   }
   return (
@@ -182,9 +190,13 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
           <p>{t("Dans OBS, choisissez le service WHIP.")}</p>
           <label>
             {t("Adresse du serveur OBS (WHIP)")}
-            <input readOnly dir="ltr" value={server} />
+            <input ref={serverField} readOnly dir="ltr" value={server} />
           </label>
-          <button type="button" className="admin-button" onClick={() => void copy(server)}>
+          <button
+            type="button"
+            className="admin-button"
+            onClick={() => void copy(serverField.current)}
+          >
             <Copy size={16} />
             {t("Copier l’adresse")}
           </button>
@@ -204,17 +216,24 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
               dir="ltr"
               autoComplete="off"
               spellCheck={false}
-              value={key ?? "••••••••••••••••••••••••"}
+              ref={keyField}
+              disabled={!key}
+              placeholder="••••••••••••••••••••••••"
+              value={key ?? ""}
             />
           </label>
           <div className="admin-live-actions">
             {key ? (
               <>
-                <button type="button" className="admin-button" onClick={() => void copy(key)}>
+                <button
+                  type="button"
+                  className="admin-button admin-button-primary"
+                  onClick={() => void copy(keyField.current)}
+                >
                   <Copy size={16} />
                   {t("Copier la clé")}
                 </button>
-                <button type="button" className="admin-button" onClick={() => setKey(null)}>
+                <button type="button" className="admin-button" onClick={clearSensitive}>
                   <EyeOff size={16} />
                   {t("Masquer")}
                 </button>
@@ -222,7 +241,7 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
             ) : (
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button admin-button-primary"
                 disabled={!status?.configured || !status.canManage || !!error || busy}
                 onClick={() => begin("reveal")}
               >
@@ -240,6 +259,11 @@ export default function LiveVideoConnection({ whipUrl }: { whipUrl: string }) {
               {t("Régénérer la clé")}
             </button>
           </div>
+          {!key && status?.configured && status.canManage && !error && (
+            <p className="admin-live-help">
+              {t("Affichez la clé pour la copier. La régénération déconnecte OBS.")}
+            </p>
+          )}
           {status?.rotatedAt && (
             <p className="admin-live-help">
               {t("Dernière régénération")} :{" "}

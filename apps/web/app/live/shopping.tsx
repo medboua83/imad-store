@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import {
+  ShieldCheck,
+  Scan,
   Radio,
   Play,
   ShoppingBag,
@@ -11,6 +14,8 @@ import {
   Maximize2,
   Minimize2,
   ArrowRight,
+  ArrowUpLeft,
+  Check,
 } from "lucide-react";
 import { BrandName } from "@/components/BrandingProvider";
 import { ProductPhoto } from "@/components/store/ProductPhoto";
@@ -28,11 +33,13 @@ import "./live.css";
 
 // Remains mounted as the regie changes products; starting the external player requires a click.
 function LiveVideo({
+  fitSlot,
   videoId,
   status,
   provider,
   mediaPlayerUrl,
 }: {
+  fitSlot: HTMLDivElement | null;
   videoId: string | null;
   status: string;
   provider?: string;
@@ -126,16 +133,24 @@ function LiveVideo({
           )}
         </div>
       )}
-      {ownPlayer && allowed && playable && (
-        <button
-          type="button"
-          className="live-fit"
-          aria-pressed={fill}
-          onClick={() => setFill((value) => !value)}
-        >
-          {fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
-        </button>
-      )}
+      {ownPlayer &&
+        allowed &&
+        playable &&
+        fitSlot &&
+        createPortal(
+          <button
+            type="button"
+            className="live-fit"
+            aria-label={fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
+            title={fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}
+            aria-pressed={fill}
+            onClick={() => setFill((value) => !value)}
+          >
+            <Scan size={19} aria-hidden="true" />
+            <span>{fill ? "عرض الفيديو كاملاً" : "ملء الإطار"}</span>
+          </button>,
+          fitSlot,
+        )}
     </div>
   );
 }
@@ -148,6 +163,7 @@ export default function LiveShopping() {
   const [pin, setPin] = useState<LivePin | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [fitSlot, setFitSlot] = useState<HTMLDivElement | null>(null);
   const pinLock = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -246,33 +262,71 @@ export default function LiveShopping() {
       pinLock.current = false;
     }
   }
+  const product = live?.product;
+  const available = product?.variants.some((variant) => variant.stock > 0) ?? false;
+  const colors = product
+    ? [
+        ...new Map(
+          product.variants
+            .filter((variant) => variant.stock > 0)
+            .map((variant) => [variant.color, variant]),
+        ).values(),
+      ].filter((variant) => /^#[a-f0-9]{6}$/i.test(variant.color))
+    : [];
   return (
     <div ref={root} className="live-page" data-ordering={!!pin || undefined}>
       <header className="live-heading">
-        <Link href="/shop" className="live-back">
-          <ArrowRight size={18} aria-hidden="true" />
-          <span>المتجر</span>
-        </Link>
-        <div>
+        <div className="live-tools">
+          <Link href="/shop" className="live-back" aria-label="المتجر">
+            <ArrowRight size={18} aria-hidden="true" />
+            <span>المتجر</span>
+          </Link>
+          {live && (
+            <details className="live-video-options">
+              <summary aria-label="المشاهدة والخصوصية" title="المشاهدة والخصوصية">
+                <ShieldCheck size={19} aria-hidden="true" />
+                <span>المشاهدة والخصوصية</span>
+              </summary>
+              <div className="live-privacy-panel">
+                <p className="live-video-help">
+                  الصوت والتشغيل تحت تحكمكم. يتحدّث المنتج تلقائياً دون إعادة تشغيل الفيديو.
+                </p>
+                <label className="live-video-help live-counting">
+                  <input
+                    type="checkbox"
+                    checked={counting}
+                    onChange={(e) => setCounting(e.target.checked)}
+                  />
+                  أوافق على إحصاء وجود هذه الصفحة مؤقتاً، دون اسمي أو رقم هاتفي. تُحترم خاصية عدم
+                  التتبع.
+                </label>
+              </div>
+            </details>
+          )}
+        </div>
+        <div className="live-heading-identity">
           <span className="live-eyebrow">
             <Radio size={16} aria-hidden="true" /> <BrandName />
           </span>
           <h1>{live?.title ?? "التسوق المباشر"}</h1>
         </div>
-        <button
-          type="button"
-          className="live-fullscreen"
-          aria-pressed={fullscreen}
-          onClick={() => void toggleFullscreen()}
-          aria-label={fullscreen ? "الخروج من ملء الشاشة" : "عرض بملء الشاشة"}
-        >
-          {fullscreen ? (
-            <Minimize2 size={20} aria-hidden="true" />
-          ) : (
-            <Maximize2 size={20} aria-hidden="true" />
-          )}
-          <span>{fullscreen ? "تصغير" : "ملء الشاشة"}</span>
-        </button>
+        <div className="live-tools">
+          <div className="live-fit-slot" ref={setFitSlot} />
+          <button
+            type="button"
+            className="live-fullscreen"
+            aria-pressed={fullscreen}
+            onClick={() => void toggleFullscreen()}
+            aria-label={fullscreen ? "الخروج من ملء الشاشة" : "عرض بملء الشاشة"}
+          >
+            {fullscreen ? (
+              <Minimize2 size={20} aria-hidden="true" />
+            ) : (
+              <Maximize2 size={20} aria-hidden="true" />
+            )}
+            <span>{fullscreen ? "تصغير" : "ملء الشاشة"}</span>
+          </button>
+        </div>
       </header>
       {fullscreenMessage && (
         <p className="live-notice" role="status">
@@ -300,7 +354,7 @@ export default function LiveShopping() {
         <>
           <div className="live-layout">
             <section className="live-stage" aria-label="الفيديو">
-              <div className="live-stage-bar">
+              <div className="live-stage-bar" aria-label="حالة البث">
                 <span className={live.status === "LIVE" ? "live-dot" : ""}>
                   {live.status === "LIVE"
                     ? "مباشر"
@@ -308,18 +362,17 @@ export default function LiveShopping() {
                       ? "انتهى البث"
                       : "موعد البث"}
                 </span>
-                <span>
-                  {live.status === "LIVE"
-                    ? "المنتج يتحدث تلقائياً"
-                    : live.scheduledAt
-                      ? new Date(live.scheduledAt).toLocaleString("ar-MA", {
-                          timeZone: "Africa/Casablanca",
-                        })
-                      : ""}
-                </span>
+                {live.status !== "LIVE" && live.scheduledAt && (
+                  <span className="live-sync-label">
+                    {new Date(live.scheduledAt).toLocaleString("ar-MA", {
+                      timeZone: "Africa/Casablanca",
+                    })}
+                  </span>
+                )}
               </div>
               <div className="live-canvas">
                 <LiveVideo
+                  fitSlot={fitSlot}
                   key={`${live.id}:${live.videoProvider}:${live.videoId}:${live.mediaPlayerUrl}`}
                   videoId={live.videoId}
                   status={live.status}
@@ -327,25 +380,21 @@ export default function LiveShopping() {
                   mediaPlayerUrl={live.mediaPlayerUrl}
                 />
               </div>
-              <details className="live-video-options">
-                <summary>المشاهدة والخصوصية</summary>
-                <p className="live-video-help">
-                  الصوت والتشغيل تحت تحكمكم. تحديث المنتج لا يعيد تشغيل الفيديو.
-                </p>
-                <label className="live-video-help live-counting">
-                  <input
-                    type="checkbox"
-                    checked={counting}
-                    onChange={(e) => setCounting(e.target.checked)}
-                  />
-                  أوافق على إحصاء وجود هذه الصفحة مؤقتاً، دون اسمي أو رقم هاتفي. تُحترم خاصية عدم
-                  التتبع.
-                </label>
-              </details>
             </section>
             <div className="live-sidebar">
               <aside className="live-product" aria-label="المنتج المعروض" inert={!!pin}>
-                <p className="live-eyebrow">المنتج المعروض الآن</p>
+                <div className="live-product-kicker">
+                  <span>
+                    <ShoppingBag size={14} aria-hidden="true" />
+                    المنتج المعروض الآن
+                  </span>
+                  {live.product && live.status === "LIVE" && (
+                    <span className="live-availability" data-available={available} role="status">
+                      {available ? <Check size={12} aria-hidden="true" /> : null}
+                      {available ? "متوفر للطلب" : "نفد المخزون"}
+                    </span>
+                  )}
+                </div>
                 {live.product && live.status === "LIVE" ? (
                   <>
                     <Link
@@ -357,44 +406,66 @@ export default function LiveShopping() {
                         eager
                         images={live.product.images}
                         name={live.product.nameAr || live.product.nameFr}
-                        sizes="(max-width: 760px) 45vw, 330px"
+                        sizes="(max-width: 700px) 80px, (max-height: 640px) 80px, (max-width: 900px) and (orientation: portrait) 80px, 360px"
                         className="object-contain"
                       />
                     </Link>
-                    <div aria-live="polite">
-                      <span dir="ltr" className="live-reference">
-                        {live.product.reference}
-                      </span>
+                    <div className="live-product-info" aria-live="polite">
+                      <div className="live-product-meta">
+                        <span dir="ltr" className="live-reference">
+                          {live.product.reference}
+                        </span>
+                      </div>
                       <h2>{live.product.nameAr || live.product.nameFr}</h2>
-                      <strong className="live-price" dir="ltr">
-                        {formatStoreAmount(live.product.price)} MAD
-                      </strong>
+                      <div className="live-product-price-row">
+                        <strong className="live-price" dir="ltr">
+                          {formatStoreAmount(live.product.price)} <span>MAD</span>
+                        </strong>
+                        {colors.length > 0 && (
+                          <ul className="live-product-colors" aria-label="الألوان المتوفرة">
+                            {colors.slice(0, 4).map((variant) => (
+                              <li
+                                key={variant.color}
+                                aria-label={variant.colorNameAr || variant.colorNameFr}
+                                title={variant.colorNameAr || variant.colorNameFr}
+                                style={{ backgroundColor: variant.color }}
+                              />
+                            ))}
+                            {colors.length > 4 && (
+                              <li className="live-product-more-colors">+{colors.length - 4}</li>
+                            )}
+                          </ul>
+                        )}
+                      </div>
                     </div>
-                    <p className="live-stock-help">
-                      {live.product.variants.some((v) => v.stock > 0)
-                        ? "اختاروا اللون والمقاس عند الطلب."
-                        : "نفد المخزون حالياً"}
-                    </p>
-                    <button
-                      className="live-button"
-                      disabled={
-                        failed || busy || !!pin || !live.product.variants.some((v) => v.stock > 0)
-                      }
-                      onClick={choose}
-                    >
-                      <ShoppingBag size={18} />
-                      {busy
-                        ? "جارٍ الاختيار…"
-                        : pin
-                          ? "طلبكم قيد التحضير أسفله"
-                          : "أطلب هذا المنتج"}
-                    </button>
-                    <Link
-                      href={`/products/${encodeURIComponent(live.product.slug)}`}
-                      className="live-details"
-                    >
-                      تفاصيل المنتج
-                    </Link>
+                    <div className="live-product-actions">
+                      <button
+                        className="live-button"
+                        disabled={
+                          failed || busy || !!pin || !live.product.variants.some((v) => v.stock > 0)
+                        }
+                        onClick={choose}
+                      >
+                        <ShoppingBag size={18} aria-hidden="true" />
+                        {busy
+                          ? "جارٍ الاختيار…"
+                          : !available
+                            ? "نفد المخزون"
+                            : pin
+                              ? "طلبكم قيد التحضير أسفله"
+                              : "أطلب هذا المنتج"}
+                        <ArrowUpLeft className="live-order-arrow" size={18} aria-hidden="true" />
+                      </button>
+                      <div className="live-product-footnote">
+                        <p className="live-stock-help">اللون والمقاس في الخطوة التالية</p>
+                        <Link
+                          href={`/products/${encodeURIComponent(live.product.slug)}`}
+                          className="live-details"
+                        >
+                          تفاصيل المنتج
+                        </Link>
+                      </div>
+                    </div>
                   </>
                 ) : (
                   <p>
