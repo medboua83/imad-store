@@ -852,3 +852,30 @@
     padding: 20px;
   }
 }
+
+/* Keep the playlist controls within reach below the bilingual demo notice. */
+@media (max-width: 600px) {
+  body:has(.store-demo-notice) .admin-workspace[data-tab="live"] {
+    .admin-main {
+      padding-block-start: 8px;
+    }
+    .admin-page-heading {
+      margin-block-end: 6px;
+    }
+    .admin-live,
+    .admin-live-session {
+      gap: 10px;
+    }
+    .studio-strip,
+    .studio-focus {
+      padding-block: 10px;
+      row-gap: 8px;
+    }
+    .studio-hero {
+      margin-block: 8px;
+    }
+    .studio-photo {
+      height: 96px;
+    }
+  }
+}
