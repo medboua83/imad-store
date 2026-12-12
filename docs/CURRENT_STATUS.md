@@ -1,6 +1,6 @@
 ## Page publique Live — candidat du 12 décembre 2026
 
-Refonte de la salle publique : scène vidéo sur toute la largeur, en-tête sombre compact, fiche produit flottante sur ordinateur et barre d’achat dédiée sur téléphone/tablette portrait. Photo, référence, prix, couleurs réellement disponibles et stock provenant du produit présenté ; rupture explicitée sur le bouton. Le compagnon ne couvre pas le premier plan 9:16 dans les cinq formats de recette. Contrôles de cadrage éloignés des contrôles natifs du lecteur. Formulaire à défilement propre, choix épinglé et vidéo conservée pendant les changements de produit.
+Salle publique Live Shopping. Sur ordinateur et en paysage large, la vidéo verticale et la fiche produit agrandie sont centrées ensemble sur fond espresso. L’écart entre fiche et image 9:16 reste inférieur à 74 px dans les formats testés. Le lecteur reste dégagé, y compris ses commandes natives. Sur téléphone et tablette en portrait, la barre d’achat reste sous la vidéo. Photo, référence, prix et disponibilité du produit présenté visibles dans les cinq formats. Couleurs en stock sur la fiche large, rupture explicite sur le bouton. Formulaire à défilement propre, choix épinglé et même lecteur pendant les changements de produit.
 
 Recette locale : 22 scénarios UI réussis, compilation web réussie et lint sans erreur (avertissement commerce-tab préexistant). Cinq formats de 390 × 844 à 1440 × 900, cas additionnel 320 × 568, formulaire ordinateur/téléphone, rupture, consentement, plein écran, diffusion et sélection épinglée.
 

@@ -262,7 +262,7 @@ export default function LiveShopping() {
   return (
     <div ref={root} className="live-page" data-ordering={!!pin || undefined}>
       <header className="live-heading">
-        <Link href="/shop" className="live-back">
+        <Link href="/shop" className="live-back" aria-label="المتجر">
           <ArrowRight size={18} aria-hidden="true" />
           <span>المتجر</span>
         </Link>
@@ -321,16 +321,13 @@ export default function LiveShopping() {
                       ? "انتهى البث"
                       : "موعد البث"}
                 </span>
-                <span className="live-sync-label">
-                  {live.status === "LIVE" && <RefreshCw size={12} aria-hidden="true" />}
-                  {live.status === "LIVE"
-                    ? "المنتج يتحدث تلقائياً"
-                    : live.scheduledAt
-                      ? new Date(live.scheduledAt).toLocaleString("ar-MA", {
-                          timeZone: "Africa/Casablanca",
-                        })
-                      : ""}
-                </span>
+                {live.status !== "LIVE" && live.scheduledAt && (
+                  <span className="live-sync-label">
+                    {new Date(live.scheduledAt).toLocaleString("ar-MA", {
+                      timeZone: "Africa/Casablanca",
+                    })}
+                  </span>
+                )}
               </div>
               <div className="live-canvas">
                 <LiveVideo
@@ -344,7 +341,7 @@ export default function LiveShopping() {
               <details className="live-video-options">
                 <summary>المشاهدة والخصوصية</summary>
                 <p className="live-video-help">
-                  الصوت والتشغيل تحت تحكمكم. تحديث المنتج لا يعيد تشغيل الفيديو.
+                  الصوت والتشغيل تحت تحكمكم. يتحدّث المنتج تلقائياً دون إعادة تشغيل الفيديو.
                 </p>
                 <label className="live-video-help live-counting">
                   <input
@@ -364,8 +361,11 @@ export default function LiveShopping() {
                     <ShoppingBag size={14} aria-hidden="true" />
                     المنتج المعروض الآن
                   </span>
-                  {live.status === "LIVE" && (
-                    <span className="live-product-on-air">على الهواء</span>
+                  {live.product && live.status === "LIVE" && (
+                    <span className="live-availability" data-available={available} role="status">
+                      {available ? <Check size={12} aria-hidden="true" /> : null}
+                      {available ? "متوفر للطلب" : "نفد المخزون"}
+                    </span>
                   )}
                 </div>
                 {live.product && live.status === "LIVE" ? (
@@ -379,7 +379,7 @@ export default function LiveShopping() {
                         eager
                         images={live.product.images}
                         name={live.product.nameAr || live.product.nameFr}
-                        sizes="(max-width: 900px) 80px, 300px"
+                        sizes="(max-width: 700px) 80px, (max-height: 640px) 80px, (max-width: 900px) and (orientation: portrait) 80px, 360px"
                         className="object-contain"
                       />
                     </Link>
@@ -387,10 +387,6 @@ export default function LiveShopping() {
                       <div className="live-product-meta">
                         <span dir="ltr" className="live-reference">
                           {live.product.reference}
-                        </span>
-                        <span className="live-availability" data-available={available}>
-                          {available ? <Check size={12} aria-hidden="true" /> : null}
-                          {available ? "متوفر للطلب" : "نفد المخزون"}
                         </span>
                       </div>
                       <h2>{live.product.nameAr || live.product.nameFr}</h2>

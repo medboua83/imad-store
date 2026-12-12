@@ -115,6 +115,17 @@
   min-width: 0;
   position: relative;
   isolation: isolate;
+  /* Keep the product outside the player, including its native controls. */
+  --live-card: clamp(292px, 29vw, 390px);
+  --live-rail: calc(var(--live-card) + 48px);
+  --live-edge: 0px;
+  container-type: size;
+}
+@supports (width: 1cqw) {
+  .live-layout {
+    /* Center the pair, limiting the blurred gutters to 48px beside a portrait stream. */
+    --live-edge: max(0px, (100cqw - var(--live-rail) - 56.25cqh - 96px) / 2);
+  }
 }
 .live-stage {
   position: absolute;
@@ -123,14 +134,15 @@
   min-width: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-  background: #211d17;
+  padding-inline: var(--live-edge) calc(var(--live-edge) + var(--live-rail));
+  background: radial-gradient(ellipse at 50% 40%, #66533a, #211d17 75%);
   color: #fff8e9;
   overflow: hidden;
 }
 .live-stage-bar {
   position: absolute;
   top: 20px;
-  inset-inline: 28px;
+  inset-inline: 28px calc(var(--live-rail) + 28px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -230,7 +242,7 @@
 }
 .live-video-options {
   position: absolute;
-  bottom: 18px;
+  bottom: 12px;
   inset-inline-start: 28px;
   z-index: 5;
   max-width: min(360px, calc(100% - 32px));
@@ -240,6 +252,9 @@
   border-radius: 14px;
   background: #211c16cf;
   backdrop-filter: blur(18px);
+}
+.live-stage:has(iframe) .live-video-options {
+  bottom: 70px;
 }
 .live-video-options summary {
   min-height: 44px;
@@ -267,10 +282,11 @@
 }
 .live-sidebar {
   position: absolute;
-  bottom: 24px;
-  inset-inline-end: 28px;
-  width: clamp(275px, 24vw, 330px);
-  max-height: calc(100% - 90px);
+  top: 50%;
+  transform: translateY(-50%);
+  inset-inline-end: calc(var(--live-edge) + (var(--live-rail) - var(--live-card)) / 2);
+  width: var(--live-card);
+  max-height: calc(100% - 36px);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -291,30 +307,18 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
-  color: #76684d;
+  font-size: 13px;
+  color: #66573e;
 }
 .live-product-kicker > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.live-product-on-air {
-  color: #9b6138;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.live-product-on-air:before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #b5824b;
-}
 .live-product-photo {
   display: block;
   position: relative;
-  height: clamp(100px, 24dvh, 205px);
+  height: clamp(100px, 34dvh, 340px);
   min-height: 44px;
   width: 100%;
   background: #f2ebde;
@@ -340,7 +344,7 @@
 .live-reference {
   font-family: var(--font-sans), sans-serif;
   font-size: 11px;
-  color: #8b7859;
+  color: #726042;
   letter-spacing: 0.06em;
 }
 .live-availability {
@@ -348,10 +352,15 @@
   align-items: center;
   gap: 4px;
   color: #8a5942;
-  font-size: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #f7ece4;
+  border-radius: 99px;
+  padding: 4px 9px;
 }
 .live-availability[data-available="true"] {
-  color: #54694d;
+  color: #41583b;
+  background: #edf2e8;
 }
 .live-product h2 {
   font-size: clamp(20px, 1.8vw, 26px);
@@ -398,8 +407,8 @@
   width: auto;
   border: 0;
   outline: 0;
-  font-size: 11px;
-  color: #76684d;
+  font-size: 13px;
+  color: #66573e;
 }
 .live-product-actions {
   display: grid;
@@ -421,7 +430,7 @@
 .live-stock-help {
   font-size: 10px;
   line-height: 1.6;
-  color: #8d7c60;
+  color: #736248;
 }
 .live-details {
   text-decoration: underline;
@@ -568,6 +577,9 @@
   border-radius: 8px;
   font-size: 16px;
 }
+.live-checkout .checkout-city-control .store-input {
+  padding-inline: 44px;
+}
 .live-total {
   display: flex;
   justify-content: space-between;
@@ -617,8 +629,8 @@
 }
 .live-fit {
   position: absolute;
-  inset-inline-start: 28px;
-  bottom: 82px;
+  inset-inline-end: 28px;
+  top: 16px;
   z-index: 3;
   min-height: 44px;
   padding: 10px 15px;
@@ -640,11 +652,12 @@
     min-height: 60px;
     padding-block: 7px;
   }
+  .live-layout {
+    --live-card: 255px;
+    --live-rail: 291px;
+  }
   .live-sidebar {
-    width: 255px;
-    bottom: 14px;
-    inset-inline-end: 16px;
-    max-height: calc(100% - 70px);
+    max-height: calc(100% - 24px);
     border-radius: 15px;
   }
   .live-product {
@@ -656,8 +669,9 @@
   .live-product-kicker {
     grid-column: 1/-1;
   }
-  .live-product-on-air {
-    display: none !important;
+  .live-product-kicker,
+  .live-availability {
+    font-size: 10px;
   }
   .live-product-photo {
     height: 88px;
@@ -671,7 +685,6 @@
     line-height: 1.35;
     margin: 3px 0 6px;
   }
-  .live-availability,
   .live-product-colors {
     display: none;
   }
@@ -686,13 +699,12 @@
   }
   .live-stage-bar {
     top: 12px;
-    inset-inline: 16px;
+    inset-inline: 16px calc(var(--live-rail) + 16px);
   }
   .live-sync-label {
     display: none !important;
   }
   .live-video-options {
-    bottom: 12px;
     inset-inline-start: 16px;
   }
 }
@@ -726,6 +738,8 @@
     width: 44px;
   }
   .live-layout {
+    --live-edge: 0px;
+    --live-rail: 0px;
     display: flex;
     flex-direction: column;
   }
@@ -746,7 +760,6 @@
     display: none !important;
   }
   .live-video-options {
-    bottom: 10px;
     inset-inline-start: 10px;
     max-width: calc(100% - 20px);
   }
@@ -764,6 +777,7 @@
   }
   .live-sidebar {
     position: static;
+    transform: none;
     flex: none;
     width: 100%;
     max-height: none;
@@ -780,7 +794,7 @@
     border-top: 1px solid #d5c29c;
     border-radius: 0;
     padding: 11px 14px 12px;
-    grid-template-columns: 58px minmax(0, 1fr) 108px;
+    grid-template-columns: 58px minmax(0, 1fr) 114px;
     gap: 6px 12px;
     align-items: center;
   }
@@ -815,9 +829,12 @@
     margin: 3px 0 5px;
   }
   .live-reference {
-    font-size: 9px;
+    font-size: 10px;
   }
-  .live-availability,
+  .live-availability {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
   .live-product-colors {
     display: none;
   }
@@ -834,7 +851,7 @@
   .live-product-actions > .live-button {
     font-size: 12px;
     min-height: 52px;
-    padding: 8px 10px;
+    padding: 8px 6px;
     gap: 5px;
     border-radius: 10px;
   }

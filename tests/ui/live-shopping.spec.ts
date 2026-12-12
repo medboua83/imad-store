@@ -274,6 +274,7 @@ for (const size of formats) {
     await expect(page.locator(".live-product h2")).toHaveText(a.nameAr);
     await expect(page.locator(".live-price")).toContainText("100");
     await expect(page.locator(".site-header, footer, .mobile-dock")).toHaveCount(0);
+    await expect(page.locator(".live-availability")).toBeInViewport();
     const frame = (await page.locator(".live-video").boundingBox())!;
     expect(frame.width / frame.height).toBeCloseTo(9 / 16, 2);
     // Buying remains reachable without covering the foreground picture.
@@ -283,6 +284,9 @@ for (const size of formats) {
         frame.x + frame.width <= productCard.x + 1 ||
         productCard.y >= frame.y + frame.height - 1,
     ).toBe(true);
+    if (productCard.x + productCard.width <= frame.x + 1) {
+      expect(frame.x - productCard.x - productCard.width).toBeLessThanOrEqual(74);
+    }
     expect((await page.locator(".live-stage").boundingBox())!.width).toBe(size.width);
     const shell = (await page.locator(".live-shell").boundingBox())!;
     expect(shell.height).toBe(size.height);
@@ -621,6 +625,13 @@ for (const size of [
       player = (await page.locator(".live-video").boundingBox())!;
     expect(Math.abs(canvas.width - player.width)).toBeLessThan(2);
     expect(Math.abs(canvas.height - player.height)).toBeLessThan(2);
+    // Leave native controls accessible, including at the sides of the blurred stream.
+    const privacy = (await page.locator(".live-video-options").boundingBox())!;
+    expect(privacy.y + privacy.height).toBeLessThanOrEqual(player.y + player.height - 64);
+    const card = (await page.locator(".live-product").boundingBox())!;
+    expect(card.x + card.width <= player.x + 1 || card.y >= player.y + player.height - 1).toBe(
+      true,
+    );
     await expect(page.frameLocator("iframe").locator("#video")).toHaveCSS("object-fit", "contain");
     await expect(page.frameLocator("iframe").locator("video[data-live-background]")).toHaveCount(1);
     await page.getByRole("button", { name: "ملء الإطار", exact: true }).click();
