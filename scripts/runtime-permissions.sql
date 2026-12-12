@@ -29,6 +29,8 @@ END $$;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM :"app_role";
 GRANT USAGE ON SCHEMA public TO :"app_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public."live_sessions" TO :"app_role";
+GRANT SELECT, INSERT ON TABLE public."live_presentations" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."access_events" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."addresses" TO :"app_role";
 GRANT INSERT, SELECT, UPDATE ON TABLE public."admin_mfa" TO :"app_role";

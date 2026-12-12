@@ -81,6 +81,7 @@ const ProductsTab = dynamic(() => import("./products-tab").then((m) => m.Product
 const CommerceTab = dynamic(() => import("./commerce-tab"), { loading: PendingView });
 const InventoryTab = dynamic(() => import("./inventory-tab"), { loading: PendingView });
 const ContentTab = dynamic(() => import("./content-tab"), { loading: PendingView });
+const LiveShoppingTab = dynamic(() => import("./live-shopping-tab"), { loading: PendingView });
 const AnalyticsTab = dynamic(() => import("./analytics-tab"), { loading: PendingView });
 const MediaBuyerTab = dynamic(() => import("./media-buyer-tab"), { loading: PendingView });
 const DeskcommTab = dynamic(() => import("./deskcomm-tab"), { loading: PendingView });
@@ -96,7 +97,7 @@ type Tab =
     | "products"
     | "inventory"
     | "categories"
-    | "content"
+    | "content" | "live"
     | "deskcomm"
     | "notifications"
     | "analytics" | "media"
@@ -141,6 +142,7 @@ const sections = [
         icon: ChartNoAxesCombined,
     },
     { id: "media" as Tab, label: "Media Buyer", description: "Reliez vos dépenses publicitaires aux commandes réellement livrées.", icon: ChartNoAxesCombined },
+    { id: "live" as Tab, label: "Live Shopping", description: "Présentez vos produits et recevez les commandes pendant le direct.", icon: ShoppingBag },
     {
         id: "content" as Tab,
         label: "Contenu du site",
@@ -950,6 +952,7 @@ export default function AdminPage() {
                                 </div>
                             )}
                             {activeTab === "media" && <MediaBuyerTab />}
+                            {activeTab === "live" && <LiveShoppingTab />}
                             {activeTab === "analytics" && (
                                 <AnalyticsTab days={analyticsDays} setDays={setAnalyticsDays}
                                     onOpenOrders={allowed("orders") ? () => selectTab("orders") : undefined} />
