@@ -1,0 +1,433 @@
+import { before, after, test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { fork, type ChildProcess } from "node:child_process";
+import { PrismaClient } from "@prisma/client";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import jwt from "jsonwebtoken";
+import request from "supertest";
+const { databaseUrl, createDatabase, dropDatabase } = require("../scripts/test-postgres.cjs");
+const db = "imad_ci_" + randomBytes(8).toString("hex");
+process.env.DATABASE_URL = databaseUrl(db);
+process.env.STORE_INSTANCE_ID = randomUUID();
+process.env.STORE_SETUP_MODE = "standalone";
+delete process.env.CRM_COMPANY_ID;
+process.env.JWT_SECRET = randomBytes(32).toString("hex");
+process.env.JWT_REFRESH_SECRET = randomBytes(32).toString("hex");
+process.env.DESKCOMM_ENCRYPTION_KEY = "ab".repeat(32);
+process.env.NODE_ENV = "test";
+process.env.DESKCOMM_OUTBOX_WORKER_ENABLED = "false";
+process.env.DESKCOMM_HOSTED_DELIVERY_ENABLED = "false";
+process.env.IMAD_AUTH_MAIL_WORKER_DISABLED = "true";
+let p: any, app: any, owner: any, reader: any, editor: any, a: any, b: any, session: any, pin: any;
+let order: any,
+  externalCalls = 0,
+  uploadDir: string | undefined;
+const realFetch = globalThis.fetch;
+const auth = (user = owner) => ({
+  Authorization:
+    "Bearer " +
+    jwt.sign({ id: user.id, role: user.role, sv: user.authVersion }, process.env.JWT_SECRET!),
+});
+const path = (id = session.id) => `/api/live/sessions/${id}/action`;
+async function action(value: string, expectedRevision = session.revision) {
+  const r = await request(app)
+    .post(path())
+    .set(auth(editor))
+    .send({ action: value, expectedRevision });
+  if (r.status === 200) session = r.body.data;
+  return r;
+}
+const checkout = (token = pin.token, product = a) => ({
+  liveCheckoutToken: token,
+  paymentMethod: "COD",
+  confirmationMode: "SITE",
+  expectedTotal: product.price + 30,
+  customer: {
+    fullName: "FICTITIOUS LIVE TEST",
+    phone: "+212600000099",
+    street: "Adresse fictive isolée",
+    city: "Rabat",
+    region: "Rabat",
+  },
+  items: [{ productId: product.id, variantId: product.variants[0].id, quantity: 1 }],
+});
+before(async () => {
+  await createDatabase(db);
+  uploadDir = await mkdtemp(join(tmpdir(), "live-shopping-fixture-"));
+  process.env.UPLOAD_DIR = uploadDir;
+  globalThis.fetch = (async () => {
+    externalCalls++;
+    throw Error("External services forbidden in live acceptance");
+  }) as typeof fetch;
+  ({ prisma: p } = await import("../backend/src/lib/prisma"));
+  const { assertStoreInstallation } = await import("../backend/src/lib/store-installation");
+  await assertStoreInstallation();
+  ({ app } = await import("../backend/src/app"));
+  const user = (email: string, role: string, permissions: string[]) =>
+    p.user.create({
+      data: {
+        email,
+        role,
+        permissions,
+        firstName: "Fixture",
+        lastName: "Live",
+        passwordHash: "unusable-fixture-hash",
+      },
+    });
+  owner = await user("owner-live@example.invalid", "ADMIN", []);
+  reader = await user("reader-live@example.invalid", "STAFF", ["orders.read"]);
+  editor = await user("editor-live@example.invalid", "STAFF", ["content.manage"]);
+  await p.storeSettings.create({
+    data: { id: "settings", shippingCost: 30, directSiteConfirmation: true },
+  });
+  const cat = await p.category.create({
+    data: { slug: "live-test", nameFr: "Test", nameAr: "تجربة", nameEn: "Test" },
+  });
+  async function product(slug: string, price: number) {
+    return p.product.create({
+      data: {
+        slug,
+        price,
+        categoryId: cat.id,
+        nameFr: slug,
+        nameAr: "منتج " + slug,
+        nameEn: slug,
+        descriptionFr: "",
+        descriptionAr: "",
+        descriptionEn: "",
+        images: ["/images/catalogue-test/sac.webp"],
+        status: "ACTIVE",
+        variants: {
+          create: {
+            color: "#000000",
+            colorNameFr: "Noir",
+            colorNameAr: "أسود",
+            colorNameEn: "Black",
+            size: "M",
+            stock: 5,
+            sku: slug,
+          },
+        },
+      },
+      include: { variants: true },
+    });
+  }
+  a = await product("live-product-a", 100);
+  b = await product("live-product-b", 200);
+});
+after(async () => {
+  globalThis.fetch = realFetch;
+  try {
+    await p?.$disconnect();
+  } finally {
+    try {
+      await dropDatabase(db);
+    } finally {
+      if (uploadDir) await rm(uploadDir, { recursive: true, force: true });
+    }
+  }
+  assert.equal(externalCalls, 0, "No Meta, SMTP, shipping or CRM call");
+});
+
+test("Live regie checks permissions and strict input; drafts are not public", async () => {
+  await request(app).get("/api/live/sessions").expect(401);
+  await request(app).get("/api/live/sessions").set(auth(reader)).expect(403);
+  await request(app).post("/api/live/sessions").set(auth(reader)).send({}).expect(403);
+  const definition = {
+    title: "Live de recette",
+    productIds: [a.id, b.id],
+    videoId: "",
+    scheduledAt: null,
+  };
+  for (const data of [
+    { ...definition, productIds: [a.id, a.id] },
+    { ...definition, videoId: "https://evil.invalid/video" },
+    { ...definition, videoId: '<iframe src="evil">' },
+    { ...definition, productIds: ["f".repeat(24)] },
+  ]) {
+    const r = await request(app).post("/api/live/sessions").set(auth()).send(data);
+    assert([400, 409].includes(r.status));
+  }
+  session = (
+    await request(app).post("/api/live/sessions").set(auth(editor)).send(definition).expect(201)
+  ).body.data;
+  assert.equal(session.status, "DRAFT");
+  await request(app).get(`/api/live/${session.id}`).expect(404);
+  assert.equal((await request(app).get("/api/live/active").expect(200)).body.data, null);
+});
+
+test("Two viewers receive the same featured product, pin A, then see B without changing A’s checkout", async () => {
+  assert.equal((await action("START")).status, 200);
+  const viewers = await Promise.all([
+    request(app).get("/api/live/active"),
+    request(app).get(`/api/live/${session.id}`),
+  ]);
+  for (const r of viewers) {
+    assert.equal(r.status, 200);
+    assert.equal(r.body.data.product.id, a.id);
+    assert(!r.body.data.product.variants.some((v: any) => /40 41/.test(v.size)));
+  }
+  const current = viewers[0].body.data;
+  assert.deepEqual(Object.keys(current).sort(), [
+    "endedAt",
+    "id",
+    "presentationId",
+    "product",
+    "revision",
+    "scheduledAt",
+    "startedAt",
+    "status",
+    "title",
+    "videoId",
+  ]);
+  pin = (
+    await request(app)
+      .post(`/api/live/${session.id}/checkout`)
+      .send({ presentationId: current.presentationId })
+      .expect(200)
+  ).body.data;
+  assert.equal(pin.product.id, a.id);
+  const oldRevision = session.revision;
+  assert.equal((await action("NEXT")).status, 200);
+  assert.equal((await action("PREVIOUS", oldRevision)).status, 409);
+  for (const endpoint of ["/api/live/active", `/api/live/${session.id}`])
+    assert.equal((await request(app).get(endpoint).expect(200)).body.data.product.id, b.id);
+  await request(app)
+    .post(`/api/live/${session.id}/checkout`)
+    .send({ presentationId: current.presentationId })
+    .expect(409);
+  assert.equal(await p.livePresentation.count({ where: { sessionId: session.id } }), 2);
+});
+
+test("Signed checkout rejects modified token, wrong product, another store and expired selection atomically", async () => {
+  const baseline = {
+    count: await p.order.count(),
+    stock: (await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock,
+  };
+  function signed(data: any) {
+    const encoded = Buffer.from(JSON.stringify(data)).toString("base64url");
+    const key = createHmac("sha256", process.env.JWT_SECRET!)
+      .update("imad:live-checkout:v1")
+      .digest();
+    return encoded + "." + createHmac("sha256", key).update(encoded).digest("base64url");
+  }
+  const data = JSON.parse(Buffer.from(pin.token.split(".")[0], "base64url").toString());
+  for (const payload of [
+    checkout(pin.token + "x"),
+    checkout(pin.token, b),
+    checkout(signed({ ...data, expires: Date.now() - 1 })),
+    checkout(signed({ ...data, store: randomUUID() })),
+    checkout(signed({ ...data, purpose: "admin" })),
+  ]) {
+    await request(app)
+      .post("/api/orders")
+      .set("Idempotency-Key", randomUUID())
+      .send(payload)
+      .expect(409);
+  }
+  assert.equal(await p.order.count(), baseline.count);
+  assert.equal(
+    (await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock,
+    baseline.stock,
+  );
+});
+
+test("Pinned A completes after live ends; duplicate requests create one order and reserve stock once", async () => {
+  const key = randomUUID(),
+    payload = checkout();
+  assert.equal((await action("END")).status, 200);
+  assert.equal((await request(app).get("/api/live/active")).body.data, null);
+  const responses = await Promise.all([
+    request(app).post("/api/orders").set("Idempotency-Key", key).send(payload),
+    request(app).post("/api/orders").set("Idempotency-Key", key).send(payload),
+  ]);
+  assert(
+    responses.every((r) => [200, 201].includes(r.status)),
+    JSON.stringify(responses.map((r) => r.body)),
+  );
+  assert.equal(responses[0].body.data.id, responses[1].body.data.id);
+  order = await p.order.findUniqueOrThrow({ where: { id: responses[0].body.data.id } });
+  assert.equal(order.liveSessionId, session.id);
+  assert.equal(
+    order.livePresentationId,
+    JSON.parse(Buffer.from(pin.token.split(".")[0], "base64url").toString()).presentationId,
+  );
+  assert.equal(order.status, "CONFIRMED");
+  assert.equal(order.paymentStatus, "PENDING");
+  assert.equal((await p.productVariant.findUnique({ where: { id: a.variants[0].id } })).stock, 4);
+  const now = Date.now;
+  try {
+    Date.now = () => now() + 21 * 60000;
+    const retry = await request(app)
+      .post("/api/orders")
+      .set("Idempotency-Key", key)
+      .send(payload)
+      .expect(200);
+    assert.equal(retry.body.data.id, order.id);
+  } finally {
+    Date.now = now;
+  }
+  assert.equal(await p.olivraisonShipment.count(), 0);
+  assert.equal(await p.deskcommOutbox.count(), 0);
+  await request(app)
+    .post("/api/orders")
+    .set("Idempotency-Key", key)
+    .send({ ...payload, items: [{ ...payload.items[0], quantity: 2 }] })
+    .expect(409);
+});
+
+test("A plain order stays unattributed; delivered never means paid in live statistics", async () => {
+  const payload = checkout();
+  delete (payload as any).liveCheckoutToken;
+  await request(app)
+    .post("/api/orders")
+    .set("Idempotency-Key", randomUUID())
+    .send(payload)
+    .expect(201);
+  await request(app)
+    .patch(`/api/orders/${order.id}/status`)
+    .set(auth())
+    .send({ status: "SHIPPED" })
+    .expect(200);
+  await request(app)
+    .patch(`/api/orders/${order.id}/status`)
+    .set(auth())
+    .send({ status: "DELIVERED" })
+    .expect(200);
+  const restricted = (await request(app).get("/api/live/sessions").set(auth(editor)).expect(200))
+    .body.data;
+  assert(restricted.every((s: any) => s.stats === null));
+  const rows = (await request(app).get("/api/live/sessions").set(auth()).expect(200)).body.data;
+  const live = rows.find((r: any) => r.id === session.id);
+  assert.equal(live.stats.orders, 1);
+  assert.equal(live.stats.orderedAmount, 130);
+  assert.equal(live.stats.delivered, 1);
+  assert.equal(live.stats.paidAmount, 0);
+  assert.equal((await p.order.findUnique({ where: { id: order.id } })).paymentStatus, "PENDING");
+  assert.equal(await p.order.count({ where: { liveSessionId: null } }), 1);
+  assert(!JSON.stringify(rows).includes("FICTITIOUS LIVE TEST"));
+});
+
+test("Only one live starts; viewer opt-in deduplicates, respects DNT and can be withdrawn", async () => {
+  async function create() {
+    return (
+      await request(app)
+        .post("/api/live/sessions")
+        .set(auth())
+        .send({ title: "Second live", productIds: [a.id] })
+        .expect(201)
+    ).body.data;
+  }
+  const [first, second] = await Promise.all([create(), create()]);
+  const started = await Promise.all(
+    [first, second].map((s) =>
+      request(app).post(path(s.id)).set(auth()).send({ action: "START", expectedRevision: 0 }),
+    ),
+  );
+  assert.deepEqual(started.map((r) => r.status).sort(), [200, 409]);
+  const id = started.find((r) => r.status === 200)!.body.data.id,
+    pageId = randomUUID();
+  for (let i = 0; i < 2; i++)
+    await request(app).post(`/api/live/${id}/presence`).send({ pageId, consent: true }).expect(204);
+  const audience = async () =>
+    (await request(app).get("/api/live/sessions").set(auth()).expect(200)).body.data.find(
+      (s: any) => s.id === id,
+    ).audience.optedInPages;
+  assert.equal(await audience(), 1);
+  await request(app)
+    .post(`/api/live/${id}/presence`)
+    .set("DNT", "1")
+    .send({ pageId: randomUUID(), consent: true })
+    .expect(204);
+  assert.equal(await audience(), 1);
+  await request(app).post(`/api/live/${id}/presence`).send({ pageId, consent: false }).expect(204);
+  assert.equal(await audience(), 0);
+  await request(app)
+    .post(`/api/live/${id}/presence`)
+    .set(auth())
+    .send({ pageId, consent: true })
+    .expect(204);
+  assert.equal(await audience(), 0);
+});
+
+test("An unpublished or out-of-stock pinned product cannot be sold; no partial stock movement", async () => {
+  const active = (await request(app).get("/api/live/active")).body.data;
+  const selected = (
+    await request(app)
+      .post(`/api/live/${active.id}/checkout`)
+      .send({ presentationId: active.presentationId })
+      .expect(200)
+  ).body.data;
+  const before = await p.order.count();
+  await p.product.update({ where: { id: a.id }, data: { status: "DRAFT" } });
+  assert.equal((await request(app).get("/api/live/active")).body.data.product, null);
+  await request(app)
+    .post("/api/orders")
+    .set("Idempotency-Key", randomUUID())
+    .send(checkout(selected.token))
+    .expect(400);
+  await p.product.update({ where: { id: a.id }, data: { status: "ACTIVE" } });
+  await p.productVariant.update({ where: { id: a.variants[0].id }, data: { stock: 0 } });
+  await request(app)
+    .post("/api/orders")
+    .set("Idempotency-Key", randomUUID())
+    .send(checkout(selected.token))
+    .expect(409);
+  assert.equal(await p.order.count(), before);
+});
+
+test("A second merchant cannot see the live, reuse its checkout token or authenticate with the first merchant session", async () => {
+  const otherDb = "imad_ci_" + randomBytes(8).toString("hex");
+  let child: ChildProcess | undefined, second: PrismaClient | undefined;
+  await createDatabase(otherDb);
+  try {
+    second = new PrismaClient({ datasources: { db: { url: databaseUrl(otherDb) } } });
+    child = fork("tests/fixtures/merchant-delivery-process.ts", [], {
+      execArgv: ["--import", "tsx"],
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl(otherDb),
+        TEST_DATABASE_NAME: otherDb,
+        STORE_INSTANCE_ID: randomUUID(),
+        JWT_SECRET: randomBytes(32).toString("hex"),
+        JWT_REFRESH_SECRET: randomBytes(32).toString("hex"),
+      },
+    });
+    const port = await new Promise<number>((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error("Second store startup timeout")), 90000);
+      child!.once("message", (m: any) => {
+        clearTimeout(timer);
+        m.port ? resolve(m.port) : reject(Error("Second store failed"));
+      });
+    });
+    const call = (endpoint: string) => request(`http://127.0.0.1:${port}`).get(endpoint);
+    assert.equal((await call("/api/live/active").expect(200)).body.data, null);
+    await call(`/api/live/${session.id}`).expect(404);
+    await call("/api/live/sessions").set(auth()).expect(401);
+    await request(`http://127.0.0.1:${port}`)
+      .post(`/api/live/${session.id}/checkout`)
+      .send({ presentationId: "a".repeat(24) })
+      .expect(409);
+    assert.equal(await second.liveSession.count(), 0);
+    assert.equal(await second.order.count(), 0);
+  } finally {
+    if (child && child.exitCode === null)
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          child!.kill("SIGKILL");
+          reject(Error("Second store shutdown timeout"));
+        }, 10000);
+        child!.once("exit", (code) => {
+          clearTimeout(timer);
+          code === 0 ? resolve() : reject(Error("Second store outgoing network violation"));
+        });
+        child!.send("stop");
+      });
+    await second?.$disconnect();
+    await dropDatabase(otherDb);
+  }
+});

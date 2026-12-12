@@ -9,6 +9,7 @@ import { StoreAnalytics } from "@/components/store/StoreAnalytics";
 import { Footer } from "@/components/layout/Footer";
 import { SocialIcon } from "@/components/store/StoreIcons";
 import { useStoreContacts } from "@/lib/use-store-contacts";
+import { LiveBanner } from "@/components/store/LiveBanner";
 
 export default function StoreLayoutWrapper({ children, demonstration = false }: { children: React.ReactNode; demonstration?: boolean }) {
     const pathname = usePathname();
@@ -58,6 +59,7 @@ export default function StoreLayoutWrapper({ children, demonstration = false }: 
                 الانتقال إلى المحتوى
             </a>
             <Navbar whatsappUrl={contacts?.whatsappUrl} />
+            {pathname !== "/live" && <LiveBanner />}
             <CartDrawer />
             <main id="main-content">{children}</main>
             {!demonstration && showWhatsApp && contacts?.whatsappUrl && (

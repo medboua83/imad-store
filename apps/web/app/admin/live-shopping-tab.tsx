@@ -1,0 +1,490 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { isAxiosError } from "axios";
+import { ArrowDown, ArrowUp, Copy, ExternalLink, Play, Radio, Square, X } from "lucide-react";
+import { getProducts, type Product } from "@/lib/api";
+import {
+  actLive,
+  createLive,
+  readLives,
+  type LiveAdmin,
+  type LiveDefinition,
+} from "@/lib/live-shopping";
+import { formatStoreAmount } from "@/lib/store-money";
+import { useAdminLocale } from "./admin-locale";
+import "./live-shopping.css";
+
+const blank = (): LiveDefinition => ({ title: "", productIds: [], videoId: "", scheduledAt: null });
+export default function LiveShoppingTab() {
+  const { t, locale } = useAdminLocale();
+  const [sessions, setSessions] = useState<LiveAdmin[]>([]),
+    [failed, setFailed] = useState(false),
+    [loaded, setLoaded] = useState(false);
+  const [form, setForm] = useState(blank),
+    [editing, setEditing] = useState<{ id: string; revision: number } | null>(null);
+  const [search, setSearch] = useState(""),
+    [products, setProducts] = useState<Product[]>([]),
+    [catalogueError, setCatalogueError] = useState(false);
+  const [known, setKnown] = useState<Record<string, Product>>({});
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  async function refresh(signal?: AbortSignal) {
+    const rows = await readLives(signal);
+    setSessions(rows);
+    setLoaded(true);
+    setFailed(false);
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function update() {
+      try {
+        await refresh(controller.signal);
+      } catch {
+        if (!controller.signal.aborted) {
+          setFailed(true);
+          setLoaded(true);
+        }
+      }
+      if (!controller.signal.aborted) timer = setTimeout(update, 3000);
+    }
+    void update();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      getProducts({ search: search || undefined, limit: 20 }, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setKnown((previous) => ({
+            ...previous,
+            ...Object.fromEntries(result.data.map((p) => [p.id, p])),
+          }));
+          setProducts(result.data);
+          setCatalogueError(false);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setCatalogueError(true);
+        });
+    }, 250);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [search]);
+  async function mutate(run: () => Promise<unknown>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      await run();
+      await refresh();
+    } catch (error) {
+      setNotice(
+        isAxiosError(error) && typeof error.response?.data?.error === "string"
+          ? error.response.data.error
+          : t("Action non confirmée. Actualisez avant de réessayer."),
+      );
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
+  function reorder(index: number, offset: number) {
+    setForm((f) => {
+      const ids = [...f.productIds];
+      [ids[index], ids[index + offset]] = [ids[index + offset], ids[index]];
+      return { ...f, productIds: ids };
+    });
+  }
+  const action = (session: LiveAdmin, value: string) =>
+    mutate(() => actLive(session.id, value, session.revision));
+  const name = (id: string) =>
+    known[id]?.nameFr ||
+    sessions.flatMap((s) => s.productLabels).find((p) => p.id === id)?.nameFr ||
+    id;
+  return (
+    <div className="admin-live" dir={locale === "ar" ? "rtl" : "ltr"}>
+      <section className="admin-panel">
+        <div className="admin-panel-heading">
+          <div>
+            <h2>
+              <Radio size={22} aria-hidden="true" /> Live Shopping
+            </h2>
+            <p>{t("Présentez un produit, recevez les commandes sans interrompre la vidéo.")}</p>
+          </div>
+          <a className="admin-button" href="/live" target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={16} />
+            {t("Voir la page live")}
+          </a>
+        </div>
+        <p className="admin-live-help">
+          {t(
+            "Le produit s’actualise en quelques secondes chez les spectateurs. Une commande déjà commencée conserve son produit pendant 20 minutes. Les prix et le stock sont revérifiés à la confirmation.",
+          )}
+        </p>
+        <details>
+          <summary>{t("Comment connecter la vidéo ?")}</summary>
+          <p>
+            {t(
+              "Cette première version accepte un direct YouTube intégrable : renseignez son identifiant public de 11 caractères. La vidéo se charge après le clic du visiteur. Un live lancé uniquement dans l’application Instagram n’est pas automatiquement repris sur le site. Pour diffuser sur les deux plateformes, un dispositif de diffusion compatible doit être configuré et testé séparément.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Ne collez jamais une clé de diffusion, un jeton Meta ou du code iframe. Sans vidéo configurée, la page indique que le lecteur n’est pas connecté.",
+            )}
+          </p>
+        </details>
+      </section>
+      {failed && (
+        <p role="alert" className="admin-alert">
+          {t(
+            "La régie n’est plus à jour. Les derniers chiffres sont conservés. Les actions sont désactivées jusqu’à la prochaine lecture réussie.",
+          )}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="admin-alert">
+          {notice}
+        </p>
+      )}
+      <section className="admin-panel">
+        <h2>{t(editing ? "Modifier le live" : "Préparer un live")}</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void mutate(async () => {
+              if (editing) await actLive(editing.id, "EDIT", editing.revision, form);
+              else await createLive(form);
+              setForm(blank());
+              setEditing(null);
+            });
+          }}
+        >
+          <fieldset disabled={busy || failed} className="admin-live-fields">
+            <legend className="sr-only">{t("Préparation")}</legend>
+            <label>
+              {t("Titre du live")}
+              <input
+                required
+                minLength={3}
+                maxLength={120}
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              />
+            </label>
+            <label>
+              {t("Identifiant vidéo YouTube (facultatif)")}
+              <input
+                dir="ltr"
+                maxLength={11}
+                pattern="[a-zA-Z0-9_-]{11}"
+                placeholder="Ex. abc123XYZ_0"
+                value={form.videoId}
+                onChange={(e) => setForm((f) => ({ ...f, videoId: e.target.value }))}
+              />
+            </label>
+            <label>
+              {t("Date prévue (heure de votre appareil)")}
+              <input
+                type="datetime-local"
+                value={
+                  form.scheduledAt
+                    ? new Date(
+                        new Date(form.scheduledAt).getTime() -
+                          new Date(form.scheduledAt).getTimezoneOffset() * 60000,
+                      )
+                        .toISOString()
+                        .slice(0, 16)
+                    : ""
+                }
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    scheduledAt: e.target.value ? new Date(e.target.value).toISOString() : null,
+                  }))
+                }
+              />
+            </label>
+            <label>
+              {t("Chercher un produit ou une référence")}
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+          </fieldset>
+          {catalogueError ? (
+            <p role="alert">{t("Catalogue indisponible. La sélection existante est conservée.")}</p>
+          ) : (
+            <div className="admin-live-picker">
+              {products.map((p) => (
+                <button
+                  type="button"
+                  className="admin-button"
+                  key={p.id}
+                  disabled={busy || form.productIds.includes(p.id) || form.productIds.length >= 30}
+                  onClick={() => setForm((f) => ({ ...f, productIds: [...f.productIds, p.id] }))}
+                >
+                  <span>
+                    {p.nameFr} · {p.reference}
+                  </span>
+                  <small>{formatStoreAmount(p.price)} MAD</small>
+                </button>
+              ))}
+            </div>
+          )}
+          <h3>
+            {t("Ordre de présentation")} · {form.productIds.length}/30
+          </h3>
+          <ol className="admin-live-playlist">
+            {form.productIds.map((id, i) => (
+              <li key={id}>
+                <span>{name(id)}</span>
+                <div>
+                  <button
+                    type="button"
+                    className="admin-button"
+                    aria-label={t("Monter {name}", { name: name(id) })}
+                    disabled={busy || !i}
+                    onClick={() => reorder(i, -1)}
+                  >
+                    <ArrowUp size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-button"
+                    aria-label={t("Descendre {name}", { name: name(id) })}
+                    disabled={busy || i === form.productIds.length - 1}
+                    onClick={() => reorder(i, 1)}
+                  >
+                    <ArrowDown size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-button"
+                    aria-label={t("Retirer {name}", { name: name(id) })}
+                    disabled={busy}
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        productIds: f.productIds.filter((value) => value !== id),
+                      }))
+                    }
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="admin-live-actions">
+            <button
+              className="admin-button primary"
+              disabled={busy || failed || !form.productIds.length}
+            >
+              {t(editing ? "Enregistrer les modifications" : "Créer le live")}
+            </button>
+            {editing && (
+              <button
+                type="button"
+                className="admin-button"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(null);
+                  setForm(blank());
+                }}
+              >
+                {t("Annuler la modification")}
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
+      {!loaded ? (
+        <p role="status">{t("Chargement…")}</p>
+      ) : !sessions.length ? (
+        <p className="admin-empty">
+          {t("Aucun live préparé. Ajoutez des produits pour commencer.")}
+        </p>
+      ) : (
+        <section className="admin-panel">
+          <h2>{t("Régie et historique des 50 derniers lives")}</h2>
+          {sessions.map((session) => (
+            <article key={session.id} className="admin-live-session">
+              <div className="admin-panel-heading">
+                <div>
+                  <span className="admin-tag">
+                    {t(
+                      {
+                        DRAFT: "Brouillon",
+                        SCHEDULED: "Programmé",
+                        LIVE: "En direct",
+                        ENDED: "Terminé",
+                      }[session.status],
+                    )}
+                  </span>
+                  <h3>{session.title}</h3>
+                </div>
+                <a
+                  href={`/live?session=${session.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="admin-button"
+                >
+                  {t("Ouvrir")}
+                  <ExternalLink size={16} />
+                </a>
+              </div>
+              <div className="admin-live-actions">
+                <button
+                  className="admin-button"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(`${location.origin}/live?session=${session.id}`)
+                      .then(() => setNotice(t("Lien copié.")))
+                      .catch(() =>
+                        setNotice(t("Copie impossible. Ouvrez le live et copiez son adresse.")),
+                      )
+                  }
+                >
+                  <Copy size={16} />
+                  {t("Copier le lien")}
+                </button>
+                {["DRAFT", "SCHEDULED"].includes(session.status) && (
+                  <>
+                    <button
+                      className="admin-button"
+                      disabled={busy || failed}
+                      onClick={() => {
+                        setEditing({ id: session.id, revision: session.revision });
+                        setForm({
+                          title: session.title,
+                          productIds: session.productIds,
+                          videoId: session.videoId || "",
+                          scheduledAt: session.scheduledAt,
+                        });
+                      }}
+                    >
+                      {t("Modifier")}
+                    </button>
+                    <button
+                      className="admin-button primary"
+                      disabled={busy || failed}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            t(
+                              "Démarrer ce live ? Il sera visible sur la boutique, même si la vidéo n’est pas connectée.",
+                            ),
+                          )
+                        )
+                          void action(session, "START");
+                      }}
+                    >
+                      <Play size={16} />
+                      {t("Démarrer")}
+                    </button>
+                  </>
+                )}
+                {session.status === "LIVE" && (
+                  <>
+                    <button
+                      className="admin-button"
+                      disabled={busy || failed || session.currentIndex === 0}
+                      onClick={() => void action(session, "PREVIOUS")}
+                    >
+                      {t("Précédent")}
+                    </button>
+                    <strong>
+                      {session.currentIndex + 1}/{session.productIds.length} ·{" "}
+                      {name(session.productIds[session.currentIndex])}
+                    </strong>
+                    <button
+                      className="admin-button primary"
+                      disabled={
+                        busy || failed || session.currentIndex >= session.productIds.length - 1
+                      }
+                      onClick={() => void action(session, "NEXT")}
+                    >
+                      {t("Suivant")}
+                    </button>
+                    <button
+                      className="admin-button danger"
+                      disabled={busy || failed}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            t(
+                              "Terminer le live ? Les commandes déjà commencées pourront être finalisées jusqu’à expiration de leur sélection.",
+                            ),
+                          )
+                        )
+                          void action(session, "END");
+                      }}
+                    >
+                      <Square size={16} />
+                      {t("Terminer")}
+                    </button>
+                  </>
+                )}
+              </div>
+              <p>
+                {t("Pages actives consentantes (45 s)")} : {session.audience.optedInPages}
+              </p>
+              {session.stats ? (
+                <dl className="admin-live-stats">
+                  {[
+                    ["Commandes enregistrées", session.stats.orders],
+                    ["Statut livré", session.stats.delivered],
+                    ["Statut annulé", session.stats.cancelled],
+                    ["Montant commandé (MAD)", formatStoreAmount(session.stats.orderedAmount)],
+                    [
+                      "Commandes marquées payées (MAD)",
+                      formatStoreAmount(session.stats.paidAmount),
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{t(String(label))}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p>
+                  {t(
+                    "La consultation des chiffres exige aussi la permission Commandes ou Statistiques.",
+                  )}
+                </p>
+              )}
+              <p className="admin-live-help">
+                {t(
+                  "Montants incluant la livraison. Le montant commandé inclut les annulations. « Payées » reflète le statut de paiement du CRM, sans déduire les remboursements partiels ni conclure qu’une commande livrée est encaissée. Aucune audience Instagram n’est estimée.",
+                )}
+              </p>
+              <details>
+                <summary>
+                  {t("Produits présentés")} · {session.presentations.length}
+                </summary>
+                <ol>
+                  {session.presentations.map((p) => (
+                    <li key={p.id}>
+                      {p.productName} · {p.productReference} ·{" "}
+                      {new Date(p.createdAt).toLocaleString(locale === "ar" ? "ar-MA" : "fr-MA", {
+                        timeZone: "Africa/Casablanca",
+                      })}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </article>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

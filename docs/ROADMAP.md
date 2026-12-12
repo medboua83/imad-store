@@ -1,3 +1,10 @@
+## Live Shopping — candidat testé, 12 décembre 2026
+
+- [x] Régie, lecteur au clic, checkout épinglé et attribué, statistiques protégées, isolation et recettes locales.
+- [ ] Valider les accès de diffusion du propriétaire et une répétition OBS simultanée Instagram/YouTube.
+- [ ] Publier et vérifier le candidat sur la démonstration avant toute activation de production.
+- [ ] Mesurer la charge attendue et valider sur des téléphones physiques.
+
 ## Service d’e-mails séparé — candidat du 11 décembre 2026
 
 File d’accès existante conservée, traitement ponctuel sous un utilisateur et un rôle SQL dédiés : aucun serveur HTTP, CRM ou transporteur lancé. Le rôle lit les seules colonnes de compte nécessaires, sans hash de mot de passe ni accès commercial ; écrit uniquement l’état de la file. Répartiteur root protégé, résolution Gmail bornée à chaque passage puis enfant sans privilège, réseau limité à sa boucle locale et à l’IPv4 SMTP épinglée, certificat vérifié pour smtp.gmail.com. Aucun changement du profil réseau du web ni activation de production. Timer sans chevauchement, revendication atomique et absence de relance automatique après échec ambigu. Guide ACCESS_MAIL_WORKER et modèles inclus au kit ; profils privés supplémentaires exclus de la distribution. Installation et réception automatiques à attester séparément dans les preuves privées outputs/demo-mail-service-20261211, sans les déduire du seul code. Les sauvegardes automatiques restent en pause.
