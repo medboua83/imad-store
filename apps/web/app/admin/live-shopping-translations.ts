@@ -1,4 +1,32 @@
 export const liveShoppingArabic: Record<string, string> = {
+  "Navigation du live": "التنقل في البث",
+  Régie: "التحكم",
+  Préparer: "التحضير",
+  "Connexion OBS": "ربط OBS",
+  Historique: "السجل",
+  "Résultats du live": "نتائج البث",
+  "Comprendre les chiffres": "كيفية قراءة الأرقام",
+  "Signal inconnu": "حالة الإشارة غير معروفة",
+  "Signal OBS reçu": "إشارة OBS متصلة",
+  "En attente du signal OBS": "في انتظار إشارة OBS",
+  "Sans vidéo": "بدون فيديو",
+  "Produit à l’antenne": "المنتج المعروض الآن",
+  "Lives à venir": "البثوث القادمة",
+  "Reprendre la préparation": "متابعة التحضير",
+  "Remplacer la préparation en cours ?": "هل تريد استبدال التحضير الجاري؟",
+  "Hors antenne": "لا يوجد بث حالي",
+  "Choisissez le live à démarrer": "اختر البث الذي تريد بدءه",
+  "Préparez votre prochain live": "حضّر بثك القادم",
+  "Choisissez les produits, connectez la vidéo puis démarrez depuis la régie.":
+    "اختر المنتجات واربط الفيديو ثم ابدأ البث من لوحة التحكم.",
+  "Lives terminés": "البثوث المنتهية",
+  "Sur les 50 derniers lives": "من آخر 50 بثاً",
+  "Aucun live terminé.": "لا توجد بثوث منتهية.",
+  "Dans OBS, choisissez WHIP. Retrouvez l’adresse et la clé dans Connexion OBS.":
+    "في OBS، اختر WHIP. العنوان والمفتاح متاحان في قسم ربط OBS.",
+  Catalogue: "الكتالوج",
+  "Sélectionnez un produit du catalogue pour commencer votre playlist.":
+    "اختر منتجاً من الكتالوج لبدء قائمة العرض.",
   "HLS et WebRTC · Les aperçus sont inclus. Le public peut voir la vidéo avec quelques secondes de retard.":
     "يشمل العدد معاينات البث واتصالات HLS وWebRTC. قد تصل الصورة إلى الجمهور بتأخير بضع ثوانٍ.",
   "Contrôle WebRTC": "معاينة WebRTC",
@@ -132,6 +160,11 @@ export const liveShoppingArabic: Record<string, string> = {
   "Lien copié.": "تم نسخ الرابط.",
   "Copie impossible. Ouvrez le live et copiez son adresse.":
     "تعذر النسخ. افتحوا البث وانسخوا عنوانه.",
+  Précédent: "السابق",
+  Suivant: "التالي",
+  Terminer: "إنهاء البث",
+  "En stock": "متوفر",
+  "En rupture de stock": "نفد المخزون",
   Démarrer: "بدء البث",
   "Démarrer ce live ? Il sera visible sur la boutique, même si la vidéo n’est pas connectée.":
     "هل تريدون بدء هذا البث؟ سيظهر على المتجر حتى إن لم يكن الفيديو متصلاً.",

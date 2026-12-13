@@ -84,7 +84,7 @@ liveShoppingRoutes.get(
           ...s,
           audience: liveAudience(s.id),
           adaptive: s.status === "LIVE" && s.videoProvider === "MEDIAMTX" && !!adaptivePort(),
-          videoViewers: (await videoStatus(s)).videoViewers,
+          ...(await videoStatus(s)),
         })),
       ),
     });

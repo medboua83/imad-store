@@ -566,6 +566,7 @@ test("MediaMTX configuration is private, deployment-owned and disabled until act
         adminData.body.data.find((x: any) => x.id === created.id),
       ]) {
         assert.equal(row.videoViewers, 150);
+        assert.equal(row.videoSignal, true);
         assert.doesNotMatch(
           JSON.stringify(row),
           /hidden-remote|outboundRTPPackets|127[.]0[.]0[.]1/,

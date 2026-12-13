@@ -248,7 +248,12 @@ async function fixture(context: BrowserContext, admin = false) {
       });
     if (path === "/api/products/admin/search") state.catalogueReads.push(req.url());
     if (await catalogueOperationsRead(route, state.catalogueProducts, [])) return;
-    if (["/api/content", "/api/categories"].includes(path)) return route.fallback();
+    // Combined builds use Express rather than Next rewrites. Both builds use the
+    // same local catalogue fixture when the web server runs alone in Playwright.
+    if (["/api/content", "/api/categories"].includes(path)) {
+      const response = await route.fetch({ url: "http://127.0.0.1:4000" + path });
+      return route.fulfill({ response });
+    }
     return route.fulfill({ json: { success: true, data: [], total: 0, unread: 0, totalPages: 1 } });
   });
   return state;
@@ -318,7 +323,7 @@ for (const size of formats) {
     });
     await page.goto("/admin?tab=live");
     await expect(page.locator(".admin-live-session")).toHaveCount(1);
-    await expect(page.locator(".admin-live-picker button")).toHaveCount(2);
+    await expect(page.locator(".studio-hero")).toContainText(a.reference);
     await expect(page.getByRole("button", { name: "Suivant", exact: true })).toBeVisible();
     await noOverflow(page);
     for (const button of await page.locator(".admin-live .admin-button").all()) {
@@ -332,6 +337,11 @@ for (const size of formats) {
       fullPage: true,
       animations: "disabled",
     });
+    await page.getByRole("button", { name: "Préparer", exact: true }).click();
+    await expect(page.locator(".admin-live-picker button")).toHaveCount(2);
+    await page.locator(".admin-live-picker button").first().click();
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath("prepare.png"), fullPage: true });
     expect(state.orderWrites).toHaveLength(0);
   });
 }
@@ -541,6 +551,7 @@ test("Existing catalogue selection spans pages, searches by reference and sends 
     reference: "P-999999",
   });
   await page.goto("/admin?tab=live");
+  await page.getByRole("button", { name: "Préparer", exact: true }).click();
   await expect(page.locator(".admin-live-picker button")).toHaveCount(24);
   await page.getByRole("button", { name: "Page suivante", exact: true }).click();
   await expect(page.locator(".admin-live-picker button")).toHaveCount(4);
@@ -690,11 +701,14 @@ test("Regie offers only deployment-enabled MediaMTX and sends no stream credenti
   const state = await fixture(context, true);
   state.mediaEnabled = true;
   await page.goto("/admin?tab=live");
+  await page.getByRole("button", { name: "Préparer", exact: true }).click();
   await expect(page.getByLabel("Source vidéo", { exact: true })).toBeVisible();
   await page.getByLabel("Source vidéo", { exact: true }).selectOption("MEDIAMTX");
+  await page.getByRole("button", { name: "Connexion OBS", exact: true }).click();
   await expect(page.getByLabel("Adresse du serveur OBS (WHIP)", { exact: true })).toHaveValue(
     "http://127.0.0.1:3131/media-live/webrtc/fixture-store/whip",
   );
+  await page.getByRole("button", { name: "Préparer", exact: true }).click();
   await expect(
     page.getByLabel("Identifiant vidéo YouTube (facultatif)", { exact: true }),
   ).toHaveCount(0);
@@ -720,11 +734,13 @@ for (const size of [
     const state = await fixture(context, true);
     state.mediaEnabled = true;
     await page.goto("/admin?tab=live");
+    await page.getByRole("button", { name: "Connexion OBS", exact: true }).click();
     const panel = page.getByRole("region", { name: "Connexion OBS et clé de diffusion" });
     const input = panel.getByLabel("Clé privée OBS", { exact: true });
     await expect(input).toHaveValue("");
     await expect(input).toBeDisabled();
     expect(state.keyCalls).toHaveLength(0);
+    await page.screenshot({ path: info.outputPath("obs.png"), fullPage: true });
     await panel.getByRole("button", { name: "Afficher la clé", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -969,4 +985,76 @@ test("Ending the session cancels pending HLS warm-up without loading WebRTC", as
   await expect(page.locator(".live-hls")).toHaveCount(0);
   await expect(page.locator(".live-video iframe")).toHaveCount(0);
   await expect(page.locator(".live-sound")).toHaveCount(0);
+});
+
+test("Studio separates video signal from zero audience and retains the playlist across views", async ({
+  page,
+  context,
+}, info) => {
+  const state = await fixture(context, true);
+  state.videoProvider = "MEDIAMTX";
+  state.mediaEnabled = true;
+  state.videoSignal = true;
+  state.videoViewers = 0;
+  state.adaptive = true;
+  await page.goto("/admin?tab=live");
+  const signal = page.locator(".studio-signal");
+  await expect(signal).toHaveText("Signal OBS reçu");
+  await expect(page.getByText("Actualisation incomplète", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".admin-live-viewers bdi")).toHaveText("0");
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+    [320, 568],
+    [844, 390],
+    [768, 1024],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await noOverflow(page);
+    if (height >= 844)
+      await expect(page.getByRole("button", { name: "Suivant", exact: true })).toBeInViewport();
+    await page.screenshot({ path: info.outputPath("studio-" + width + ".png"), fullPage: true });
+  }
+  state.videoSignal = false;
+  await expect(signal).toHaveText("En attente du signal OBS", { timeout: 7500 });
+  await page.getByRole("button", { name: "Préparer", exact: true }).click();
+  await page.getByLabel("Titre du live", { exact: true }).fill("Collection du soir");
+  await page.locator(".admin-live-picker button").first().click();
+  await page.getByRole("button", { name: "Connexion OBS", exact: true }).click();
+  await expect(page.getByLabel("Clé privée OBS", { exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Préparer", exact: true }).click();
+  await expect(page.getByLabel("Titre du live", { exact: true })).toHaveValue("Collection du soir");
+  await expect(page.locator(".admin-live-playlist li")).toHaveCount(1);
+  await page.getByRole("button", { name: "Régie En direct", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#admin-language").selectOption("ar");
+  await expect(page.locator(".admin-live")).toHaveAttribute("dir", "rtl");
+  await expect(signal).toContainText("انتظار");
+  for (const name of ["السابق", "التالي", "إنهاء البث"])
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  await noOverflow(page);
+  await page.screenshot({ path: info.outputPath("studio-ar.png"), fullPage: true });
+  expect(state.writePaths).toEqual([]);
+});
+test("Studio lists upcoming sessions and keeps ended sessions in history", async ({
+  page,
+  context,
+}, info) => {
+  const state = await fixture(context, true);
+  state.status = "DRAFT";
+  state.mediaEnabled = true;
+  await page.goto("/admin?tab=live");
+  await expect(page.locator(".studio-upcoming")).toContainText("Brouillon");
+  await page.screenshot({ path: info.outputPath("upcoming.png"), fullPage: true });
+  await page.getByRole("button", { name: "Modifier", exact: true }).click();
+  await expect(page.getByLabel("Titre du live", { exact: true })).toHaveValue(
+    "Live de démonstration",
+  );
+  await page.getByRole("button", { name: "Annuler la modification" }).click();
+  state.status = "ENDED";
+  await page.getByRole("button", { name: "Historique", exact: true }).click();
+  await page.locator(".studio-history summary").first().click();
+  await expect(page.locator(".studio-history .admin-live-stats")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Démarrer", exact: true })).toHaveCount(0);
+  expect(state.writePaths).toEqual([]);
 });
