@@ -6,7 +6,24 @@ Environnement réservé à boutiques.imadmode.com et à ses sous-domaines direct
 
 Dans Gestion commerciale, choisir Nouvelle boutique et saisir un nom court de 2 à 41 caractères. Utiliser des lettres latines minuscules, des chiffres ou un trait d’union interne, avec une lettre en premier. La fiche lie le marchand initial au domaine. Quatre emplacements sont prévus par ce déploiement. Une suspension conserve les données et réserve toujours l’emplacement. Les domaines externes restent au registre. Une nouvelle adresse e-mail du propriétaire bloque la remise de la boutique en attendant vérification.
 
-Le minuteur imad-boutiques-sync.timer lance le service toutes les 20 secondes après la fin du dernier cycle. La création prépare une nouvelle base dans le cluster dédié sur le port local 15547, un profil privé et une application isolée par compte Unix. Les services écoutent uniquement en local. Les clés et fichiers de connexion restent sur le VPS. Pour les futurs clients, la remise initiale est manuelle et privée par l’administrateur. Le fichier initial-access est réservé à cette remise. Changer le mot de passe puis retirer ce fichier après réception et activer la MFA. Aucun mot de passe n’est envoyé par courrier. Aucune récupération d’accès par SMTP n’est activée par cette installation.
+Le minuteur imad-boutiques-sync.timer lance le service toutes les 20 secondes après la fin du dernier cycle. La création prépare une nouvelle base dans le cluster dédié sur le port local 15547, un profil privé et une application isolée par compte Unix. Les services écoutent uniquement en local. La configuration privée sur le serveur et les archives chiffrées sur DATA contiennent les secrets nécessaires à la reprise. Aucun mot de passe initial n’est conservé en clair. Le premier mot de passe est choisi par le propriétaire via une remise privée. Le SMTP de récupération reste à configurer par boutique.
+
+## Remise et sauvegarde sur Mac
+
+Le lanceur privé GERER_BOUTIQUES.command sur DATA propose la gestion via la connexion Hostinger existante ou la vérification locale d’une archive hors ligne. Le portail web ne reçoit aucune permission supplémentaire. L’outil est réservé à l’opérateur. Atelier Pilote reste en lecture seule, sans remise publique.
+
+1. Dans la gestion Hostinger, sélectionner le numéro correspondant au domaine. L’option 1 crée une archive individuelle chiffrée sur DATA. L’option 2 contrôle l’état du premier accès.
+2. Pour une boutique nouvelle et en ligne, vérifier personnellement le propriétaire et son canal privé. L’option 3 demande son adresse enregistrée et la confirmation du domaine. Elle lance la sauvegarde puis la restauration isolée avant toute émission. En cas d’échec, vérifier l’état du lien précédent.
+3. Transmettre uniquement au propriétaire le lien copié. Le lien expire après 30 minutes. Une nouvelle émission invalide le précédent. Le presse-papiers est vidé après Entrée ou 60 secondes si la copie est encore présente. Éviter les gestionnaires de presse-papiers et le partage de presse-papiers entre appareils.
+4. L’option 4 révoque un lien encore en attente. Après activation, la remise ne réinitialise jamais un compte. Le propriétaire se connecte, active la double authentification dans Mon compte et conserve ses codes en lieu sûr. Vérifier ensuite son état via l’option 2. Aucun e-mail n’est envoyé par le lanceur.
+
+### Installation et limites
+
+Côté serveur, conserver merchant.py et handover.py avec service.py dans le répertoire protégé du service. Installer le destinataire public age dans le fichier backup-recipient.txt à la racine du service. L’exécution de merchant.py via Python isolé est limitée à l’administrateur du VPS. Le profil, l’identifiant de boutique, le domaine, le compte propriétaire et la base sont contrôlés. Les adresses et liens privés ne doivent pas être ajoutés aux journaux. Les événements OWNER_ISSUE et OWNER_REVOKE sont inscrits en base. Le flux de définition du mot de passe existant consomme le lien.
+
+Les archives individuelles sont rangées par nom de domaine dans Backups/Boutiques sur DATA et protégées par la clé de récupération existante de l’opérateur. Un export contient la base PostgreSQL, les médias, le profil, la liaison de boutique, le code et ses fichiers de verrouillage, avec un manifeste. Les dépendances, caches et certificats sont à reconstituer. Ne jamais partager cette archive avec un tiers. Pour un export sur une boutique active, le contrôle refuse les changements de médias détectés pendant le dump. Recommencer en période calme si nécessaire.
+
+La vérification locale exige PostgreSQL 16, age, le Trousseau et le fichier de droits SQL de la version sauvegardée. Elle déchiffre en répertoire privé temporaire, vérifie les empreintes, restaure le schéma, applique les droits avant les données, vérifie l’identité et arrête sa base locale. Elle ne bascule aucun domaine. Pour une reprise effective, reconstruire dans un nouvel environnement isolé, désactiver les envois et intégrations, invalider les sessions et liens restaurés, contrôler le catalogue puis valider la bascule séparément. La tâche de sauvegarde périodique reste en pause.
 
 ## DNS et HTTPS
 
@@ -18,4 +35,4 @@ La boutique atelier-pilote est configurée en démonstration pour sept jours. Le
 
 En cas de retrait du module, arrêter d’abord son minuteur de synchronisation, fermer les autorisations du répertoire public et conserver le refus TLS pour les noms inconnus. Garder les données et les profils marchands. La cible précédente du portail est conservée sous previous/operator. Pour annuler sa mise à jour, rétablir uniquement le lien du portail vers sa version précédente et redémarrer imad-operator. Ne pas restaurer une base par-dessus des inscriptions récentes. La sauvegarde chiffrée du portail précède l’installation et ne contient donc aucune nouvelle boutique.
 
-Avant une vente, valider le certificat public de bout en bout et son renouvellement, préparer la sauvegarde chiffrée de chaque nouvelle boutique, sa restauration, la récupération d’accès et la remise au marchand. Le test interne ne vaut pas validation de ces étapes.
+Avant une vente, tester aussi le canal de récupération du marchand et consigner sa validation de réception.

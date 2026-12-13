@@ -164,8 +164,6 @@ def prepare(j, num):
         ),
     )
     first = secrets.token_urlsafe(36)
-    if j["domain"] != PILOT:
-        write(d / "initial-access", first + "\n")
     run(
         ["node", "--import", "tsx", "backend/scripts/provision-company-admin.ts"],
         user="imbinit",
@@ -179,6 +177,14 @@ def prepare(j, num):
         sql("SELECT count(*) FROM users;", db) == "1"
         and sql("SELECT count(*) FROM orders;", db) == "0",
         "fresh account",
+    )
+    # The initial random password never leaves the bootstrap process.
+    check(
+        sql(
+            """UPDATE users SET "mustSetPassword"=true WHERE role='ADMIN' AND "authVersion"=0 RETURNING id;""",
+            db,
+        ),
+        "first login",
     )
     (d / "prepared").touch()
 

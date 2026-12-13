@@ -30,7 +30,7 @@ export type HeroSlide = {
 export function HomeHero({
   slides,
   children,
-  brand,
+  brand: suppliedBrand,
   collectionHref,
   preview = false,
   autoplay = true,
@@ -49,7 +49,7 @@ export function HomeHero({
   introduction?: string;
 }) {
   const branding = useBranding();
-  if (branding.name !== defaultStoreBranding.name) brand = branding.name;
+  const brand = branding.name !== defaultStoreBranding.name ? branding.name : suppliedBrand;
   const count = slides.length,
     multiple = count > 1;
   const [index, setIndex] = useState(0),
@@ -415,7 +415,7 @@ export function HomeHero({
                 <div className={central ? "hero-visual" : "hero-supporting-visual"}>
                   <ProductPhoto
                     images={slide.images}
-                    name={central ? slide.name : ""}
+                    name={central ? (slide.id === "collection" ? `اكتشفوا مجموعة ${brand}` : slide.name) : ""}
                     preload={central && activeIndex === 0}
                     eager={central && activeIndex !== 0}
                     sizes="(max-width:639px) 60vw, (max-width:1200px) 28vw, 355px"

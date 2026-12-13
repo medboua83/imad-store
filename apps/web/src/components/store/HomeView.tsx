@@ -99,7 +99,7 @@ export function HomeView({
                   {
                       id: "collection",
                       images: manual ? (useCatalogue ? [] : [content.heroImage]) : heroImages,
-                      name: "اكتشفوا مجموعة IMAD Mode",
+                      name: "اكتشفوا المجموعة",
                       href: "/shop",
                   },
                   ...productSlides,
@@ -225,7 +225,7 @@ export function HomeView({
             <Hero
                 key={slides.map((slide) => slide.id).join("|")}
                 slides={slides}
-                brand={content.businessName || "IMAD Mode"}
+                brand={content.businessName?.trim() || "المتجر"}
                 headline={content.heroTitle || "أناقة تشبهك"}
                 introduction={content.heroSubtitle}
                 collectionHref={homeSections.includes("collections") ? "#collections" : "/shop"}
@@ -237,7 +237,7 @@ export function HomeView({
                     <p className="hero-eyebrow">
                         <span aria-hidden="true" />
                         <bdi>
-                            <BrandName original={content.businessName || "IMAD Mode"} />
+                            <BrandName original={content.businessName?.trim() || "المتجر"} />
                         </bdi>
                     </p>
                     <h1>{content.heroTitle}</h1>
