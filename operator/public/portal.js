@@ -58,6 +58,7 @@ function clearSensitive() {
   $("recover-confirmed").checked = false;
 }
 function signedOut() {
+  window.commercialPortal?.reset();
   clearExpiryTimers();
   identity = null;
   clearSensitive();
@@ -495,7 +496,9 @@ async function enter() {
   $("operator-origin").textContent = c.origin;
   $("fingerprint").textContent = c.fingerprint;
   $("workspace").hidden = false;
-  await loadStores();
+  if (c.commercial && window.commercialPortal) {
+    await window.commercialPortal.start(api, () => action(() => loadStores()));
+  } else await loadStores();
 }
 $("login-form").addEventListener("submit", (e) => {
   e.preventDefault();

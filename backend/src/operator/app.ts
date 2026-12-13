@@ -39,6 +39,7 @@ import {
   newRequestId,
   supportReplySchema,
 } from "../lib/support-protocol";
+import { commercialRouter } from "./commercial";
 import { operatorConfig } from "./config";
 import { createStoreReader, type StoreReader } from "./transport";
 
@@ -144,10 +145,25 @@ export function createOperatorApp(options: { readStore?: StoreReader; staticRoot
       throw new AppError("Activez votre double authentification pour utiliser le portail.", 403);
     next();
   });
+  async function commercialEnabled() {
+    const [row] = await prisma.$queryRaw<
+      { ready: boolean }[]
+    >`SELECT count(*)=3 AS ready FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('operator_merchants','operator_businesses','operator_business_events') AND has_table_privilege(current_user,oid,'INSERT')`;
+    return row.ready;
+  }
+  api.use(
+    "/commercial",
+    async (_req, _res, next) => {
+      if (!(await commercialEnabled())) throw new AppError("Module commercial non installé.", 404);
+      next();
+    },
+    commercialRouter(currentOperator, config.origin),
+  );
   api.get("/context", async (req, res) =>
     res.json({
       success: true,
       data: {
+        commercial: await commercialEnabled(),
         name: process.env.OPERATOR_NAME ?? "Console marchands",
         origin: config.origin,
         portalId: config.instanceId,

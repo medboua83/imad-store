@@ -7,6 +7,8 @@
     <meta name="referrer" content="no-referrer" />
     <title>Console marchands — Opérateur</title>
     <link rel="stylesheet" href="/portal.css" />
+    <link rel="stylesheet" href="/commercial.css" />
+    <script src="/commercial.js" defer></script>
     <script src="/portal.js" defer></script>
   </head>
   <body>
@@ -129,6 +131,12 @@
         </div>
       </section>
       <div id="workspace" hidden>
+        <nav id="op-switch" aria-label="Rubriques du portail" hidden>
+          <button id="op-business">Gestion commerciale</button>
+          <button id="op-support">Assistance</button>
+        </nav>
+        <div id="business" hidden></div>
+        <div id="op-existing">
         <section class="panel identity">
           <div>
             <p class="eyebrow">VOTRE IDENTITÉ VÉRIFIABLE</p>
@@ -248,6 +256,7 @@
           <ol id="history"></ol>
           <button id="history-more" class="secondary" hidden>Voir les événements précédents</button>
         </section>
+        </div>
       </div>
     </main>
     <footer>
