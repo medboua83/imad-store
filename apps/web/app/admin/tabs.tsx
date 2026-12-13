@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmationDesk } from "./confirmation-desk";
 import { useAdminLocale } from "./admin-locale";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -83,10 +84,10 @@ export function OverviewTab({
     ];
     return (
         <div className="admin-overview">
-            <section className="admin-panel">
+            <section className="admin-panel desk-summary">
                 <div className="admin-panel-heading">
                     <div>
-                        <h2>{t("À traiter")}</h2>
+                        <h2>{t("Centre de travail")}</h2>
                         <p>{t("Tout l’historique hors corbeille")}</p>
                     </div>
                 </div>
@@ -110,6 +111,7 @@ export function OverviewTab({
                 {overviewError && <p role="alert">{t("Les indicateurs globaux n’ont pas pu être actualisés. Les derniers chiffres reçus sont conservés.")}</p>}
 
             </section>
+            <ConfirmationDesk onOrder={onOrder} />
             <div className="admin-kpi-grid">
                 {cards.map(({ label, value, sub, icon: Icon }) => (
                     <section className="admin-kpi" key={label}>

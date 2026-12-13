@@ -609,10 +609,10 @@ export async function getCarrierIncidentHistory(req: Request, res: Response) {
 export async function updateOrderStatus(req: Request, res: Response) {
     const { id } = req.params;
     const { status } = z.object({ status: statusSchema }).strict().parse(req.body);
-    const { order } = await transitionOrderStatus(id, status);
+    const { order, changed } = await transitionOrderStatus(id, status);
 
     // Google Sheets status update sync (best-effort, non-blocking)
-    updateOrderStatusInSheets(order.id, status).catch((err) =>
+    if (changed) updateOrderStatusInSheets(order.id, status).catch((err) =>
         console.error("Google Sheets status update failed:", err),
     );
 

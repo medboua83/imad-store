@@ -1,3 +1,4 @@
+import { worklist, followUp, recordFollowUp } from "../controllers/order-followup.controller";
 import { storeOrderPeriod } from "../lib/analytics-period";
 import { validateObjectId } from "../lib/validation";
 import { Router, IRouter } from "express";
@@ -28,6 +29,9 @@ orderRoutes.param("id", validateObjectId);
 // ─── Public (guest checkout — no auth required) ────────────────────────────
 orderRoutes.post("/", createOrder); // guest checkout
 // Register before the public /:id route and its identifier validation.
+orderRoutes.get("/worklist", authenticate, requirePermission("orders.read"), worklist);
+orderRoutes.get("/:id/follow-up", authenticate, requirePermission("orders.read"), followUp);
+orderRoutes.post("/:id/follow-up", authenticate, requirePermission("orders.read"), requirePermission("orders.write"), recordFollowUp);
 orderRoutes.get("/export.csv", authenticate, requirePermission("orders.export"), exportOrders);
 orderRoutes.get("/dispatch-blacklist", authenticate, requirePermission("orders.read"), getDispatchBlacklist);
 orderRoutes.get("/calendar", authenticate, requirePermission("orders.read"), (req, res) => {
