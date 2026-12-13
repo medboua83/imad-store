@@ -143,7 +143,7 @@ export function ProductOptions({
                 </fieldset>
                 <fieldset className="variant-fieldset" ref={sizeField} aria-describedby="product-size-help">
                     <legend>
-                        المقاس <span>{sizeConfirmed ? sizeLabel(variant?.size) : "اختاروا المقاس"}</span>
+                        المقاس {sizeConfirmed && <span>{sizeLabel(variant?.size)}</span>}
                     </legend>
                     <div className="size-options">
                         {sizes.map((size) => {
@@ -173,7 +173,7 @@ export function ProductOptions({
                             );
                         })}
                     </div>
-                    <p className="variant-help" id="product-size-help">{sizeConfirmed ? "المقاسات غير المتوفرة لهذا اللون تظهر مشطوبة." : "اختاروا مقاسكم قبل الإضافة إلى السلة. المقاسات المشطوبة غير متوفرة لهذا اللون."}</p>
+                    <p className="variant-help" id="product-size-help">المقاسات المشطوبة غير متوفرة لهذا اللون.</p>
                 </fieldset>
             </div>
             {!variants.length && <p role="status">لا توجد خيارات متاحة لهذا المنتج حالياً.</p>}
@@ -270,7 +270,7 @@ export function ProductOptions({
                     <div className="quantity-heading">
                         <label htmlFor="product-quantity">الكمية</label>
                         <span className="availability-note">
-                            {!sizeConfirmed ? "اختاروا المقاس لمعرفة التوفر" : available
+                            {!sizeConfirmed ? null : available
                                 ? `${available} قطعة متاحة للإضافة`
                                 : stock
                                   ? "الكمية المتوفرة في السلة"
@@ -339,7 +339,7 @@ export function ProductOptions({
                             <span>MAD</span>
                         </p>
                         <p className="purchase-selection" aria-live="polite" aria-atomic="true">
-                            {!sizeConfirmed ? "اختاروا المقاس قبل الإضافة" : quantityInvalid ? (
+                            {!sizeConfirmed ? (variant?.colorNameAr || variant?.colorNameFr) : quantityInvalid ? (
                                 "تحققوا من الكمية"
                             ) : variant ? (
                                 <>
@@ -457,18 +457,18 @@ export function ProductOptions({
                 )}
             </details>
             <ProductSizeGuide product={product} selectedSize={sizeConfirmed ? variant?.size : null} />
-            <div className="selected-variant-note" role="status">
+            {sizeConfirmed && <div className="selected-variant-note" role="status">
                 <span
                     className={`stock-indicator ${stock ? "" : "stock-empty"}`}
                     aria-hidden="true"
                 />
                 <span>
-                    {!sizeConfirmed ? "اختاروا المقاس لمعرفة التوفر" : stock ? "متوفر الآن" : "غير متوفر حالياً"}
+                    {stock ? "متوفر الآن" : "غير متوفر حالياً"}
                     {variant && sizeConfirmed
                         ? ` · ${variant.colorNameAr || variant.colorNameFr || variant.colorNameEn}${variant.size ? ` / ${sizeLabel(variant.size)}` : ""}`
                         : ""}
                 </span>
-            </div>
+            </div>}
             <Link href="/contact" className="variant-contact">
                 <MessageCircle size={16} aria-hidden="true" />
                 سؤال عن المقاس أو اللون؟ تواصلوا معنا

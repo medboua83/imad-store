@@ -10,6 +10,7 @@ export function ProductPhoto({
     preload = false,
     eager = false,
     thumbnail = false,
+    alternate = false,
 }: {
     images: string[];
     name: string;
@@ -18,6 +19,7 @@ export function ProductPhoto({
     preload?: boolean;
     eager?: boolean;
     thumbnail?: boolean;
+    alternate?: boolean;
 }) {
     const [failed, setFailed] = useState<Set<string>>(() => new Set());
     const sources = thumbnail
@@ -27,22 +29,43 @@ export function ProductPhoto({
           })
         : images;
     const src = sources.find((src) => src && !failed.has(src));
+    const [hovered, setHovered] = useState(false);
     return src ? (
-        <Image
-            src={src}
-            alt={name}
-            fill
-            sizes={sizes}
-            className={className}
-            preload={preload}
-            loading={preload ? undefined : eager ? "eager" : "lazy"}
-            fetchPriority={!preload && eager ? "high" : undefined}
-            onError={() =>
-                setFailed((previous) =>
-                    previous.has(src) ? previous : new Set([...previous, src]),
-                )
-            }
-        />
+        <>
+            <Image
+                src={src}
+                onPointerEnter={
+                    alternate
+                        ? (event) => {
+                              if (event.pointerType === "mouse") setHovered(true);
+                          }
+                        : undefined
+                }
+                onPointerLeave={alternate ? () => setHovered(false) : undefined}
+                alt={name}
+                fill
+                sizes={sizes}
+                className={className}
+                preload={preload}
+                loading={preload ? undefined : eager ? "eager" : "lazy"}
+                fetchPriority={!preload && eager ? "high" : undefined}
+                onError={() =>
+                    setFailed((previous) =>
+                        previous.has(src) ? previous : new Set([...previous, src]),
+                    )
+                }
+            />
+            {hovered && images[1] && (src === images[0] || src === sources[0]) && (
+                <span className="piece-alternate" aria-hidden="true">
+                    <ProductPhoto
+                        name=""
+                        images={[images[1], images[0]]}
+                        sizes={sizes}
+                        thumbnail={thumbnail}
+                    />
+                </span>
+            )}
+        </>
     ) : (
         <span
             className="product-photo-placeholder"

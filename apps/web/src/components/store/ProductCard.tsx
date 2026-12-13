@@ -1,3 +1,4 @@
+import { CardActions } from "./CardActions";
 import { formatStoreAmount } from "@/lib/store-money";
 import { ProductPhoto } from "./ProductPhoto";
 import Link from "next/link";
@@ -86,6 +87,7 @@ export function ProductCard({
                     name={name}
                     eager={eagerImage}
                     thumbnail={thumbnail}
+                    alternate={framed && !preferredColor}
                 />
                 <span className={`stock-pill ${available ? "" : "stock-pill-empty"}`}>
                     {available
@@ -98,6 +100,14 @@ export function ProductCard({
                     <ArrowUpLeft size={21} />
                 </span>
             </Link>
+            {framed && !openInNewTab && (
+                <CardActions
+                    name={name} slug={p.slug} reference={p.reference} photos={photos}
+                    href={href} price={p.price} available={available}
+                    colors={colors.map(v => v.colorNameAr || v.colorNameFr || v.colorNameEn).filter((v): v is string => !!v)}
+                    sizes={sizes.map(sizeLabel)}
+                />
+            )}
             <div className="catalog-card-body">
                 {p.reference && <p className="product-reference" dir="ltr">{p.reference}</p>}
                 <p className="card-category">{p.category?.nameAr || p.category?.nameFr}</p>

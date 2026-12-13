@@ -108,16 +108,16 @@ for (const width of [320, 390, 1440]) {
         ).toHaveAttribute("href", "/shop?category=manteau-femme");
         for (const link of await categoryLinks.all()) {
             const photo = link.locator(".collection-photo");
-            await expect(photo).toHaveCSS("aspect-ratio", "1 / 1");
-            await expect(photo.locator("img")).toHaveCSS("object-fit", "cover");
+            await expect(photo).toHaveCSS("aspect-ratio", "4 / 5");
+            const shoes = (await link.getAttribute("href"))?.includes("category=mens-clogs");
+            await expect(photo.locator("img")).toHaveCSS("object-fit", shoes ? "cover" : "contain");
             const bounds = await link.boundingBox();
             const image = await photo.boundingBox();
-            if (width < 768) {
-                expect(image!.width).toBeGreaterThanOrEqual(64);
-                expect(image!.width).toBeLessThanOrEqual(82);
-            } else expect(image!.width).toBe(96);
-            expect(image!.height).toBe(image!.width);
-            expect(bounds!.height).toBeLessThanOrEqual(160);
+            const railWidth = (await categoryGrid.boundingBox())!.width;
+            const targetWidth = width < 768 ? (railWidth - 12) / 2 : 226;
+            expect(Math.abs(image!.width - targetWidth)).toBeLessThan(1);
+            expect(Math.abs(image!.height - image!.width * 1.25)).toBeLessThan(1);
+            expect(bounds!.height - image!.height).toBeLessThanOrEqual(60);
             expect(image!.x + image!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
             const label = await link.locator(".collection-name").boundingBox();
             expect(label!.y).toBeGreaterThanOrEqual(image!.y + image!.height + 5);
