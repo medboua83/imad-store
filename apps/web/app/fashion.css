@@ -372,3 +372,13 @@ html:has(.piece-panel[open]) {
     flex-basis: calc((100% - 18px) / 4);
   }
 }
+@media (max-width: 767px) {
+  /* Let long category names use horizontal space without pushing every product down. */
+  .store-shell .refined-shop .shop-category-rail a {
+    flex-basis: auto;
+    min-width: calc((100% - 12px) / 3);
+    max-width: 100%;
+    gap: 4px;
+    padding-inline: 3px;
+  }
+}
