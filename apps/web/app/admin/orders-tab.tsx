@@ -6,7 +6,7 @@ import { orderTrackingMatches, productVariantImages } from "@imad-store/shared";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { initialOrderListFilters, type OrderListFilters } from "./order-list-context";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Package, RefreshCw, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Ellipsis, Package, RefreshCw, RotateCcw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
 import { type AdminOrder, type OrderCalendar, type OrderPeriodDays, getOrderCalendar, updateOrderStatus, trashOrders, syncOrderCarrierStatus, approveOrderCarrierDispatch, closeOrderCarrierIncident } from "@/lib/api";
 import { OrderCarrierStatus } from "./order-carrier-status";
 import { OrderStatusFilters } from "./order-status-filters";
@@ -49,18 +49,12 @@ export function OrdersTab({
     const { t, locale } = useAdminLocale();
     const canWrite = useAdminPermission("orders.write"), canExport = useAdminPermission("orders.export");
     const [showTrash, setShowTrash] = useState(false);
-    const [secondaryOpen, setSecondaryOpen] = useState(false);
-    useEffect(() => {
-        const desktop = matchMedia("(min-width: 768px)");
-        const update = () => setSecondaryOpen(desktop.matches);
-        update(); desktop.addEventListener("change", update);
-        return () => desktop.removeEventListener("change", update);
-    }, []);
     const [customerHistoryId, setCustomerHistoryId] = useState<string | null>(null);
     const showingCustomerHistory = !!selected && customerHistoryId === selected;
     function openOrder(id: string | null) { setCustomerHistoryId(null); onSelect(id); }
     function openCustomerHistory(id: string) { setCustomerHistoryId(id); onSelect(id); }
     const { search, status, payment, tracking, from, to, sort } = filters;
+    const [panel, setPanel] = useState<"filters" | "tools" | null>(null);
     const serverHistory = total > orders.length;
     const history = useOrderHistory(serverHistory, filters, selected, !!selected && !orders.some(o => o.id === selected));
     async function onRefresh() {
@@ -85,6 +79,9 @@ export function OrdersTab({
     const periodSequence = useRef(0);
     useEffect(() => () => { periodSequence.current++; }, []);
     const periodSelected = !!periodCalendar && from === periodCalendar.from && to === periodCalendar.day;
+    const extraCount = [sort !== "newest", tracking !== "ALL" && tracking !== "ATTENTION",
+        (from || to) && !periodSelected, payment !== "ALL"].filter(Boolean).length;
+    const hasFilters = !!(search || status !== "ALL" || payment !== "ALL" || tracking !== "ALL" || from || to || sort !== "newest");
     async function togglePeriod(days: OrderPeriodDays) {
         if (periodBusy) return;
         const request = ++periodSequence.current;
@@ -308,69 +305,41 @@ export function OrdersTab({
     );
     return (
         <section className="admin-panel admin-orders-workspace">
-            <div className="admin-panel-heading">
-                <div>
-                    <h2 className="sr-only">{t("Suivi des commandes")}</h2>
-                    <p>{t("Recherche dans toutes les commandes, hors corbeille.")}</p>
-                </div>
-                <div className="order-heading-actions">
-                    <div className="order-period-shortcuts" role="group" aria-label={t("Période de création")}>
-                        {([1, 7, 30, 90] as const).map(days => (
-                            <button key={days} type="button" data-period-days={days}
-                                className={`admin-button order-period-filter${days === 1 ? " order-today-filter" : ""}`}
-                                aria-pressed={periodSelected && periodCalendar?.days === days}
-                                title={t(days === 1 ? "Depuis minuit, heure du Maroc." : "Jours calendaires, aujourd’hui inclus, heure du Maroc.")}
-                                disabled={periodBusy} aria-busy={periodBusy}
-                                onClick={() => togglePeriod(days)}>
-                                {t(days === 1 ? "Aujourd’hui" : `${days} jours`)}
-                            </button>
-                        ))}
-                    </div>
+            <h2 className="sr-only">{t("Suivi des commandes")}</h2>
+            <div className="daily-order-head">
+                <div className="admin-toolbar daily-search">
+                    <label className="admin-search">
+                        <span className="sr-only">{t("Rechercher une commande")}</span>
+                        <div>
+                            <Search size={17} />
+                            <input
+                                dir="auto"
+                                type="search"
+                                maxLength={120}
+                                placeholder={t("Nom, tél. ou réf.")} title={t("Nom, téléphone, ville ou référence")}
+                                value={search}
+                                onChange={(e) => setFilter("search", e.target.value)}
+                            />
+                        </div>
+                    </label>
                     <button className="admin-button" aria-label={t("Actualiser")} disabled={busy} onClick={refresh}>
                         <RefreshCw size={16} />
                         <span className="order-refresh-label">{t("Actualiser")}</span>
                     </button>
                 </div>
-            </div>
-            <div className="admin-toolbar">
-                <label className="admin-search">
-                    <span>{t("Rechercher une commande")}</span>
-                    <div>
-                        <Search size={17} />
-                        <input
-                            dir="auto"
-                            type="search"
-                            maxLength={120}
-                            placeholder={t("Nom, téléphone, ville ou référence")}
-                            value={search}
-                            onChange={(e) => setFilter("search", e.target.value)}
-                        />
-                    </div>
-                </label>
-            </div>
-            <details className="order-secondary-filters" open={secondaryOpen} onToggle={e => setSecondaryOpen(e.currentTarget.open)}>
-                <summary>{t("Tri et livraison")}{sort !== "newest" || tracking !== "ALL" ? t(" · filtres actifs") : ""}</summary>
-            <div className="order-filter-controls">
-                <label>
-                    {t("Trier par")}
-                    <select value={sort} onChange={(e) => setFilter("sort", e.target.value)}>
-                        <option value="newest">{t("Plus récentes")}</option>
-                        <option value="oldest">{t("Plus anciennes")}</option>
-                        <option value="amount">{t("Montant décroissant")}</option>
-                    </select>
-                </label>
-                <div className="order-tracking-filter">
-                    <label htmlFor="order-tracking-filter">{t("Suivi de livraison")}</label>
-                    <select id="order-tracking-filter" value={tracking} onChange={event => setFilter("tracking", event.target.value)}>
-                        <option value="ALL">{t("Tous les suivis")}</option>
-                        <option value="ATTENTION">{t("À surveiller")}</option>
-                        <option value="REPORTED">{t("Livraison reportée")}</option>
-                        <option value="UNLINKED">{t("Sans colis relié")}</option>
-                    </select>
-                    {tracking === "ATTENTION" && <p>{t("Reports, destinataires injoignables, retours et suivis nécessitant une vérification.")}</p>}
+                <div className="order-period-shortcuts" role="group" aria-label={t("Période de création")}>
+                    {([1, 7, 30, 90] as const).map(days => (
+                        <button key={days} type="button" data-period-days={days}
+                            className={`admin-button order-period-filter${days === 1 ? " order-today-filter" : ""}`}
+                            aria-pressed={periodSelected && periodCalendar?.days === days}
+                            title={t(days === 1 ? "Depuis minuit, heure du Maroc." : "Jours calendaires, aujourd’hui inclus, heure du Maroc.")}
+                            disabled={periodBusy} aria-busy={periodBusy}
+                            onClick={() => togglePeriod(days)}>
+                            {t(days === 1 ? "Aujourd’hui" : `${days} jours`)}
+                        </button>
+                    ))}
                 </div>
             </div>
-            </details>
             <OrderStatusFilters>
                 {[["ALL", "Toutes"], ...Object.entries(statusLabels)].map(([key, label]) => (
                     <button
@@ -388,12 +357,43 @@ export function OrdersTab({
                     </button>
                 ))}
             </OrderStatusFilters>
-            <div className="order-tools">
-                <details className="order-extra-filters">
-                    <summary>
-                        {t("Dates et paiement")}
-                        {from || to || payment !== "ALL" ? t(" · filtres actifs") : ""}
-                    </summary>
+            <div className="daily-order-options">
+                <div className="daily-controls">
+                    <button type="button" className="admin-button" aria-expanded={panel === "filters"}
+                        aria-controls="daily-filters" onClick={() => setPanel(panel === "filters" ? null : "filters")}>
+                        <SlidersHorizontal size={16} aria-hidden="true" />{t("Filtres")}
+                        {extraCount > 0 && <strong>{extraCount}</strong>}
+                    </button>
+                    <button type="button" className="admin-button daily-tracking" aria-pressed={tracking === "ATTENTION"}
+                        onClick={() => setFilter("tracking", tracking === "ATTENTION" ? "ALL" : "ATTENTION")}>
+                        <Truck size={17} aria-hidden="true" />{t("À surveiller")}
+                    </button>
+                    <button type="button" className="admin-button" aria-expanded={panel === "tools"}
+                        aria-controls="daily-tools" onClick={() => setPanel(panel === "tools" ? null : "tools")}>
+                        <Ellipsis size={17} aria-hidden="true" />{t("Plus")}
+                    </button>
+                </div>
+                <div id="daily-filters" hidden={panel !== "filters"} className="daily-panel">
+                    <div className="order-filter-controls">
+                        <label>
+                            {t("Trier par")}
+                            <select value={sort} onChange={(e) => setFilter("sort", e.target.value)}>
+                                <option value="newest">{t("Plus récentes")}</option>
+                                <option value="oldest">{t("Plus anciennes")}</option>
+                                <option value="amount">{t("Montant décroissant")}</option>
+                            </select>
+                        </label>
+                        <div className="order-tracking-filter">
+                            <label htmlFor="order-tracking-filter">{t("Suivi de livraison")}</label>
+                            <select id="order-tracking-filter" value={tracking} onChange={event => setFilter("tracking", event.target.value)}>
+                                <option value="ALL">{t("Tous les suivis")}</option>
+                                <option value="ATTENTION">{t("À surveiller")}</option>
+                                <option value="REPORTED">{t("Livraison reportée")}</option>
+                                <option value="UNLINKED">{t("Sans colis relié")}</option>
+                            </select>
+                            {tracking === "ATTENTION" && <p>{t("Reports, destinataires injoignables, retours et suivis nécessitant une vérification.")}</p>}
+                        </div>
+                    </div>
                     <div className="order-filter-fields">
                         <label>
                             {t("Du")}
@@ -431,60 +431,55 @@ export function OrdersTab({
                         </label>
                     </div>
                     <p>{t("Dates incluses · heure du Maroc.")}</p>
-                </details>
-                {canWrite && <details className="order-maintenance">
-                    <summary>{t("Gestion des commandes annulées")}</summary>
-                    <div className="admin-toolbar">
-                        <button className="admin-button" disabled={busy} onClick={() => setShowTrash(true)}>
-                            {t("Corbeille")}
-                        </button>
-                        <button
-                            className="admin-button"
-                            disabled={busy || reloadRequired || readBlocked || !removable.length}
-                            onClick={() => remove(removable.map((o) => o.id))}
-                        >
-                            {t("Supprimer les annulées affichées (")}
-                            {removable.length})
-                        </button>
-                        <p>
-                            {t(
-                                "Suppression réversible. Seules les commandes annulées de la sélection affichée sont concernées.",
-                            )}
-                        </p>
+                </div>
+                <div id="daily-tools" hidden={panel !== "tools"} className="daily-panel">
+                    <div className="order-tools">
+                        {canWrite && <details className="order-maintenance">
+                            <summary>{t("Gestion des commandes annulées")}</summary>
+                            <div className="admin-toolbar">
+                                <button className="admin-button" disabled={busy} onClick={() => setShowTrash(true)}>
+                                    {t("Corbeille")}
+                                </button>
+                                <button
+                                    className="admin-button"
+                                    disabled={busy || reloadRequired || readBlocked || !removable.length}
+                                    onClick={() => remove(removable.map((o) => o.id))}
+                                >
+                                    {t("Supprimer les annulées affichées (")}
+                                    {removable.length})
+                                </button>
+                                <p>
+                                    {t(
+                                        "Suppression réversible. Seules les commandes annulées de la sélection affichée sont concernées.",
+                                    )}
+                                </p>
+                            </div>
+                        </details>}
+                        <CustomerDispatchBlacklist onSearch={phone => {
+                            setPanel(null);
+                            setFilters({ ...initialOrderListFilters, search: phone });
+                            requestAnimationFrame(() => { resultsRef.current?.focus(); resultsRef.current?.scrollIntoView({ block: "start" }); });
+                        }} />
                     </div>
-                </details>}
-                <CustomerDispatchBlacklist onSearch={phone => {
-                    setFilters({ ...initialOrderListFilters, search: phone });
-                    requestAnimationFrame(() => { resultsRef.current?.focus(); resultsRef.current?.scrollIntoView({ block: "start" }); });
-                }} />
-            </div>
-            <div className="order-results">
-                <p ref={resultsRef} tabIndex={-1} role="status">
-                    {serverHistory && !history.data ? t("Résultats en attente") : <>
-                        {resultTotal}{t(" résultat")}{resultTotal !== 1 ? t("s") : ""}
-                        {resultTotal > 0 && <> · {t("Affichage {from}–{to}", {
-                            from: (page - 1) * orderPageSize + 1,
-                            to: (page - 1) * orderPageSize + filtered.length,
-                        })}</>}
-                    </>}
-                </p>
-                <div className="order-result-actions">
-                {canExport && <OrderExport filters={filters} disabled={invalidDates || readBlocked || busy || reloadRequired} />}
-                <button
-                    className="admin-text-button"
-                    disabled={
-                        !search &&
-                        status === "ALL" &&
-                        payment === "ALL" &&
-                        tracking === "ALL" &&
-                        !from &&
-                        !to &&
-                        sort === "newest"
-                    }
-                    onClick={() => setFilters(initialOrderListFilters)}
-                >
-                    {t("Réinitialiser les filtres")}
-                </button>
+                </div>
+                <div className="order-results">
+                    <p ref={resultsRef} tabIndex={-1} role="status">
+                        {serverHistory && !history.data ? t("Résultats en attente") : <>
+                            {resultTotal}{t(" résultat")}{resultTotal !== 1 ? t("s") : ""}
+                            {resultTotal > 0 && <> · {t("Affichage {from}–{to}", {
+                                from: (page - 1) * orderPageSize + 1,
+                                to: (page - 1) * orderPageSize + filtered.length,
+                            })}</>}
+                        </>}
+                    </p>
+                    <div className="order-result-actions">
+                        {canExport && <OrderExport filters={filters} disabled={invalidDates || readBlocked || busy || reloadRequired} />}
+                        {hasFilters && <button type="button" className="admin-text-button orders-reset"
+                            title={t("Réinitialiser les filtres")} aria-label={t("Réinitialiser les filtres")}
+                            onClick={() => setFilters(initialOrderListFilters)}>
+                            <RotateCcw size={16} aria-hidden="true" /><span>{t("Réinitialiser les filtres")}</span>
+                        </button>}
+                    </div>
                 </div>
             </div>
             {invalidDates && (
@@ -513,16 +508,18 @@ export function OrdersTab({
                         {o.confirmationMethod === "SITE" && (
                             <p className="admin-feedback">{t("Confirmée sur le site")}</p>
                         )}
-                        <div className="admin-order-customer">
-                            <h3>{o.customerName || o.fullName || t("Client invité")}</h3>
-                            <p>{o.city || t("Ville non renseignée")}</p>
-                            <p dir="ltr">
-                                {o.customerPhone || o.phone || t("Téléphone non renseigné")}
-                            </p>
-                        </div>
-                        <div className="admin-order-amount">
-                            <strong>{money(o.totalAmount)}</strong>
-                            <span>{t(paymentLabels[o.paymentStatus] || o.paymentStatus)}</span>
+                        <div className="daily-order-summary">
+                            <div className="admin-order-customer">
+                                <h3>{o.customerName || o.fullName || t("Client invité")}</h3>
+                                <p>{o.city || t("Ville non renseignée")}</p>
+                                <p dir="ltr">
+                                    {o.customerPhone || o.phone || t("Téléphone non renseigné")}
+                                </p>
+                            </div>
+                            <div className="admin-order-amount">
+                                <strong>{money(o.totalAmount)}</strong>
+                                <span>{t(paymentLabels[o.paymentStatus] || o.paymentStatus)}</span>
+                            </div>
                         </div>
                         <OrderCarrierStatus order={o} onApprove={canWrite ? () => void approveCarrier(o) : undefined} busy={busy || reloadRequired || readBlocked} />
                         <CustomerCancellationAlert order={o} onOpen={() => openCustomerHistory(o.id)} />

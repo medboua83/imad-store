@@ -127,7 +127,7 @@ export default function AnalyticsTab({
                         </article>
                         <article className="admin-kpi">
                             <div>
-                                <p>{t("Taux de commande")}</p>
+                                <p>{t("Visites avec commande")}</p>
                                 <span>
                                     <ShoppingBag size={20} aria-hidden="true" />
                                 </span>

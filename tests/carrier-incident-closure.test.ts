@@ -46,11 +46,15 @@ test('Closure requires order-write access, a meaningful reason and the exact obs
 test('A closure writes only its audit row, retains payment/reservation/stock/parcel state, and is visible privately with who/when/reason',async()=>{
  for(const paymentStatus of ['PENDING','PAID','FAILED','REFUNDED']){
   const f=await fixture({paymentStatus}),body={fingerprint:f.fingerprint,reason};const before=await protectedRows(),open=await count();
+  const attention = async () => (await request(app).get('/api/products/admin/overview').set(auth(owner)).expect(200)).body.data.deliveryAttention;
+  const beforeCount = await attention();
+  assert.equal(beforeCount, (await request(app).get('/api/orders').query({tracking:'ATTENTION'}).set(auth(owner)).expect(200)).body.total);
   const saved=await request(app).post(endpoint(f.order.id)).set(auth(writer)).send(body).expect(200);
   assert.equal(saved.body.data.created,true);assert.equal(saved.body.data.closure.closedById,writer.id);assert.equal(saved.body.data.closure.closedByName,'Test writer');assert.equal(saved.body.data.closure.reason,reason);assert(Number.isFinite(Date.parse(saved.body.data.closure.closedAt)));assert.match(saved.headers['cache-control'],/no-store/);
   const replay=await request(app).post(endpoint(f.order.id)).set(auth(writer)).send(body).expect(200);
   assert.equal(replay.body.data.created,false);assert.equal(replay.body.data.closure.id,saved.body.data.closure.id);
   assert.equal(await p.carrierIncidentClosure.count({where:{orderId:f.order.id}}),1);assert.equal(await protectedRows(),before);assert.equal(await count(),open-1);
+  assert.equal(await attention(),beforeCount-1);
   const row=await details(f.order.id);assert.equal(row.shipment.state,'ATTENTION');assert.equal(row.shipment.incidentHistory[0].reason,reason);assert.equal(orderTrackingMatches(row.shipment,'ATTENTION'),false);
   const filtered=await request(app).get('/api/orders').query({search:f.order.id,tracking:'ATTENTION'}).set(auth(reader)).expect(200);assert.equal(filtered.body.total,0);
   const all=await request(app).get('/api/orders').query({search:f.order.id}).set(auth(reader)).expect(200);assert.equal(all.body.total,1);

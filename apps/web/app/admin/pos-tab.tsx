@@ -608,18 +608,23 @@ export default function PosTab() {
             <Check size={26} />
             <h2>{t("Vente encaissée")}</h2>
             <p>{t("Le ticket peut être réimprimé sans créer une nouvelle vente.")}</p>
+            {savedReceipt.paymentMethod === "CASH" && (
+              <div className="daily-change">
+                {t("Monnaie à rendre")} <strong>{posMoney(savedReceipt.changeCents, ar)}</strong>
+              </div>
+            )}
             <div className="pos-success-actions">
+              <button type="button" className="admin-button primary" onClick={newSale}>
+                {t("Nouvelle vente")}
+              </button>
               <Link
-                className="admin-button primary"
+                className="admin-button"
                 target="_blank"
                 rel="noopener"
                 href={`/admin/pos/receipt/${savedReceipt.id}`}
               >
                 {t("Imprimer / PDF")}
               </Link>
-              <button type="button" className="admin-button" onClick={newSale}>
-                {t("Nouvelle vente")}
-              </button>
             </div>
           </header>
           <PosTicket sale={savedReceipt} />

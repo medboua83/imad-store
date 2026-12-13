@@ -76,7 +76,6 @@ for (const width of [390, 1440]) {
             .click();
         await openOrderTools(page);
         await page.getByRole("combobox", { name: "Trier par", exact: true }).selectOption("amount");
-        await page.getByText("Dates et paiement", { exact: true }).click();
         await page.getByLabel("Du", { exact: true }).fill("2026-11-01");
         await page.getByLabel("Au", { exact: true }).fill("2026-11-30");
         await page.getByRole("combobox", { name: "Paiement", exact: true }).selectOption("PENDING");
@@ -91,7 +90,6 @@ for (const width of [390, 1440]) {
         await expect(
             page.locator(".order-quick-filters button").filter({ hasText: "À confirmer" }),
         ).toHaveAttribute("aria-pressed", "true");
-        await page.locator(".order-extra-filters summary").click();
         await expect(page.getByLabel("Du", { exact: true })).toHaveValue("2026-11-01");
         await expect(page.getByLabel("Au", { exact: true })).toHaveValue("2026-11-30");
         await expect(page.getByRole("combobox", { name: "Paiement", exact: true })).toHaveValue(

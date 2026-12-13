@@ -4,7 +4,7 @@ import { useAdminLocale } from "./admin-locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { productSlug, type InventoryStatus } from "./product-utils";
-import { ArrowUpRight, Boxes, Package, RefreshCw, ShoppingBag, Truck } from "lucide-react";
+import { TriangleAlert, ArrowUpRight, Boxes, Package, RefreshCw, ShoppingBag, Truck } from "lucide-react";
 import { getOperationsSummary, type OperationsSummary, type Product, type Category } from "@/lib/api";
 import { money, statusLabels } from "./admin-utils";
 type Order = {
@@ -29,7 +29,7 @@ export function OverviewTab({
     products: Product[];
     orderTotal: number;
     productTotal: number;
-    onOrders: (status: "ALL" | "PENDING" | "CONFIRMED") => void;
+    onOrders: (status: "ALL" | "PENDING" | "CONFIRMED", tracking?: "ALL" | "ATTENTION") => void;
     onOrder: (id: string) => void;
     onInventory: (status: InventoryStatus) => void;
 }) {
@@ -54,15 +54,15 @@ export function OverviewTab({
             icon: Package,
         },
         {
-            label: "À confirmer",
-            value: String(overview?.pending??"—"),
-            sub: "Tout l’historique hors corbeille",
+            label: "Commandes du jour",
+            value: String(overview?.days?.[6]?.count ?? "—"),
+            sub: "Depuis minuit, heure du Maroc.",
             icon: RefreshCw,
         },
         {
             label: "Montant des commandes livrées",
             value: overview?.deliveredAmount == null ? "—" : money(overview.deliveredAmount),
-            sub: "Toutes les commandes livrées · livraison comprise",
+            sub: "Livraison incluse · encaissement non vérifié",
             icon: Truck,
         },
         {
@@ -87,7 +87,7 @@ export function OverviewTab({
                 <div className="admin-panel-heading">
                     <div>
                         <h2>{t("À traiter")}</h2>
-                        <p>{t("Accédez directement aux commandes et aux variantes qui demandent votre attention.")}</p>
+                        <p>{t("Tout l’historique hors corbeille")}</p>
                     </div>
                 </div>
                 <div className="admin-task-grid">
@@ -99,6 +99,13 @@ export function OverviewTab({
                             <ArrowUpRight size={16} aria-hidden="true" />
                         </button>
                     ))}
+                    <button type="button" className="admin-task admin-delivery-task"
+                        data-attention={!!overview?.deliveryAttention} onClick={() => onOrders("ALL", "ATTENTION")}>
+                        <TriangleAlert size={18} aria-hidden="true" />
+                        <span>{t("Livraisons à surveiller")}</span>
+                        <strong>{overview?.deliveryAttention ?? "—"}</strong>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                    </button>
                 </div>
                 {overviewError && <p role="alert">{t("Les indicateurs globaux n’ont pas pu être actualisés. Les derniers chiffres reçus sont conservés.")}</p>}
 

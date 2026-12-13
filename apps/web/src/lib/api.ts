@@ -846,9 +846,9 @@ export async function getAdminProduct(id:string):Promise<Product> {
  if (product?.id!==id || !Array.isArray(product.variants)) throw new Error("Invalid product response");
  return product;
 }
-export type OperationsSummary = {orderTotal:number|null;pending:number|null;confirmed:number|null;deliveredAmount:number|null;activeProducts:number|null;low:number|null;out:number|null;days:{date:string;count:number}[]|null};
+export type OperationsSummary = {deliveryAttention?:number|null;orderTotal:number|null;pending:number|null;confirmed:number|null;deliveredAmount:number|null;activeProducts:number|null;low:number|null;out:number|null;days:{date:string;count:number}[]|null};
 export async function getOperationsSummary(signal?:AbortSignal):Promise<OperationsSummary> {
  const data=(await api.get("/products/admin/overview",{signal})).data.data;
- if (!data || !["orderTotal","pending","confirmed","deliveredAmount","activeProducts","low","out"].every(key=>data[key]===null || typeof data[key]==="number" && Number.isFinite(data[key]) && data[key]>=0) || data.days!==null && (!Array.isArray(data.days) || data.days.length!==7 || !data.days.every((d:{date:string;count:number})=>/^\d{4}-\d{2}-\d{2}$/.test(d.date) && Number.isInteger(d.count) && d.count>=0))) throw new Error("Invalid operations summary");
+ if (!data || (data.deliveryAttention != null && (!Number.isSafeInteger(data.deliveryAttention) || data.deliveryAttention < 0)) || !["orderTotal","pending","confirmed","deliveredAmount","activeProducts","low","out"].every(key=>data[key]===null || typeof data[key]==="number" && Number.isFinite(data[key]) && data[key]>=0) || data.days!==null && (!Array.isArray(data.days) || data.days.length!==7 || !data.days.every((d:{date:string;count:number})=>/^\d{4}-\d{2}-\d{2}$/.test(d.date) && Number.isInteger(d.count) && d.count>=0))) throw new Error("Invalid operations summary");
  return data;
 }

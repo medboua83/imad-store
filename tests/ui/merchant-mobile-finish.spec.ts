@@ -93,7 +93,7 @@ for (const format of formats) for (const brand of merchants) {
             await page.locator(".admin-language-select select").selectOption(lang);
             await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
             await noOverflow(page);
-            await targetSize(page, ".admin-icon-button, .admin-language-select select, .admin-mobile-menu, .order-filter");
+            await targetSize(page, ".admin-icon-button, .admin-language-select select, .admin-mobile-menu, .order-filter, .daily-controls button, .order-period-filter");
             const hint = page.locator(".order-status-scroll-hint");
             const row = page.locator(".order-quick-filters");
             if (!landscape) {

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { storeCalendar } from "../lib/analytics-period";
-import { moroccoDayBoundary } from "../lib/order-history-query";
+import { moroccoDayBoundary, orderHistoryQuery, orderHistoryWhere } from "../lib/order-history-query";
 
 const size = Prisma.sql`trim(translate(coalesce(v.size, ''), '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789'))`;
 const ambiguousNumeric = String.raw`^\d{1,3}(?:[.,]\d)?(?:\s*[,;/|–—-]\s*|\s+)\d{1,3}(?:[.,]\d)?(?:[\d\s.,;/|–—-]*)$`;
@@ -114,6 +114,12 @@ export async function overview(req: AuthRequest, res: Response) {
             AND o."createdAt" >= periods.start_at AND o."createdAt" < periods.end_at
           GROUP BY periods.day`)
         : [];
+      // Same scope as the shortcut, including past pages, excluding trash and closed incidents.
+      const [attention] = orders
+        ? await tx.$queryRaw<{ count: number }[]>(Prisma.sql`
+            SELECT count(*)::int AS count FROM "orders"
+            WHERE ${orderHistoryWhere(orderHistoryQuery.parse({ tracking: "ATTENTION" }))}`)
+        : [{ count: null }];
       const [stock] = catalogue
         ? await tx.$queryRaw<{ low: number; out: number }[]>(
             Prisma.sql`SELECT count(*) FILTER(WHERE v.stock BETWEEN 1 AND 3)::int AS low,count(*) FILTER(WHERE v.stock=0)::int AS out ${joined} WHERE ${eligible}`,
@@ -122,6 +128,7 @@ export async function overview(req: AuthRequest, res: Response) {
       const count = (s: string) => status.find((row) => row.status === s)?._count ?? 0;
       return {
         orderTotal: orders ? status.reduce((sum, row) => sum + row._count, 0) : null,
+        deliveryAttention: attention.count,
         pending: orders ? count("PENDING") : null,
         confirmed: orders ? count("CONFIRMED") : null,
         deliveredAmount: orders

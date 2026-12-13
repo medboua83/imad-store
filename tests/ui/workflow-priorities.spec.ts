@@ -157,6 +157,7 @@ for (const width of [320, 390, 1440])
         true,
       );
       await page.screenshot({ path: info.outputPath("orders-compact.png") });
+      await page.locator('[aria-controls="daily-tools"]').click();
       await page.locator(".dispatch-blacklist summary").click();
       await expect(page.locator(".dispatch-blacklist")).toContainText(
         ar ? "لا يوجد رقم مرتبط بطلب ملغى" : "Aucun numéro associé à une commande annulée",

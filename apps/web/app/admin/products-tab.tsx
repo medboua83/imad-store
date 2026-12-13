@@ -430,9 +430,9 @@ export function ProductsTab({
                     </p>
                 </div>
                 <div className="product-heading-actions">
-                    <button className="admin-button" disabled={disabled} onClick={() => refresh()}>
+                    <button className="admin-button" aria-label={t("Actualiser")} disabled={disabled} onClick={() => refresh()}>
                         <RefreshCw size={16} />
-                        {t("Actualiser")}
+                        <span>{t("Actualiser")}</span>
                     </button>
                     <button
                         className="admin-button primary"
@@ -1161,7 +1161,7 @@ export function ProductsTab({
                     </div>
                 </form>
             )}
-            <section className="admin-panel">
+            <section className="admin-panel daily-catalogue">
                 {focusedProduct ? (
                     <div className="admin-panel-heading">
                         <h2>{t("Produit sélectionné dans le stock")}</h2>
@@ -1181,7 +1181,7 @@ export function ProductsTab({
                                         type="search"
                                         value={search}
                                         maxLength={120}
-                                        placeholder={t("Nom, référence, SKU, taille ou couleur")}
+                                        placeholder={t("Nom, référence ou SKU")} title={t("Nom, référence, SKU, taille ou couleur")}
                                         onChange={(e) => {setPage(1);setSearch(e.target.value);}}
                                     />
                                 </div>
@@ -1203,7 +1203,7 @@ export function ProductsTab({
                             <label>
                                 {t("Stock")}
                                 <select value={stock} onChange={(e) => {setPage(1);setStock(e.target.value);}}>
-                                    <option value="ALL">{t("Tous les stocks")}</option>
+                                    <option value="ALL">{t("Tous")}</option>
                                     <option value="LOW">{t("Une variante à 3 unités ou moins")}</option>
                                     <option value="OUT">{t("Toutes les variantes épuisées")}</option>
                                     <option value="NONE">{t("Sans variante")}</option>
@@ -1212,7 +1212,7 @@ export function ProductsTab({
                             <label>
                                 {t("Trier par")}
                                 <select value={sort} onChange={(e) => {setPage(1);setSort(e.target.value);}}>
-                                    <option value="recent">{t("Ordre du catalogue")}</option>
+                                    <option value="recent">{t("Catalogue")}</option>
                                     <option value="name">{t("Nom A–Z")}</option>
                                     <option value="stock">{t("Stock total croissant")}</option>
                                 </select>

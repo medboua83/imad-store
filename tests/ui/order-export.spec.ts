@@ -72,7 +72,6 @@ for (const width of [320, 390, 1440]) test(`Export downloads the complete filter
     await openOrderTools(page);
     await page.getByLabel("Suivi de livraison", { exact: true }).selectOption("REPORTED");
     await page.getByLabel("Rechercher une commande", { exact: true }).fill("#DEADBEEF");
-    await page.getByText("Dates et paiement", { exact: true }).click();
     await page.getByLabel("Du", { exact: true }).fill("2020-01-01");
     await page.getByLabel("Au", { exact: true }).fill("2020-01-02");
     await page.getByRole("combobox", { name: "Paiement", exact: true }).selectOption("PENDING");
@@ -135,7 +134,7 @@ test("Repeated clicks and changed filters cannot download a stale selection; inv
     expect(f.exports).toHaveLength(1); expect(downloads).toEqual([]);
     const done = page.waitForEvent("download"); await button.click(); await done;
     await expect(page.locator(".order-export")).toContainText("Export prêt : 1");
-    await page.getByText("Dates et paiement", { exact: true }).click();
+    await openOrderTools(page);
     await page.getByLabel("Du", { exact: true }).fill("2026-11-23");
     await page.getByLabel("Au", { exact: true }).fill("2026-11-22");
     await expect(button).toBeDisabled();

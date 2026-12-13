@@ -1,13 +1,13 @@
 import type { Page, Route } from "@playwright/test";
 import type { Product } from "../../apps/web/src/lib/api";
 import { inventoryStatus, inventoryVariants, stockMatches, stockSummary } from "../../apps/web/app/admin/product-utils";
-import { canonicalProductReference } from "@imad-store/shared";
+import { canonicalProductReference, orderTrackingMatches } from "@imad-store/shared";
 import { matchesCatalogueSearch } from "../../apps/web/app/admin/catalogue-search";
 /** Read-only contract adapter for existing UI fixtures after server pagination was introduced. */
 export async function catalogueOperationsRead(
   route: Route,
   products: Product[],
-  orders: { status: string; totalAmount: number; deletedAt?: string | null; createdAt?: string }[] = [],
+  orders: { status: string; totalAmount: number; shipment?: Parameters<typeof orderTrackingMatches>[0]; deletedAt?: string | null; createdAt?: string }[] = [],
 ): Promise<boolean> {
   const req = route.request(),
     url = new URL(req.url());
@@ -95,6 +95,7 @@ export async function catalogueOperationsRead(
         success: true,
         data: {
           orderTotal: rows.length,
+          deliveryAttention: rows.filter((o) => orderTrackingMatches(o.shipment, "ATTENTION")).length,
           pending: rows.filter((o) => o.status === "PENDING").length,
           confirmed: rows.filter((o) => o.status === "CONFIRMED").length,
           deliveredAmount: rows
@@ -112,6 +113,6 @@ export async function catalogueOperationsRead(
   return false;
 }
 export async function openOrderTools(page: Page) {
-  const tools = page.locator(".order-secondary-filters");
-  if ((await tools.getAttribute("open")) === null) await tools.locator("summary").click();
+  const toggle = page.locator('[aria-controls="daily-filters"]');
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
 }

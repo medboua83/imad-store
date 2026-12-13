@@ -37,6 +37,18 @@ for (const width of [320, 390, 1440]) {
             expect((await page.locator(".admin-sidebar").boundingBox())!.height).toBeLessThan(85);
             expect((await search.boundingBox())!.y).toBeLessThan(620);
         }
+        const card = page.locator(".admin-order-card").first();
+        await expect(card.locator(".order-details-trigger")).toBeInViewport({ ratio: 1 });
+        await expect(card.getByRole("button", { name: "Confirmer", exact: true })).toBeInViewport({ ratio: 1 });
+        await expect(page.locator("#daily-filters")).toBeHidden();
+        const filter = page.locator('[aria-controls="daily-filters"]');
+        await filter.click();
+        await page.getByRole("combobox", { name: "Paiement", exact: true }).selectOption("PENDING");
+        await filter.click();
+        await expect(filter).toHaveText("Filtres1");
+        await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+        await expect(filter).toHaveText("Filtres");
+        await page.locator('[aria-controls="daily-tools"]').click();
         const maintenance = page.locator(".order-maintenance");
         await expect(maintenance).not.toHaveAttribute("open", "");
         await expect(page.getByRole("button", { name: /^Supprimer les annulées affichées/ })).toBeHidden();

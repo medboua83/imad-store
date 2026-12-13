@@ -58,6 +58,7 @@ import {
 } from "@/lib/api";
 import "./admin.css";
 import "./product-editor.css";
+import "./daily-workspace.css";
 function PendingView() {
     const { t } = useAdminLocale();
     return (
@@ -103,6 +104,13 @@ type Tab =
     | "analytics" | "media"
     | "commerce" | "pos" | "team" | "mail" | "account" | "support" | "setup";
 type Notice = { id: string; title: string; message: string; read: boolean; createdAt: string };
+const sectionGroups: Record<Tab, string> = {
+    overview: "Ventes", orders: "Ventes", pos: "Ventes",
+    products: "Catalogue", inventory: "Catalogue", categories: "Catalogue",
+    analytics: "Marketing", media: "Marketing", live: "Marketing", content: "Marketing",
+    commerce: "Réglages", deskcomm: "Réglages", notifications: "Réglages", team: "Réglages",
+    mail: "Réglages", account: "Réglages", setup: "Réglages", support: "Réglages",
+};
 const sections = [
     {
         id: "overview" as Tab,
@@ -683,6 +691,28 @@ export default function AdminPage() {
                 </main>
             </div>
         );
+    const compactTitle = activeTab === "orders" || activeTab === "products" || activeTab === "inventory";
+    const syncIndicator = (
+        <span className={`admin-sync ${syncError ? "has-error" : ""}`}>
+            <i />
+            {syncing
+                ? t("Actualisation…")
+                : syncError
+                  ? t("Actualisation incomplète")
+                  : lastSync
+                    ? t("À jour à {0}", {
+                          "0": lastSync.toLocaleTimeString(
+                              locale === "ar" ? "ar-MA" : "fr-MA",
+                              {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  timeZone: "Africa/Casablanca",
+                              },
+                          ),
+                      })
+                    : t("Chargement initial")}
+        </span>
+    );
     return (
         <AdminAccessContext.Provider key={presentationSessionKey(token) ?? token} value={access}><div
             className="admin-app admin-workspace"
@@ -714,25 +744,32 @@ export default function AdminPage() {
                     className={mobileMenu ? "is-open" : ""}
                     aria-label={t("Administration")}
                 >
-                    {sections.filter(({ id }) => allowed(id)).map(({ id, label, icon: Icon }) => (
-                        <button
-                            key={id}
-                            onKeyDown={(e) => {
-                                if (e.key === "Escape") {
-                                    setMobileMenu(false);
-                                    menuButton.current?.focus();
-                                }
-                            }}
-                            onClick={() => selectTab(id)}
-                            aria-current={activeTab === id ? "page" : undefined}
-                        >
-                            <Icon size={19} aria-hidden="true" />
-                            <span>{t(label)}</span>
-                            {id === "notifications" && unread > 0 && (
-                                <span className="admin-count">{unread}</span>
-                            )}
-                        </button>
-                    ))}
+                    {Array.from(new Set(Object.values(sectionGroups))).map(group => {
+                        const entries = sections.filter(({ id }) => sectionGroups[id] === group && allowed(id));
+                        if (!entries.length) return null;
+                        return <div className="admin-nav-group" key={group} role="group" aria-label={t(group)}>
+                            <p aria-hidden="true">{t(group)}</p>
+                            {entries.map(({ id, label, icon: Icon }) => (
+                                <button
+                                    key={id}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Escape") {
+                                            setMobileMenu(false);
+                                            menuButton.current?.focus();
+                                        }
+                                    }}
+                                    onClick={() => selectTab(id)}
+                                    aria-current={activeTab === id ? "page" : undefined}
+                                >
+                                    <Icon size={19} aria-hidden="true" />
+                                    <span>{t(label)}</span>
+                                    {id === "notifications" && unread > 0 && (
+                                        <span className="admin-count">{unread}</span>
+                                    )}
+                                </button>
+                            ))}
+                        </div>;
+                    })}
                 </nav>
                 <div className="admin-sidebar-bottom">
                     <Link href="/" target="_blank" rel="noreferrer">
@@ -747,31 +784,20 @@ export default function AdminPage() {
             </aside>
             <div className="admin-body">
                 <header className="admin-topbar">
-                    <p>
-                        {t("Votre boutique ")}
-                        <span>/ {t(current.label)}</span>
-                    </p>
+                    {compactTitle ? (
+                        <div className="admin-page-heading daily-title">
+                            <h1 ref={mainTitle} tabIndex={-1}>{t(current.label)}</h1>
+                            {syncIndicator}
+                        </div>
+                    ) : (
+                        <p>
+                            {t("Votre boutique ")}
+                            <span>/ {t(current.label)}</span>
+                        </p>
+                    )}
                     <div className="admin-topbar-actions">
                         <AdminLanguageSelect />
-                        <span className={`admin-sync ${syncError ? "has-error" : ""}`}>
-                            <i />
-                            {syncing
-                                ? t("Actualisation…")
-                                : syncError
-                                  ? t("Actualisation incomplète")
-                                  : lastSync
-                                    ? t("À jour à {0}", {
-                                          "0": lastSync.toLocaleTimeString(
-                                              locale === "ar" ? "ar-MA" : "fr-MA",
-                                              {
-                                                  hour: "2-digit",
-                                                  minute: "2-digit",
-                                                  timeZone: "Africa/Casablanca",
-                                              },
-                                          ),
-                                      })
-                                    : t("Chargement initial")}
-                        </span>
+                        {!compactTitle && syncIndicator}
                         <button
                             className="admin-icon-button"
                             aria-label={t("Actualiser les données")}
@@ -793,25 +819,27 @@ export default function AdminPage() {
                     </div>
                 </header>
                 <main id="admin-main" className="admin-main">
-                    <div className="admin-page-heading">
-                        <div>
-                            <p className="admin-eyebrow"><BrandName original="IMAD" /> · {t("GESTION DE LA BOUTIQUE")}</p>
-                            <h1 ref={mainTitle} tabIndex={-1}>
-                                {t(current.label)}
-                            </h1>
-                            <p>{t(current.description)}</p>
-                        </div>
-                        {allowed("overview") && activeTab === "overview" && (
-                            <div className="admin-start-actions">
-                                <button className="admin-button primary" onClick={() => selectTab("products")}>
-                                    <ShoppingBag size={17} />{t("Gérer les produits")}
-                                </button>
-                                {allowed("setup") && <button className="admin-button" onClick={() => selectTab("setup")}>
-                                    <CheckCheck size={17} />{t("Bien démarrer")}
-                                </button>}
+                    {!compactTitle && (
+                        <div className="admin-page-heading">
+                            <div>
+                                <p className="admin-eyebrow"><BrandName original="IMAD" /> · {t("GESTION DE LA BOUTIQUE")}</p>
+                                <h1 ref={mainTitle} tabIndex={-1}>
+                                    {t(current.label)}
+                                </h1>
+                                <p>{t(current.description)}</p>
                             </div>
-                        )}
-                    </div>
+                            {allowed("overview") && activeTab === "overview" && (
+                                <div className="admin-start-actions">
+                                    <button className="admin-button primary" onClick={() => selectTab("products")}>
+                                        <ShoppingBag size={17} />{t("Gérer les produits")}
+                                    </button>
+                                    {allowed("setup") && <button className="admin-button" onClick={() => selectTab("setup")}>
+                                        <CheckCheck size={17} />{t("Bien démarrer")}
+                                    </button>}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     {syncError && (
                         <div className="admin-alert" role="alert">
                             {t(syncError)}
@@ -837,8 +865,8 @@ export default function AdminPage() {
                                     products={products}
                                     orderTotal={orderTotal}
                                     productTotal={productTotal}
-                                    onOrders={(status) => {
-                                        setOrderFilters({ ...initialOrderListFilters, status });
+                                    onOrders={(status, tracking = "ALL") => {
+                                        setOrderFilters({ ...initialOrderListFilters, status, tracking });
                                         selectTab("orders");
                                     }}
                                     onOrder={(id) => {
