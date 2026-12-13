@@ -50,6 +50,7 @@ GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."meta_sync_days" TO :"app_r
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."olivraison_integration" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."olivraison_shipments" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."order_events" TO :"app_role";
+GRANT INSERT, SELECT ON TABLE public."order_followups" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."order_items" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."orders" TO :"app_role";
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public."password_resets" TO :"app_role";

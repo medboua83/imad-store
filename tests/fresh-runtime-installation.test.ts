@@ -143,19 +143,24 @@ test('Runtime grants cover migrated application tables and keep migrations, sche
     const tables = await p.$queryRaw`SELECT tablename,has_table_privilege(current_user,quote_ident(schemaname)||'.'||quote_ident(tablename),'SELECT') AS readable,has_table_privilege(current_user,quote_ident(schemaname)||'.'||quote_ident(tablename),'TRUNCATE') AS truncatable FROM pg_tables WHERE schemaname='public'`;
     assert(tables.length >= 30);
     for (const table of tables) { assert.equal(table.readable, table.tablename !== '_prisma_migrations', table.tablename); assert.equal(table.truncatable, false, table.tablename); }
-    for (const table of ['live_presentations', 'carrier_incident_closures', 'pos_sales', 'pos_sale_items', 'pos_adjustments', 'pos_adjustment_items', 'pos_cash_closings', 'pos_cash_sessions']) {
+    for (const table of ['order_followups', 'live_presentations', 'carrier_incident_closures', 'pos_sales', 'pos_sale_items', 'pos_adjustments', 'pos_adjustment_items', 'pos_cash_closings', 'pos_cash_sessions']) {
         const [privilege] = await p.$queryRawUnsafe(`SELECT has_table_privilege(current_user,'${table}','INSERT') AS append,has_table_privilege(current_user,'${table}','UPDATE') AS edit,has_table_privilege(current_user,'${table}','DELETE') AS remove`);
         assert.deepEqual(privilege, { append: true, edit: false, remove: false });
     }
     await assert.rejects(p.$executeRawUnsafe('CREATE TABLE public.forbidden_delivery_table (id int)'));
     await assert.rejects(p.$executeRawUnsafe('DELETE FROM carrier_incident_closures'));
     const migration = new URL(databaseUrl(db));
-    const upgrade = (target: string) => spawnSync('psql', ['-Xq', '--dbname=' + db, '-v', 'app_role=' + target, '-f', 'scripts/live-shopping-permissions.sql'], {
+    const upgrade = (target: string, script = 'scripts/live-shopping-permissions.sql') => spawnSync('psql', ['-Xq', '--dbname=' + db, '-v', 'app_role=' + target, '-f', script], {
         env: { ...process.env, PGHOST: migration.hostname, PGPORT: migration.port || '5432', PGUSER: decodeURIComponent(migration.username), PGPASSWORD: decodeURIComponent(migration.password) }, encoding: 'utf8',
     });
     const beforeUpgrade = await commerce();
     assert.equal(upgrade(role).status, 0); assert.equal(upgrade(role).status, 0);
     assert.notEqual(upgrade(decodeURIComponent(migration.username)).status, 0, 'Migration owner must not become a web role');
+    const followupScript = 'scripts/order-followups-permissions.sql';
+    assert.equal(upgrade(role, followupScript).status, 0);
+    assert.equal(upgrade(role, followupScript).status, 0);
+    assert.notEqual(upgrade(decodeURIComponent(migration.username), followupScript).status, 0);
+    assert.deepEqual(await p.$queryRaw`SELECT has_table_privilege(current_user,'order_followups','SELECT') AS readable,has_table_privilege(current_user,'order_followups','INSERT') AS append,has_table_privilege(current_user,'order_followups','UPDATE,DELETE,TRUNCATE') AS mutable`, [{ readable: true, append: true, mutable: false }]);
     assert.equal(await commerce(), beforeUpgrade);
 });
 
