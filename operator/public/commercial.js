@@ -190,6 +190,8 @@ window.commercialPortal = (() => {
         "small",
         "co-host " + h.state,
         {
+          dns: "En attente du DNS",
+          certificate: "Certificat en attente",
           online: h.privateTls ? "HTTPS privé actif" : "HTTPS actif",
           preparing: "Mise à jour en cours",
           blocked: "Accès bloqué",
@@ -378,8 +380,13 @@ window.commercialPortal = (() => {
         lastRead = Date.now();
         data = next;
         if (data.availableDomains)
-          hint.textContent =
-            "Hostinger · Seuls les domaines préautorisés sont automatisés. Le statut technique est vérifié séparément de l’abonnement.";
+          hint.textContent = data.hostingZone
+            ? "Hostinger · " +
+              data.hostingZone +
+              " · " +
+              data.remainingSlots +
+              " emplacement(s) disponible(s). Les autres domaines restent au registre."
+            : "Hostinger · Seuls les domaines préautorisés sont automatisés. Le statut technique est vérifié séparément de l’abonnement.";
         render();
         notice(success);
       } catch (e) {
@@ -441,6 +448,13 @@ window.commercialPortal = (() => {
       dialog.append(
         el("div", "co-between", o.domain, badge(o)),
         hosting(o),
+        o.hosting?.state === "online" && !o.hosting.privateTls
+          ? Object.assign(el("a", "", "Ouvrir la boutique ↗"), {
+              href: "https://" + o.domain,
+              target: "_blank",
+              rel: "noopener noreferrer",
+            })
+          : "",
         o.hosting?.expires
           ? el("p", "co-muted", "Fin de validité du certificat le " + date(o.hosting.expires))
           : "",
@@ -536,7 +550,7 @@ window.commercialPortal = (() => {
         for (const n of [merchantName, email, phone]) n.disabled = contacts.hidden;
       };
       if (adding) {
-        domain.placeholder = "atelier.example.invalid";
+        domain.placeholder = data.hostingZone ? "safa" : "atelier.example.invalid";
         const ready = data.availableDomains || [];
         if (ready.length) {
           const choices = el("datalist", "");
@@ -550,16 +564,23 @@ window.commercialPortal = (() => {
           el(
             "p",
             "co-muted",
-            data.availableDomains
-              ? ready.length
-                ? "Installation automatique uniquement pour " +
-                  ready.join(", ") +
-                  ". Les autres domaines restent au registre."
-                : "Aucun domaine préautorisé disponible. Enregistrement au registre uniquement."
-              : "Enregistrement dans le registre pilote. Hébergement et domaine restent à raccorder.",
+            data.hostingZone
+              ? "Saisissez un nom court, par exemple safa pour créer safa." +
+                  data.hostingZone +
+                  ". L’installation démarre automatiquement. Un domaine externe est uniquement enregistré."
+              : data.availableDomains
+                ? ready.length
+                  ? "Installation automatique uniquement pour " +
+                    ready.join(", ") +
+                    ". Les autres domaines restent au registre."
+                  : "Aucun domaine préautorisé disponible. Enregistrement au registre uniquement."
+                : "Enregistrement dans le registre pilote. Hébergement et domaine restent à raccorder.",
           ),
           field("Nom de la boutique", name),
-          field("Domaine sans https://", domain),
+          field(
+            data.hostingZone ? "Nom court ou domaine complet" : "Domaine sans https://",
+            domain,
+          ),
           field("Marchand", choice),
           contacts,
         );
@@ -668,7 +689,10 @@ window.commercialPortal = (() => {
         const body = adding
           ? {
               name: name.value,
-              domain: domain.value,
+              domain:
+                data.hostingZone && !domain.value.includes(".")
+                  ? domain.value.trim() + "." + data.hostingZone
+                  : domain.value,
               owner: choice.value || c,
               ...offer,
               trial: option.value === "trial",

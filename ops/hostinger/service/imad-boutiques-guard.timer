@@ -1,0 +1,8 @@
+[Unit]
+Description=Vérifier la fraîcheur des autorisations des boutiques
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+[Install]
+WantedBy=timers.target

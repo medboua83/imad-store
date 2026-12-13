@@ -1,0 +1,23 @@
+[Unit]
+Description=Base privée des nouvelles boutiques
+After=local-fs.target
+[Service]
+User=imbdb
+Group=imbdb
+RuntimeDirectory=imad-boutiques-db
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/lib/postgresql/16/bin/postgres -D /var/lib/imad-boutiques-db/data -k /run/imad-boutiques-db -h 127.0.0.1 -p 15547 -c shared_buffers=64MB -c max_connections=88 -c log_statement=none -c log_min_error_statement=panic
+Restart=on-failure
+KillSignal=SIGINT
+KillMode=mixed
+ProtectSystem=strict
+ReadWritePaths=/var/lib/imad-boutiques-db
+PrivateTmp=true
+ProtectHome=true
+PrivateDevices=true
+NoNewPrivileges=true
+MemoryMax=1G
+CPUQuota=100%
+[Install]
+WantedBy=multi-user.target

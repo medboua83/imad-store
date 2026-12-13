@@ -144,6 +144,16 @@ export function commercialRouter(
           { ok: boolean }[]
         >`SELECT to_regclass('public.operator_hosting') IS NOT NULL AS ok`;
         if (!installed.ok) return { ...report, merchants };
+        const [policy] = await tx.$queryRaw<
+          { ok: boolean }[]
+        >`SELECT to_regclass('public.operator_hosting_policy') IS NOT NULL AS ok`;
+        const zone = policy.ok
+          ? (
+              await tx.$queryRaw<
+                { zone: string; capacity: number }[]
+              >`SELECT zone,capacity FROM public.operator_hosting_policy`
+            )[0]
+          : undefined;
         type Hosting = {
           domain: string;
           shop: string | null;
@@ -159,6 +169,15 @@ export function commercialRouter(
         return {
           ...report,
           merchants,
+          ...(zone
+            ? {
+                hostingZone: zone.zone,
+                remainingSlots: Math.max(
+                  0,
+                  zone.capacity - slots.filter((v) => v.domain.endsWith("." + zone.zone)).length,
+                ),
+              }
+            : {}),
           availableDomains: slots
             .filter((h) => !rows.some((s) => s.domain === h.domain) && !h.shop)
             .map((h) => h.domain),
@@ -171,11 +190,13 @@ export function commercialRouter(
                 ? "preparing"
                 : !h.fresh
                   ? "stale"
-                  : h.state === "error"
-                    ? "error"
-                    : h.revision !== s.revision || h.state !== (blocked ? "blocked" : "online")
-                      ? "preparing"
-                      : h.state;
+                  : ["error", "dns", "certificate"].includes(h.state) && !blocked
+                    ? h.state
+                    : h.state === "error"
+                      ? "error"
+                      : h.revision !== s.revision || h.state !== (blocked ? "blocked" : "online")
+                        ? "preparing"
+                        : h.state;
             return { ...s, hosting: { state, privateTls: h.privateTls, expires: h.expires } };
           }),
         };
@@ -196,7 +217,33 @@ export function commercialRouter(
     const b = create.parse(req.body);
     if ("https://" + b.domain === portalOrigin)
       throw new AppError("Le domaine du portail est réservé.");
+    if (b.domain === "boutiques.imadmode.com")
+      throw new AppError("Domaine réservé à la plateforme.");
     const data = await change(req, async (tx, actor) => {
+      if (b.domain.endsWith(".boutiques.imadmode.com")) {
+        const slug = b.domain.split(".")[0];
+        if (
+          !/^[a-z][a-z0-9-]{0,39}[a-z0-9]\.boutiques\.imadmode\.com$/.test(b.domain) ||
+          slug.startsWith("xn--") ||
+          "www admin api mail smtp imap operateur demo support login imadmode autodiscover webmail ns1 ns2 ftp"
+            .split(" ")
+            .includes(slug)
+        )
+          throw new AppError("Choisissez une autre adresse de boutique.");
+        const [available] = await tx.$queryRaw<
+          { ok: boolean }[]
+        >`SELECT to_regclass('public.operator_hosting_policy') IS NOT NULL AS ok`;
+        if (!available.ok) throw new AppError("Installation automatique indisponible.", 409);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(228013)`;
+        const [capacity] = await tx.$queryRaw<
+          { ok: boolean }[]
+        >`SELECT capacity > (SELECT count(*) FROM public.operator_hosting WHERE domain LIKE '%.boutiques.imadmode.com') AS ok FROM public.operator_hosting_policy`;
+        if (!capacity?.ok)
+          throw new AppError(
+            "Capacité atteinte. Vérifiez les ressources avant toute nouvelle installation.",
+            409,
+          );
+      }
       validDate(b.due, today());
       const owner = b.owner;
       const [m] =

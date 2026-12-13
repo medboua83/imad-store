@@ -1,0 +1,23 @@
+[Unit]
+Description=Rapprochement des boutiques approuvées et des certificats
+After=network-online.target imad-operator-db.service imad-boutiques-db.service nginx.service
+Wants=network-online.target imad-boutiques-db.service
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/imad-boutiques
+ExecStart=/usr/bin/python3 -IB /srv/imad-boutiques/tools/ops/hostinger/service/entry.py
+UMask=0077
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/etc/nginx/conf.d /etc/letsencrypt
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+InaccessiblePaths=-/srv/imadmode -/srv/imad-demo -/srv/imad-operator -/srv/mailu -/etc/imad-operator -/etc/imadmode -/etc/imad-demo -/var/lib/postgresql -/run/postgresql -/run/docker.sock
+TimeoutStartSec=240
+MemoryMax=768M
+CPUQuota=60%
+TasksMax=128

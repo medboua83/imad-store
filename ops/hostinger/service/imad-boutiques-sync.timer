@@ -1,0 +1,8 @@
+[Unit]
+Description=Contrôle automatique des abonnements et des boutiques
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=20s
+AccuracySec=2s
+[Install]
+WantedBy=timers.target
