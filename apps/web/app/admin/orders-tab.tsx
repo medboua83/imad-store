@@ -1,4 +1,6 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
+import { ConfirmationDesk, ContactSection } from "./confirmation-desk";
 import { useOrderHistory, orderPageSize } from "./use-order-history";
 import { useAdminLocale } from "./admin-locale";
 import { ProductPhoto } from "@/components/store/ProductPhoto";
@@ -48,6 +50,8 @@ export function OrdersTab({
 }) {
     const { t, locale } = useAdminLocale();
     const canWrite = useAdminPermission("orders.write"), canExport = useAdminPermission("orders.export");
+    const queryClient = useQueryClient();
+    const [desk, setDesk] = useState(false);
     const [showTrash, setShowTrash] = useState(false);
     const [customerHistoryId, setCustomerHistoryId] = useState<string | null>(null);
     const showingCustomerHistory = !!selected && customerHistoryId === selected;
@@ -58,6 +62,7 @@ export function OrdersTab({
     const serverHistory = total > orders.length;
     const history = useOrderHistory(serverHistory, filters, selected, !!selected && !orders.some(o => o.id === selected));
     async function onRefresh() {
+        void queryClient.invalidateQueries({queryKey:["confirmation-list"]});
         await onParentRefresh();
         await history.refresh();
     }
@@ -473,6 +478,7 @@ export function OrdersTab({
                         </>}
                     </p>
                     <div className="order-result-actions">
+                        <button type="button" className="admin-button desk-toggle" aria-expanded={desk} onClick={()=>setDesk(!desk)}>{t("Relances")}</button>
                         {canExport && <OrderExport filters={filters} disabled={invalidDates || readBlocked || busy || reloadRequired} />}
                         {hasFilters && <button type="button" className="admin-text-button orders-reset"
                             title={t("Réinitialiser les filtres")} aria-label={t("Réinitialiser les filtres")}
@@ -482,6 +488,7 @@ export function OrdersTab({
                     </div>
                 </div>
             </div>
+            {desk && <ConfirmationDesk onOrder={openOrder} />}
             {invalidDates && (
                 <p role="alert" className="admin-alert">
                     {t("La date de fin doit être égale ou postérieure à la date de début.")}
@@ -694,6 +701,7 @@ function OrderDetails({
                     ))}
                 </ol>
             )}
+            <ContactSection key={o.id} id={o.id} status={o.status}/>
             {customerHistory}
             <OrderHistory orderId={o.id} status={o.status} />
             {carrier}
