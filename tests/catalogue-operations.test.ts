@@ -230,6 +230,7 @@ test("Global counters include orders and products beyond page 100, exclude trash
   assert.equal(data.orderTotal, 201);
   assert.equal(data.pending, 199);
   assert.equal(data.confirmed, 1);
+  assert.equal(data.deliveryAttention, 0);
   assert.equal(data.deliveredAmount, 120);
   assert.equal(data.activeProducts, 150);
   assert.equal(data.out, 31);
@@ -248,6 +249,7 @@ test("Global counters include orders and products beyond page 100, exclude trash
   const cat = (
     await request(app).get("/api/products/admin/overview").set(headers(catalogue)).expect(200)
   ).body.data;
+  assert.equal(cat.deliveryAttention, null);
   assert.equal(cat.pending, null);
   assert.equal(cat.orderTotal, null);
   assert.equal(cat.days, null);

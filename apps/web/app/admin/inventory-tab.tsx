@@ -73,7 +73,7 @@ export default function InventoryTab({
     }
 
     return (
-        <section className="admin-panel">
+        <section className="admin-panel daily-stock">
             <div className="admin-panel-heading">
                 <div>
                     <h2>{t("Inventaire par variante")}</h2>

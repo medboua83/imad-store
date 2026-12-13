@@ -4,6 +4,19 @@ import { supportArabic } from "./support-translations";
 import { onboardingArabic } from "./onboarding-translations";
 import { liveShoppingArabic } from "./live-shopping-translations";
 export const adminArabic: Record<string, string> = {
+    "Tous": "الكل",
+    "Nom, tél. ou réf.": "اسم، هاتف، مرجع",
+    "Nom, référence ou SKU": "الاسم أو المرجع أو رمز المنتج",
+    "Ventes": "المبيعات",
+    "Catalogue": "الكتالوج",
+    "Marketing": "التسويق",
+    "Réglages": "الإعدادات",
+    "Commandes du jour": "طلبات اليوم",
+    "Livraison incluse · encaissement non vérifié": "يشمل التوصيل · لم يتم التحقق من التحصيل",
+    "Livraisons à surveiller": "شحنات تحتاج إلى متابعة",
+    "Visites avec commande": "الزيارات التي تضمنت طلباً",
+    "Filtres": "الفلاتر",
+    "Plus": "المزيد",
     "Recherche dans toutes les variantes des produits en vente.": "البحث في جميع خيارات المنتجات المعروضة للبيع.",
     "Actualisation du stock…": "جار تحديث المخزون…",
     "Le stock n’a pas pu être actualisé. Réessayez.": "تعذر تحديث المخزون. حاولوا مجدداً.",

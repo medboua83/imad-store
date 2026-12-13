@@ -1,0 +1,185 @@
+/* Daily merchant workflows. Keep the editing forms and printable receipts independent. */
+.admin-sidebar .admin-nav-group { display: grid; flex: none; gap: 2px; }
+.admin-sidebar .admin-nav-group > p {
+    font-size: 11px; color: #d5bc89; font-weight: 600; margin: 9px 12px 4px;
+}
+.admin-sidebar:lang(fr) .admin-nav-group > p { text-transform: uppercase; letter-spacing: .12em; }
+.admin-sidebar nav .admin-nav-group button { min-height: 44px; padding: 8px 12px; font-size: 13px; }
+.admin-workspace .admin-sidebar-label { padding-bottom: 12px; }
+@media (min-width: 1024px) {
+    .admin-workspace .admin-sidebar { padding: 22px 16px 16px; }
+    .admin-workspace .admin-sidebar .brand-logo { width: 130px; }
+    .admin-workspace .admin-sidebar-bottom { padding-top: 10px; margin-top: auto; gap: 2px; }
+    .admin-workspace .admin-sidebar-bottom > * { min-height: 44px; padding-block: 8px; }
+}
+@media (min-width: 360px) and (max-width: 1023px) {
+    .admin-sidebar .admin-nav-group { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+    .admin-sidebar .admin-nav-group > p { grid-column: 1/-1; }
+    .admin-sidebar nav .admin-nav-group button { gap: 7px; padding-inline: 8px; }
+}
+.admin-workspace[data-tab="overview"] .admin-page-heading {
+    margin-block-end: 14px; gap: 8px;
+}
+.admin-workspace[data-tab="overview"] .admin-page-heading p {
+    display: none;
+}
+.admin-workspace .admin-overview .admin-panel:first-child .admin-panel-heading { margin-bottom: 12px; }
+.admin-overview .admin-task { background: #fcfaf6; font-size: 14px; }
+.admin-overview .admin-task:hover { background: #f9f1df; }
+.admin-overview .admin-task strong { background: #eee5d5; color: #604318; min-width: 30px; text-align: center; }
+.admin-overview .admin-delivery-task { grid-column: 1/-1; }
+.admin-overview .admin-delivery-task[data-attention="true"] { background: #fff4df; border-color: #d1a45e; }
+.admin-overview .admin-delivery-task[data-attention="true"] strong { background: #855215; color: white; }
+.admin-overview .admin-kpi > p { font-size: 12px; line-height: 1.45; }
+@media (max-width: 767px) {
+    .admin-workspace[data-tab="overview"] .admin-start-actions { display: flex; gap: 6px; width: 100%; }
+    .admin-start-actions > .admin-button { flex: 1; padding: 8px 5px; gap: 5px; font-size: 12px; }
+    .admin-overview .admin-panel:first-child .admin-panel-heading p { margin-block: 2px 0; }
+}
+.admin-workspace .admin-topbar .daily-title { gap: 15px; margin: 0; }
+.admin-workspace .daily-title h1 { margin: 0; font-size: 26px; }
+.admin-workspace:is([data-tab="orders"],[data-tab="products"],[data-tab="inventory"]) .admin-main { padding-top: 18px; }
+@media (max-width: 767px) {
+    .admin-workspace .admin-topbar:has(.daily-title) { gap: 4px; padding: 5px 12px; min-height: 54px; }
+    .admin-workspace .admin-topbar .daily-title { display: grid; gap: 0; }
+    .admin-workspace .daily-title h1 { font-size: 20px; }
+    .admin-workspace .daily-title + .admin-topbar-actions { width: auto; gap: 5px; }
+    .admin-workspace:is([data-tab="orders"],[data-tab="products"],[data-tab="inventory"]) .admin-main { padding-top: 8px; }
+}
+@media (max-width: 359px) {
+    .admin-workspace .daily-title h1 { font-size: 17px; }
+    .daily-title + .admin-topbar-actions select { padding-inline: 5px; }
+}
+@media (min-width: 768px) {
+    .daily-order-options:not(:has(.daily-panel:not([hidden]))) {
+        display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap;
+        justify-content: space-between; margin-bottom: 10px;
+    }
+}
+.daily-order-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; }
+.admin-app .admin-orders-workspace .daily-search {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; margin: 0;
+}
+.daily-search .admin-search, .daily-search .admin-search > div { min-width: 0; margin: 0; }
+.admin-app .daily-search .admin-button { min-width: 44px; padding: 8px; justify-content: center; }
+.admin-app .daily-search input { height: 46px; min-height: 44px; }
+.admin-app .daily-order-head .order-period-shortcuts {
+    display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); align-items: stretch;
+    gap: 1px; padding: 2px; background: #f2eee6; border-radius: 10px;
+}
+.admin-app .daily-order-head .order-period-filter {
+    border: 1px solid transparent; background: transparent; justify-content: center;
+    color: #5b4b35; padding: 6px 10px; min-width: 0; font-size: 13px;
+}
+.admin-app .daily-order-head .order-period-filter:hover { background: #fffefa; }
+.admin-app .daily-order-head .order-period-filter[aria-pressed="true"],
+.admin-app .daily-controls .admin-button:is([aria-expanded="true"],[aria-pressed="true"]) {
+    background: #78561f; border-color: #78561f; color: #fff;
+}
+.admin-app .admin-orders-workspace .order-quick-filters { margin-block: 10px; }
+.admin-orders-workspace .order-filter { font-size: 13px; min-height: 44px; }
+.daily-controls { display: flex; align-items: center; gap: 6px; }
+.admin-app .daily-controls .admin-button, .admin-app .orders-reset {
+    min-height: 44px; min-width: 44px; justify-content: center; gap: 7px; font-size: 13px;
+}
+.daily-controls strong { font-variant-numeric: tabular-nums; }
+.daily-panel { background: #f8f5ef; border-radius: 10px; padding: 14px; margin-top: 10px; }
+.daily-panel > p { font-size: 12px; margin-block-start: 10px; }
+.daily-panel :is(input,select,label) { min-width: 0; max-width: 100%; }
+.admin-app .daily-panel .order-tools { display: flex; flex-wrap: wrap; }
+.admin-app .admin-orders-workspace .order-results { margin-block: 6px; }
+.admin-app .admin-orders-workspace .order-result-actions { display: flex; flex-wrap: wrap; width: auto; }
+.admin-app .admin-orders-workspace .order-results > p { flex-basis: auto; }
+.admin-app .orders-reset { display: inline-flex; align-items: center; }
+.admin-app .admin-orders-workspace .order-export .admin-button { font-size: 13px; padding-inline: 10px; }
+.admin-orders-workspace .admin-order-grid { align-items: start; gap: 14px; }
+.admin-orders-workspace .admin-order-card { min-width: 0; padding: 16px; overflow-wrap: anywhere; }
+.admin-orders-workspace .admin-order-heading { align-items: center; padding-bottom: 10px; }
+.admin-orders-workspace .admin-order-heading strong { font-size: 14px; }
+.admin-orders-workspace .admin-order-heading time { color: #6f604a; font-size: 12px; margin-top: 2px; }
+.admin-orders-workspace .admin-status { font-size: 12px; padding: 5px 9px; }
+.daily-order-summary {
+    display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 10px;
+    align-items: start; padding-block: 12px;
+}
+.daily-order-summary .admin-order-customer { padding: 0; }
+.daily-order-summary .admin-order-customer p { color: #67553e; font-size: 13px; }
+.daily-order-summary .admin-order-amount { display: grid; text-align: end; justify-content: stretch; gap: 3px; margin: 0; }
+.daily-order-summary .admin-order-amount strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.daily-order-summary .admin-order-amount > span { font-size: 12px; color: #67553e; }
+.admin-app .admin-orders-workspace .order-details-trigger { margin: 0 0 8px; min-height: 44px; }
+.admin-orders-workspace .admin-order-actions { padding-top: 8px; align-items: center; }
+.admin-workspace .admin-order-actions .admin-button { font-size: 14px; min-height: 44px; padding: 8px 15px; }
+.admin-workspace .admin-order-actions .admin-button:not(.danger) { background: #795521; color: white; border-color: #795521; }
+.admin-workspace .admin-order-actions .admin-button.danger { margin-inline-start: auto; }
+.admin-orders-workspace .admin-order-actions p { font-size: 12px; min-height: 22px; color: #625640; }
+@media (min-width: 768px) and (max-width: 1199px) {
+    .admin-app .daily-search .order-refresh-label { display: none; }
+    .admin-app .daily-order-head .order-period-filter { padding-inline: 5px; }
+}
+@media (max-width: 767px) {
+    .admin-workspace[data-tab="orders"] .admin-sidebar { padding-block: 7px; }
+    .admin-workspace .admin-orders-workspace { padding: 10px; }
+    .daily-order-head { grid-template-columns: minmax(0,1fr); gap: 6px; }
+    .admin-app .daily-order-head .order-period-filter { font-size: 12px; padding-inline: 1px; white-space: normal; }
+    .admin-app .admin-orders-workspace .order-quick-filters { margin-block: 0 4px; }
+    .admin-app .admin-orders-workspace .order-status-scroll-hint { margin-block: 4px 0; }
+    .admin-app .admin-orders-workspace .order-status-scroll-hint + .order-quick-filters { margin-block-start: 0; }
+    .daily-controls { display: grid; grid-template-columns: 1fr 1.5fr .8fr; gap: 5px; }
+    .admin-app .daily-controls .admin-button { padding: 5px 3px; gap: 4px; font-size: 12px; white-space: normal; }
+    .admin-app .admin-orders-workspace .order-results { gap: 4px; margin-block: 2px; }
+    .admin-app .admin-orders-workspace .order-export .admin-button { font-size: 12px; padding: 6px; }
+    .admin-app .admin-orders-workspace .order-result-actions { gap: 3px; }
+    .orders-reset span { display: none; }
+    .admin-orders-workspace .admin-order-card { padding: 12px; }
+    .daily-order-summary .admin-order-amount strong { font-size: 16px; }
+    .admin-app .daily-panel .order-filter-controls { grid-template-columns: 1fr; }
+    .admin-app .daily-panel .order-filter-fields { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 359px) {
+    .daily-controls .admin-button > svg { display: none; }
+    .admin-app .daily-order-head .order-period-filter { font-size: 11px; }
+    .admin-app .admin-orders-workspace .order-results > p { flex: 1 1 90px; }
+    .daily-order-summary { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+}
+.admin-workspace .admin-products > .admin-panel-heading { margin-bottom: 8px; }
+.admin-products > .admin-panel-heading p { margin: 0; }
+.admin-workspace .admin-products .product-stock-summary { gap: 8px; margin-block: 10px; }
+.admin-workspace .product-stock-summary > div { display: flex; padding: 10px 12px; align-items: center; justify-content: space-between; }
+.admin-workspace .product-stock-summary strong { font-size: 21px; }
+.admin-workspace .daily-catalogue .admin-toolbar, .admin-workspace .daily-stock .admin-toolbar { padding: 0; background: none; border: none; gap: 8px; }
+.admin-workspace .daily-catalogue .product-list-filters { margin-block: 8px; gap: 8px; }
+.admin-workspace .daily-catalogue .admin-result-count { margin-block: 12px; font-size: 12px; }
+.daily-stock .admin-text-button:disabled, .daily-catalogue .product-list-filters .admin-text-button:disabled { display: none; }
+.admin-workspace .daily-stock .order-quick-filters { margin: 10px 0; }
+.admin-workspace .daily-stock .admin-inventory-list li { padding-block: 12px; }
+@media (max-width: 767px) {
+    .admin-products > .admin-panel-heading > div:first-child:not(:focus-within) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .admin-workspace .admin-products .product-heading-actions { width: 100%; display: flex; flex-wrap: nowrap; }
+    .admin-workspace .product-heading-actions .admin-button:first-child { width: 44px; padding: 8px; justify-content: center; }
+    .product-heading-actions .admin-button:first-child > span { display: none; }
+    .admin-workspace .product-heading-actions .admin-button.primary { flex: 1; justify-content: center; }
+    .admin-workspace .admin-products .product-stock-summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+    .admin-workspace .product-stock-summary > div { flex-direction: column-reverse; gap: 3px; justify-content: flex-end; padding: 7px 3px; text-align: center; }
+    .admin-workspace .product-stock-summary span { max-width: 100%; font-size: 11px; line-height: 1.3; }
+    .admin-workspace .daily-catalogue { padding: 12px; margin-top: 10px; }
+    .admin-workspace .daily-catalogue .product-list-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .admin-workspace .daily-catalogue .product-list-filters label { min-width: 0; }
+    .daily-catalogue .admin-product-list > article { padding-block: 12px; gap: 8px; }
+    .daily-catalogue .admin-product-name { min-width: 0; overflow-wrap: anywhere; }
+    .admin-workspace .daily-catalogue .admin-product-list > article {
+        display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start;
+    }
+    .daily-catalogue .admin-product-actions, .daily-catalogue .admin-product-numbers { grid-column: 1/-1; }
+    .admin-workspace .daily-catalogue .admin-product-numbers { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+    .admin-workspace .daily-catalogue .admin-product-numbers span { font-size: 12px; }
+    .admin-workspace .daily-catalogue .admin-product-actions .admin-text-button { min-height: 44px; font-size: 13px; }
+    .admin-workspace .daily-catalogue select { padding-inline: 6px; }
+    .daily-catalogue .admin-product-list .admin-status { padding-inline: 6px; }
+    .admin-workspace .daily-stock .order-quick-filters { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 5px; }
+    .admin-workspace .daily-stock .order-filter { display: grid; justify-items: center; align-content: start; gap: 5px; border-radius: 9px; padding: 8px 2px; font-size: 12px; line-height: 1.25; }
+    .daily-stock .order-filter span { grid-row: 1; font-weight: 600; font-size: 15px; }
+    .daily-catalogue .admin-product-numbers { margin-inline-start: 0; width: auto; flex: 1 1 135px; }
+}
+.admin-workspace .daily-change { font-size: 15px; color: #48351b; padding: 10px; background: #fbf4e5; border-radius: 8px; }
+.admin-workspace .daily-change strong { display: block; font-size: 22px; }

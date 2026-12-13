@@ -62,6 +62,8 @@ for (const width of [390, 1440]) {
             localStorage.setItem("imad-admin-language", "fr");
         });
         const writes: string[] = [];
+        const flagged = { ...order, id: "777777777777777777777777", customerName: "Client à expédier",
+            status: "CONFIRMED", shipment: { state: "ATTENTION", carrierStatus: "REPORTED", trackingId: "TEST-1" } };
         await page.route("**/api/**", async (route) => {
             const request = route.request();
             const { pathname } = new URL(request.url());
@@ -69,13 +71,13 @@ for (const width of [390, 1440]) {
                 writes.push(pathname);
                 return route.fulfill({ status: 405 });
             }
-            if (await catalogueOperationsRead(route, [lowProduct, otherProduct], [order, {...order,status:"CONFIRMED"}])) return;
+            if (await catalogueOperationsRead(route, [lowProduct, otherProduct], [order, flagged])) return;
             const data = pathname === "/api/products/admin/catalog"
                 ? [lowProduct, otherProduct]
                 : pathname === "/api/categories"
                     ? [category]
                     : pathname === "/api/orders"
-                        ? [order, { ...order, id: "777777777777777777777777", customerName: "Client à expédier", status: "CONFIRMED" }]
+                        ? [order, flagged]
                         : [];
             return route.fulfill({ json: { success: true, data, total: data.length, unread: 0 } });
         });
@@ -94,6 +96,15 @@ for (const width of [390, 1440]) {
         await expect(page.getByText("Client à confirmer", { exact: true })).toBeVisible();
         await expect(page.getByText("Client à expédier", { exact: true })).toHaveCount(0);
 
+        await navigate(page, "Vue d’ensemble");
+        await task.getByRole("button", { name: /Livraisons à surveiller.*1/ }).click();
+        const watch = page.locator(".daily-tracking");
+        await expect(watch).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".admin-order-card")).toHaveCount(1);
+        await expect(page.locator(".admin-order-card")).toContainText("Client à expédier");
+        await watch.click();
+        await expect(page.locator(".admin-order-card")).toHaveCount(2);
+        await expect(page.locator(".order-details-trigger").first()).toBeInViewport();
         await navigate(page, "Produits");
         await page.getByRole("button", { name: "Modifier Abaya de recette", exact: true }).click();
         await page.getByLabel("Nom français", { exact: true }).fill("Brouillon conservé");

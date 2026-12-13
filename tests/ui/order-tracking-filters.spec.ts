@@ -101,6 +101,12 @@ for (const width of [390, 1440])
             await page.setViewportSize({ width, height: 900 });
             const f = await fixture(page, remote);
             await page.goto("/admin?tab=orders");
+            const direct = page.getByRole("button", { name: "À surveiller", exact: true });
+            await direct.click();
+            await expect(page.locator(".order-results")).toContainText(remote ? "63 résultats" : "2 résultats");
+            await expect(direct).toHaveAttribute("aria-pressed", "true");
+            await direct.click();
+            await expect(direct).toHaveAttribute("aria-pressed", "false");
             await openOrderTools(page);
             const tracking = page.getByLabel("Suivi de livraison", { exact: true });
             await openOrderTools(page);

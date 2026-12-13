@@ -96,6 +96,7 @@ async function fixture(page: Page, locale = "fr") {
 }
 async function openTrash(page: Page) {
     await page.goto("/admin?tab=orders");
+    await page.locator('[aria-controls="daily-tools"]').click();
     await page.locator(".order-maintenance summary").click();
     await page.locator(".order-maintenance button").first().click();
     const trash = page.locator(".order-trash");

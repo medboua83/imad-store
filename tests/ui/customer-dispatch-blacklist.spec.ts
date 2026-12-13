@@ -42,6 +42,7 @@ for (const width of [320, 390, 1440]) for (const ar of [false, true]) {
         const state = await fixture(page, { ar }); await page.goto("/admin?tab=orders");
         await expect(page.locator(".admin-order-card")).toContainText(ar ? "الرقم في القائمة السوداء" : "Numéro sur liste noire");
         expect(state.searches).toHaveLength(0);
+        await page.locator('[aria-controls="daily-tools"]').click();
         const panel = page.locator(".dispatch-blacklist"); await panel.locator("summary").click();
         await expect(panel.locator("li")).toHaveCount(25);
         await expect(panel).toContainText(ar ? "إرسال يدوي" : "Envoi manuel");
@@ -61,6 +62,7 @@ for (const width of [320, 390, 1440]) for (const ar of [false, true]) {
 }
 test("Blacklist failure is explicit and retry does not authorize or replay shipment writes", async ({ page }) => {
     const state = await fixture(page, { fail: true }); await page.goto("/admin?tab=orders");
+    await page.locator('[aria-controls="daily-tools"]').click();
     const panel = page.locator(".dispatch-blacklist"); await panel.locator("summary").click();
     await expect(panel.getByRole("alert")).toContainText("contrôle serveur des envois reste actif");
     await expect(panel.locator("li")).toHaveCount(0);
@@ -69,6 +71,7 @@ test("Blacklist failure is explicit and retry does not authorize or replay shipm
 });
 test("Read-only collaborators can inspect the blacklist but cannot approve an order", async ({ page }) => {
     const state = await fixture(page, { reader: true }); await page.goto("/admin?tab=orders");
+    await page.locator('[aria-controls="daily-tools"]').click();
     await page.locator(".dispatch-blacklist summary").click();
     await expect(page.locator(".dispatch-blacklist li")).toHaveCount(25);
     await page.getByRole("button", { name: /Voir les détails/ }).first().click();
@@ -87,6 +90,7 @@ test("Blacklisted approval requires explicit confirmation for this order only", 
 });
 test("A phone draft edited during a read stays intact for the next search", async ({ page }) => {
     const state = await fixture(page, { slow: true }); await page.goto("/admin?tab=orders");
+    await page.locator('[aria-controls="daily-tools"]').click();
     const panel = page.locator(".dispatch-blacklist"); await panel.locator("summary").click();
     await expect(panel.locator("li")).toHaveCount(25);
     await panel.locator("#blacklist-phone").fill("1111"); await panel.locator("button[type=submit]").click();
