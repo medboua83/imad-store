@@ -154,7 +154,9 @@
 .admin-workspace .daily-stock .order-quick-filters { margin: 10px 0; }
 .admin-workspace .daily-stock .admin-inventory-list li { padding-block: 12px; }
 @media (max-width: 767px) {
-    .admin-products > .admin-panel-heading > div:first-child:not(:focus-within) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    /* Keep the edit button stationary when focus leaves the catalogue heading on pointer down. */
+    .admin-products > .admin-panel-heading:has(> div:first-child h2:focus-visible) { outline: 2px solid #80551b; outline-offset: 3px; }
+    .admin-products > .admin-panel-heading > div:first-child { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
     .admin-workspace .admin-products .product-heading-actions { width: 100%; display: flex; flex-wrap: nowrap; }
     .admin-workspace .product-heading-actions .admin-button:first-child { width: 44px; padding: 8px; justify-content: center; }
     .product-heading-actions .admin-button:first-child > span { display: none; }
