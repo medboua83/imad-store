@@ -270,7 +270,7 @@ export function CoutureHero({
                 <span className="couture-colors-label" aria-hidden="true">
                   الألوان المتوفرة
                 </span>
-                {active.colors.slice(0, 4).map((color) => (
+                {active.colors.slice(0, 3).map((color) => (
                   <span
                     key={color.value}
                     role="img"
@@ -290,12 +290,12 @@ export function CoutureHero({
                     {!/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(color.value) && color.label}
                   </span>
                 ))}
-                {active.colors.length > 4 && (
+                {active.colors.length > 3 && (
                   <span
                     className="couture-more-colors"
-                    aria-label={`${active.colors.length - 4} ألوان إضافية`}
+                    aria-label={`${active.colors.length - 3} ألوان إضافية`}
                   >
-                    +{active.colors.length - 4}
+                    +{active.colors.length - 3}
                   </span>
                 )}
               </div>
@@ -317,10 +317,31 @@ export function CoutureHero({
       </div>
       <div className="couture-footer">
         {count > 1 && (
-          <>
-            <span className="couture-swipe-hint" aria-hidden="true">
-              اسحبوا للاكتشاف
-            </span>
+          <div className="couture-navigation">
+            <div className="couture-controls" dir="ltr">
+              <button
+                type="button"
+                aria-label="المنتج السابق"
+                onClick={() => select(activeIndex - 1)}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label={paused ? "تشغيل العرض التلقائي" : "إيقاف العرض التلقائي"}
+                aria-pressed={paused}
+                onClick={() => setPaused((p) => !p)}
+              >
+                {paused ? <Play size={18} /> : <Pause size={18} />}
+              </button>
+              <button
+                type="button"
+                aria-label="المنتج التالي"
+                onClick={() => select(activeIndex + 1)}
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
             <div className="couture-dots" aria-label="اختيار المنتج">
               {slides.map((slide, number) => (
                 <button
@@ -334,7 +355,7 @@ export function CoutureHero({
                 </button>
               ))}
             </div>
-          </>
+          </div>
         )}
         {collectionHref.startsWith("#") ? (
           <a className="couture-collection" href={collectionHref}>
@@ -352,24 +373,6 @@ export function CoutureHero({
           </Link>
         )}
       </div>
-      {count > 1 && (
-        <div className="couture-controls" dir="ltr">
-          <button type="button" aria-label="المنتج السابق" onClick={() => select(activeIndex - 1)}>
-            <ChevronLeft size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label={paused ? "تشغيل العرض التلقائي" : "إيقاف العرض التلقائي"}
-            aria-pressed={paused}
-            onClick={() => setPaused((p) => !p)}
-          >
-            {paused ? <Play size={18} /> : <Pause size={18} />}
-          </button>
-          <button type="button" aria-label="المنتج التالي" onClick={() => select(activeIndex + 1)}>
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      )}
     </section>
   );
 }

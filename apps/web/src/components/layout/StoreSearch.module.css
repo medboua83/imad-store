@@ -68,3 +68,5 @@
     .dialog { top: 12px; }
     .form { gap: 8px; }
 }
+
+.reference { display: block; margin-top: 3px; text-align: right; font: 500 13px/1.4 Arial, sans-serif; letter-spacing: .05em; color: var(--soft-ink); }

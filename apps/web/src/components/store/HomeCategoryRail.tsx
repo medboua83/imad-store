@@ -2,7 +2,7 @@
 import { BrandName } from "@/components/BrandingProvider";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowUpLeft, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { ProductPhoto } from "./ProductPhoto";
 
@@ -139,7 +139,7 @@ export function HomeCategoryRail({
     <div
       ref={root}
       className="home-category-rail"
-      data-many={items.length > 3}
+      data-many={items.length > 2}
       data-rotation-state={
         !layout.mobile
           ? "desktop"
@@ -192,18 +192,25 @@ export function HomeCategoryRail({
           >
             <span className="collection-photo">
               {item.images.length ? (
-                <ProductPhoto images={item.images} name="" sizes="(max-width:767px) 82px, 96px" />
+                <ProductPhoto
+                  images={item.images}
+                  name=""
+                  sizes="(max-width:767px) 46vw, (max-width:1200px) 19vw, 226px"
+                />
               ) : (
                 <span className="category-photo-empty" aria-hidden="true">
                   <BrandName original="IMAD" />
                 </span>
               )}
             </span>
-            <span className="collection-name">{item.name}</span>
+            <span className="collection-name">
+              <span>{item.name}</span>
+              <ArrowUpLeft size={17} aria-hidden="true" />
+            </span>
           </Link>
         ))}
       </nav>
-      {items.length > 3 && (
+      {items.length > 2 && (
         <div
           className="category-rail-controls"
           role="group"

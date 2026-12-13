@@ -1,3 +1,4 @@
+import { SavedProducts } from "./CardActions";
 import { BrandName } from "@/components/BrandingProvider";
 import { ProductPhoto } from "./ProductPhoto";
 import Link from "next/link";
@@ -144,6 +145,7 @@ export function HomeView({
                         <p className="eyebrow">اختاروا قطعتكم القادمة</p>
                         <h2 id="home-featured-title">{content.featuredTitle}</h2>
                     </div>
+                    {!preview && <SavedProducts />}
                     <ViewLink prefetch={false} href="/shop" className="text-link">
                         كل المنتجات <ArrowUpLeft size={18} aria-hidden="true" />
                     </ViewLink>

@@ -52,7 +52,10 @@ for (const width of [320, 390, 1440]) {
           return b.left >= r.left - 1 && b.right <= r.right + 1;
         }).length;
       });
-      expect(visible).toBe(3);
+      expect(visible).toBe(2);
+      const track = (await nav(page).boundingBox())!;
+      expect(Math.abs(boxes[1].x - track.x)).toBeLessThan(1);
+      expect(boxes[2].x + boxes[2].width).toBeLessThanOrEqual(track.x);
       await expect(root(page)).toHaveAttribute("data-rotation-state", "reduced-motion");
       await expect(root(page).getByRole("button", { name: /تنقل الفئات تلقائيًا/ })).toHaveCount(0);
     }
@@ -60,8 +63,9 @@ for (const width of [320, 390, 1440]) {
       const photo = (await link.locator(".collection-photo").boundingBox())!;
       const name = (await link.locator(".collection-name").boundingBox())!;
       expect(name.y).toBeGreaterThan(photo.y + photo.height);
-      await expect(link.locator(".collection-photo")).toHaveCSS("aspect-ratio", "1 / 1");
-      await expect(link.locator("img")).toHaveCSS("object-fit", "cover");
+      await expect(link.locator(".collection-photo")).toHaveCSS("aspect-ratio", "4 / 5");
+      const shoes = (await link.getAttribute("href"))?.includes("category=mens-clogs");
+      await expect(link.locator("img")).toHaveCSS("object-fit", shoes ? "cover" : "contain");
     }
     const sections = page.locator("#collections").getByRole("navigation", { name: "أقسام المتجر" });
     const buttons = sections.getByRole("link");
@@ -124,12 +128,16 @@ for (const direction of ["rtl", "ltr"]) {
     await page.mouse.move(0, 0);
     await expect(root(page)).toHaveAttribute("data-rotation-state", "playing");
     await page.clock.runFor(6500);
+    await expect.poll(async () => Math.abs((await offset(page)) - 2 * step)).toBeLessThan(2);
+    await page.clock.runFor(6500);
     await expect(
       root(page).getByRole("button", { name: "الفئات التالية", exact: true }),
     ).toBeDisabled();
     const edge = await settledOffset(page);
     expect(await page.evaluate(() => scrollY)).toBe(y);
-    expect(edge).toBeGreaterThan(stopped + 20);
+    expect(Math.abs(edge - 3 * step)).toBeLessThan(2);
+    await page.clock.runFor(6500);
+    await expect.poll(async () => Math.abs((await offset(page)) - 2 * step)).toBeLessThan(2);
     await page.clock.runFor(6500);
     await expect.poll(async () => Math.abs((await offset(page)) - step)).toBeLessThan(2);
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
@@ -184,9 +192,12 @@ test.describe("Real touch interaction", () => {
     await expect(root(page)).toHaveAttribute("data-rotation-state", "paused");
     await expect.poll(() => offset(page)).toBeGreaterThan(20);
     expect(Math.abs((await page.evaluate(() => scrollY)) - scroll)).toBeLessThan(3);
-    const moved = await offset(page);
+    // Native momentum can carry the swipe past the first snap point.
+    const moved = await settledOffset(page);
+    expect(moved).toBeGreaterThan(20);
     await root(page).getByRole("button", { name: "الفئات السابقة", exact: true }).tap();
     await expect.poll(() => offset(page)).toBeLessThan(moved - 10);
+    expect(await settledOffset(page)).toBeLessThan(moved - 10);
     await nav(page).getByRole("link", { name: "صابو رجالي", exact: true }).tap();
     await expect(page).toHaveURL(/\/shop\?category=mens-clogs$/);
   });

@@ -43,7 +43,7 @@
 .couture-wordmark {
   position: absolute;
   z-index: 0;
-  top: 7%;
+  top: clamp(53px, 5vw, 76px);
   left: 4%;
   right: 4%;
   font-family: "Cormorant Garamond", Georgia, serif;
@@ -52,7 +52,7 @@
   text-align: center;
   line-height: 0.9;
   letter-spacing: -0.055em;
-  font-size: clamp(70px, 11vw, 190px);
+  font-size: clamp(70px, 10vw, 178px);
   overflow: hidden;
   max-height: 2em;
   overflow-wrap: anywhere;
@@ -145,7 +145,7 @@
   bottom: 60px;
   left: 50%;
   transform: translateX(-50%);
-  width: 380px;
+  width: 352px;
   max-width: calc(100% - 32px);
   color: var(--couture-ink);
   text-align: center;
@@ -160,7 +160,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 10px;
+  gap: 5px 10px;
   animation: couture-caption 550ms ease both;
 }
 .couture-info h1 {
@@ -189,7 +189,7 @@
 .couture-price-row strong {
   font-family: "Tajawal", Arial, sans-serif;
   color: var(--couture-ink);
-  font-size: 26px;
+  font-size: 23px;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -206,9 +206,10 @@
   grid-row: 2;
   margin: 0;
   min-height: 22px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .couture-swatch {
+  flex: none;
   width: 17px;
   height: 17px;
   border: 1px solid #fcfaf6;
@@ -226,9 +227,12 @@
   font-size: 12px;
   padding: 2px 5px;
   max-width: 85px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .couture-more-colors {
+  direction: ltr;
   font-size: 13px;
 }
 .couture-discover {
@@ -260,20 +264,40 @@
   position: absolute;
   z-index: 6;
   bottom: 8px;
-  left: 4%;
-  right: 4%;
+  inset-inline: 12px;
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.couture-navigation,
+.couture-collection {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
   min-height: 44px;
-  gap: 24px;
+  border-radius: 24px;
+  background: rgba(255, 251, 241, 0.96);
+  color: var(--couture-ink);
+  box-shadow:
+    0 2px 12px #30291f16,
+    inset 0 0 0 1px #bd9c6450;
+}
+.couture-navigation {
+  direction: ltr;
+  padding-inline: 3px 8px;
+  max-width: 100%;
 }
 .couture-dots {
   display: flex;
-  direction: ltr;
-  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x mandatory;
 }
 .couture-dots button {
+  flex: 0 0 44px;
+  scroll-snap-align: center;
   width: 44px;
   height: 44px;
   display: grid;
@@ -285,55 +309,41 @@
 }
 .couture-dots span {
   display: block;
-  height: 2px;
-  width: 16px;
+  height: 7px;
+  width: 7px;
+  border-radius: 6px;
   background: #725a37;
 }
 .couture-dots button[aria-pressed="true"] span {
   background: var(--couture-ink);
-  height: 4px;
-  width: 32px;
-}
-.couture-swipe-hint {
-  display: none;
+  height: 7px;
+  width: 25px;
 }
 .couture-collection {
-  position: absolute;
-  right: 0;
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  color: var(--couture-ink);
+  padding-inline: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
 }
 .couture-controls {
-  position: absolute;
-  z-index: 7;
-  bottom: 8px;
-  left: 12px;
   display: flex;
-  gap: 5px;
+  align-items: center;
+  border-right: 1px solid #bd9c6459;
 }
 .couture-controls button {
   width: 44px;
   height: 44px;
-  border-radius: 4px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--couture-ink);
-  color: #fff8e9;
+  background: transparent;
   border: 0;
   cursor: pointer;
 }
-.couture-minimal .couture-controls {
-  top: 12px;
-  bottom: auto;
-  opacity: 0;
-  pointer-events: none;
-}
-.couture-minimal .couture-controls:focus-within,
-.couture-minimal[data-interacting="true"] .couture-controls {
-  opacity: 1;
-  pointer-events: auto;
+.couture-controls button:hover,
+.couture-collection:hover {
+  background-color: #f4e4c4;
 }
 .couture-minimal .couture-controls button:first-child,
 .couture-minimal .couture-controls button:last-child {
@@ -367,7 +377,7 @@
     top: 10%;
     left: 2%;
     right: 2%;
-    font-size: 13.6vw;
+    font-size: 12.8vw;
     letter-spacing: -0.06em;
   }
   .couture-stage {
@@ -385,7 +395,7 @@
   }
   .couture-info {
     width: 294px;
-    bottom: 66px;
+    bottom: 58px;
     padding: 9px;
   }
   .couture-info h1 {
@@ -414,22 +424,11 @@
   .couture-collection {
     display: none;
   }
+  .couture-colors-label {
+    display: none;
+  }
   .couture-footer {
-    bottom: 4px;
-    flex-direction: column;
-    gap: 0;
-  }
-  .couture-swipe-hint {
-    display: block;
-    font-size: 11px;
-    line-height: 16px;
-  }
-  .couture-dots {
-    gap: 4px;
-  }
-  .couture-dots button {
-    width: 44px;
-    height: 44px;
+    bottom: 6px;
   }
   .couture-hero[data-count="1"] .couture-figure {
     width: 60%;
@@ -444,6 +443,9 @@
   }
   .couture-heading {
     top: 4px;
+  }
+  .couture-wordmark {
+    top: 44px;
   }
   .couture-stage {
     top: 20%;
@@ -526,7 +528,7 @@
   }
 }
 .couture-controls button {
-  color: var(--brand-on-primary, #fff8e9);
+  color: var(--couture-ink);
 }
 .couture-info .hero-copy {
   padding: 0;

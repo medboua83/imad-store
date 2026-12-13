@@ -131,7 +131,7 @@ export function StoreSearch() {
                                     <span className={styles.photo} aria-hidden="true">
                                         <ProductPhoto images={product.images} name="" sizes="44px" thumbnail />
                                     </span>
-                                    <span className={styles.name}>{product.nameAr || product.nameFr || product.nameEn}</span>
+                                    <span className={styles.name}>{product.nameAr || product.nameFr || product.nameEn}{product.reference && <bdi className={styles.reference} dir="ltr">{product.reference}</bdi>}</span>
                                     <span className={styles.price} dir="ltr">{formatStoreAmount(product.price)} MAD</span>
                                 </Link>
                             </li>

@@ -1,3 +1,4 @@
+import { SavedProducts } from "@/components/store/CardActions";
 import { publicBranding } from "@/lib/server-api";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -127,6 +128,7 @@ export default async function ShopPage({
                         <h1>{categoryTitle}</h1>
                         <p>تصفحوا القطع واختاروا ما يناسبكم.</p>
                     </div>
+                    <SavedProducts />
                     {collectionImages.length > 0 && (
                         <span className="shop-collection-photo" aria-hidden="true">
                             <ProductPhoto
@@ -146,9 +148,7 @@ export default async function ShopPage({
                         <h1>{section?.nameAr || "اكتشفوا ما يشبهكم."}</h1>
                         <p>قطع تختارونها بطريقتكم. تصفحوا، قارنوا التفاصيل واختاروا ما يناسبكم.</p>
                     </div>
-                    <span className="shop-intro-note">
-                        <LayoutGrid size={19} aria-hidden="true" /> مجموعتكم، بتفاصيل أوضح
-                    </span>
+                    <SavedProducts />
                 </div>
             )}
             <div className="shop-navigation-rails">

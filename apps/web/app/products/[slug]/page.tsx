@@ -11,7 +11,7 @@ import { publicProduct, publicSettings, requestSiteOrigin } from "@/lib/server-a
 import { productDescription, descriptionBlocks, sellableVariants, orderedSizes, sizeKey, sizeLabel } from "@/lib/product-presentation";
 import { ProductShare } from "@/components/store/ProductShare";
 import { productShareMetadata } from "@/lib/share-metadata";
-import { catalogColorValues, isAmbiguousSize, publicProductInformation } from "@imad-store/shared";
+import { shippingFee, catalogColorValues, isAmbiguousSize, publicProductInformation } from "@imad-store/shared";
 import { catalogReturnPath, productDetailsHref } from "@/lib/catalog-return";
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -41,6 +41,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const initialVariant = matchingVariant ?? (!hasRequestedOptions ? variants[0] : undefined);
   const inStock = variants.some((v) => v.stock > 0);
   const settings = await publicSettings();
+  const delivery = shippingFee(product.price, [{ quantity: 1, freeShipping: product.freeShipping }], settings);
   const description = productDescription(product);
   const information = publicProductInformation(product.productInformation);
   const colors = [...new Set(variants.map(v => v.colorNameAr || v.colorNameFr || v.colorNameEn).filter(Boolean))];
@@ -93,9 +94,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
             </div>
             <h1>{name}</h1>
             {product.reference && <p className="product-reference">المرجع: <bdi>{product.reference}</bdi></p>}
-            {product.freeShipping && (
-              <p className="product-shipping-badge">التوصيل مجاني لهذا المنتج</p>
-            )}
             <div className="product-price-row">
               {product.compareAtPrice && product.compareAtPrice > product.price ? (
                 <del>{formatStoreAmount(product.compareAtPrice)} MAD</del>
@@ -109,7 +107,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
             </div>
             <div className="product-service-note">
               <PackageCheck size={17} aria-hidden="true" />
-              <span>{settings.codEnabled ? "الدفع عند الاستلام · بدون إنشاء حساب" : "راجعوا طرق الدفع المتاحة مع المتجر"}</span>
+              <span>
+                {delivery === 0 ? "التوصيل مجاني لهذا المنتج" : delivery > 0 ? (
+                  <>التوصيل <bdi dir="ltr">{formatStoreAmount(delivery)} MAD</bdi> · مجاني ابتداءً من <bdi dir="ltr">{formatStoreAmount(settings.freeShippingMin)} MAD</bdi></>
+                ) : "تظهر رسوم التوصيل في السلة"}
+                {!settings.codEnabled && " · راجعوا طرق الدفع المتاحة مع المتجر"}
+              </span>
             </div>
           </div>
         }
