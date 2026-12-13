@@ -139,7 +139,46 @@ export function commercialRouter(
         const merchants = await tx.$queryRaw<
           Merchant[]
         >`SELECT id,name,email,phone,revision FROM operator_merchants ORDER BY name,id`;
-        return { ...summary(rows, today()), merchants };
+        const report = summary(rows, today());
+        const [installed] = await tx.$queryRaw<
+          { ok: boolean }[]
+        >`SELECT to_regclass('public.operator_hosting') IS NOT NULL AS ok`;
+        if (!installed.ok) return { ...report, merchants };
+        type Hosting = {
+          domain: string;
+          shop: string | null;
+          state: string;
+          revision: number;
+          fresh: boolean;
+          privateTls: boolean;
+          expires: string | null;
+        };
+        const slots = await tx.$queryRaw<
+          Hosting[]
+        >`SELECT domain,shop,revision,state,private_tls AS "privateTls",to_char(expires,'YYYY-MM-DD') AS expires,coalesce(checked > now()-interval '90 seconds',false) AS fresh FROM public.operator_hosting`;
+        return {
+          ...report,
+          merchants,
+          availableDomains: slots
+            .filter((h) => !rows.some((s) => s.domain === h.domain) && !h.shop)
+            .map((h) => h.domain),
+          shops: report.shops.map((s) => {
+            const h = slots.find((v) => v.domain === s.domain && (!v.shop || v.shop === s.id));
+            if (!h) return s;
+            const blocked = s.status === "expired" || s.suspended;
+            const state =
+              h.state === "reserved"
+                ? "preparing"
+                : !h.fresh
+                  ? "stale"
+                  : h.state === "error"
+                    ? "error"
+                    : h.revision !== s.revision || h.state !== (blocked ? "blocked" : "online")
+                      ? "preparing"
+                      : h.state;
+            return { ...s, hosting: { state, privateTls: h.privateTls, expires: h.expires } };
+          }),
+        };
       },
       { isolationLevel: "RepeatableRead" },
     );

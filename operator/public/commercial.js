@@ -183,6 +183,21 @@ window.commercialPortal = (() => {
       b.append(el("strong", "", value), el("small", "", sub));
       return b;
     }
+    function hosting(o) {
+      const h = o.hosting;
+      if (!h) return "";
+      return el(
+        "small",
+        "co-host " + h.state,
+        {
+          online: h.privateTls ? "HTTPS privé actif" : "HTTPS actif",
+          preparing: "Mise à jour en cours",
+          blocked: "Accès bloqué",
+          error: "Hébergement à vérifier",
+          stale: "État non vérifié",
+        }[h.state],
+      );
+    }
     function render() {
       if (!data) return;
       const counts = (s) => data.shops.filter((x) => x.status === s).length;
@@ -276,7 +291,13 @@ window.commercialPortal = (() => {
           "span",
           "co-brand",
           el("span", "co-avatar hue" + (o.name.codePointAt(0) % 5), initials(o.name)),
-          el("span", "", el("b", "", o.name), el("small", "", shops ? o.domain : o.email)),
+          el(
+            "span",
+            "",
+            el("b", "", o.name),
+            el("small", "", shops ? o.domain : o.email),
+            shops ? hosting(o) : "",
+          ),
         );
         const row = btn(identity, "co-columns co-row" + (shops ? "" : " people"), () =>
           shops ? detail(o) : edit("contact", null, o),
@@ -354,7 +375,11 @@ window.commercialPortal = (() => {
         if (epoch !== key || queued || saving) return;
         if (!Array.isArray(next.shops) || !Array.isArray(next.merchants))
           throw Error("Données commerciales indisponibles.");
+        lastRead = Date.now();
         data = next;
+        if (data.availableDomains)
+          hint.textContent =
+            "Hostinger · Seuls les domaines préautorisés sont automatisés. Le statut technique est vérifié séparément de l’abonnement.";
         render();
         notice(success);
       } catch (e) {
@@ -415,6 +440,10 @@ window.commercialPortal = (() => {
       const log = el("div", "co-log", "Chargement…");
       dialog.append(
         el("div", "co-between", o.domain, badge(o)),
+        hosting(o),
+        o.hosting?.expires
+          ? el("p", "co-muted", "Fin de validité du certificat le " + date(o.hosting.expires))
+          : "",
         el(
           "div",
           "co-box",
@@ -508,12 +537,26 @@ window.commercialPortal = (() => {
       };
       if (adding) {
         domain.placeholder = "atelier.example.invalid";
+        const ready = data.availableDomains || [];
+        if (ready.length) {
+          const choices = el("datalist", "");
+          choices.id = "approved-domains";
+          for (const d of ready) choices.append(new Option(d, d));
+          domain.setAttribute("list", choices.id);
+          form.append(choices);
+        }
         name.placeholder = "Atelier Safa";
         form.append(
           el(
             "p",
             "co-muted",
-            "Enregistrement dans le registre pilote. Hébergement et domaine restent à raccorder.",
+            data.availableDomains
+              ? ready.length
+                ? "Installation automatique uniquement pour " +
+                  ready.join(", ") +
+                  ". Les autres domaines restent au registre."
+                : "Aucun domaine préautorisé disponible. Enregistrement au registre uniquement."
+              : "Enregistrement dans le registre pilote. Hébergement et domaine restent à raccorder.",
           ),
           field("Nom de la boutique", name),
           field("Domaine sans https://", domain),
@@ -585,7 +628,9 @@ window.commercialPortal = (() => {
           el(
             "p",
             "co-muted",
-            "Cette action modifie uniquement le statut commercial. Les données sont conservées. Aucun service déployé ne sera modifié.",
+            shop.hosting
+              ? "Cette action demande au serveur de bloquer ou de rétablir les accès web de cette boutique. Les données sont conservées. Vérifiez ensuite le statut technique."
+              : "Cette action modifie uniquement le statut commercial. Les données sont conservées. Aucun service déployé ne sera modifié.",
           ),
           field("Motif obligatoire", note),
         );
@@ -659,9 +704,16 @@ window.commercialPortal = (() => {
       };
       dialog.append(form);
     }
+    let lastRead = 0;
     const timer = setInterval(() => {
-      if (!document.hidden && !dialog.open && !root.hidden) reload();
-    }, 60000);
+      if (
+        !document.hidden &&
+        !dialog.open &&
+        !root.hidden &&
+        (data?.availableDomains || Date.now() - lastRead >= 59000)
+      )
+        reload();
+    }, 5000);
     dispose = () => clearInterval(timer);
     $("op-existing").hidden = true;
     root.hidden = false;

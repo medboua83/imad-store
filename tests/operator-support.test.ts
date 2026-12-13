@@ -240,7 +240,7 @@ before(async () => {
     },
   );
   assert.equal(boot.status, 0, boot.stderr);
-  function installExtension(i: number) {
+  function installExtension(i: number, hosting = false) {
     const pg = new URL(databaseUrl(names[i]));
     return spawnSync(
       process.env.IMAD_TEST_PSQL ?? "psql",
@@ -256,8 +256,10 @@ before(async () => {
         names[i],
         "-v",
         "app_role=" + roles[i],
+        "-v",
+        "agent_role=" + roles[2] + "_agent",
         "-f",
-        "scripts/operator-commercial.sql",
+        hosting ? "ops/hostinger/registry.sql" : "scripts/operator-commercial.sql",
       ],
       { encoding: "utf8", env: { ...process.env, PGPASSWORD: decodeURIComponent(pg.password) } },
     );
@@ -266,6 +268,17 @@ before(async () => {
   const ext = installExtension(2);
   assert.equal(ext.status, 0, ext.stderr);
   assert.equal(installExtension(2).status, 0);
+  if (process.env.IMAD_PILOT_SCREENSHOTS) {
+    await admin.$executeRawUnsafe(`CREATE ROLE "${roles[2]}_agent" NOLOGIN`);
+    roles.push(roles[2] + "_agent");
+    assert.notEqual(installExtension(0, true).status, 0);
+    const host = installExtension(2, true);
+    assert.equal(host.status, 0, host.stderr);
+    assert.equal(installExtension(2, true).status, 0);
+    await assert.rejects(
+      runtime[2].$executeRawUnsafe("UPDATE operator_hosting SET state='online' WHERE false"),
+    );
+  }
   for (let i = 0; i < 2; i++) {
     await dbs[i].user.create({
       data: {
@@ -564,6 +577,24 @@ if (process.env.IMAD_PILOT_SCREENSHOTS)
           ),
         );
     }
+    // Synthetic status samples for responsive rendering. Actual HTTPS is checked on the isolated VPS.
+    await dbs[2]
+      .$executeRawUnsafe(`INSERT INTO operator_hosting(domain,shop,revision,state,checked,expires)
+      SELECT domain,id,revision,CASE WHEN suspended THEN 'blocked' ELSE 'online' END,
+      CASE WHEN name='Nour Studio' THEN now()-interval '5 minutes' ELSE now() END, CURRENT_DATE+2
+      FROM operator_businesses WHERE name IN ('Atelier Jasmin','Dar Alma','Nour Studio')`);
+    await dbs[2].$executeRawUnsafe(
+      "INSERT INTO operator_hosting(domain) VALUES ('atelier.imad-pilot.test')",
+    );
+    const display = await list();
+    assert.deepEqual(display.availableDomains, ["atelier.imad-pilot.test"]);
+    assert.deepEqual(
+      display.shops
+        .map((s: any) => s.hosting?.state)
+        .filter(Boolean)
+        .sort(),
+      ["blocked", "online", "stale"],
+    );
     const out = process.env.IMAD_PILOT_SCREENSHOTS!;
     writeFileSync(path.join(out, "sample.json"), JSON.stringify(await list()));
     await require("./fixtures/commercial-journey.cjs")({

@@ -84,6 +84,14 @@ module.exports = async ({ port, session, out, origin }) => {
       };
       await page.goto(origin);
       await expect(page.locator(".co-row").first()).toBeVisible();
+      await expect(page.getByText("HTTPS privé actif", { exact: true })).toBeVisible();
+      await expect(page.getByText("État non vérifié", { exact: true })).toBeVisible();
+      // Each viewport adds a store, so suspended entries can move to page two.
+      await page.locator(".co-filters input").fill("Dar Alma");
+      await expect(page.getByText("Accès bloqué", { exact: true })).toBeVisible();
+      await page.locator(".co-filters input").fill("");
+      await expect(page.getByText("HTTPS privé actif", { exact: true })).toBeVisible();
+      await page.locator(".co-filters input").blur();
       if (width === 1440) {
         for (const [w, h] of [
           [390, 844],
@@ -94,7 +102,8 @@ module.exports = async ({ port, session, out, origin }) => {
         ]) {
           await page.setViewportSize({ width: w, height: h });
           await fit();
-          await page.screenshot({ path: path.join(out, "pilotage-" + w + ".png"), fullPage: true });
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({ path: path.join(out, "pilotage-" + w + ".png") });
         }
       }
       await act(page.locator(".co-soon"));

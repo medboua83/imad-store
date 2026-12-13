@@ -202,10 +202,9 @@ body.op-mode {
 }
 .co-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.84fr) minmax(
-      0,
-      0.67fr
-    ) 14px;
+  grid-template-columns:
+    minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.84fr) minmax(0, 0.67fr)
+    14px;
   align-items: center;
   gap: 12px;
   text-align: left;
@@ -610,4 +609,16 @@ body.op-mode {
   .co-paging button {
     padding: 8px;
   }
+}
+.co-host {
+  font-weight: 600;
+  display: block;
+  margin-top: 3px;
+}
+.co-host.online {
+  color: #196144;
+}
+.co-host.error,
+.co-host.blocked {
+  color: #91382a;
 }
