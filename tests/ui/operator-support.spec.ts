@@ -260,6 +260,14 @@ async function operator(
       : new Date(serverNow + (options.requestMs ?? 300000)).toISOString(),
     grantExpiresAt: new Date(serverNow + (options.grantMs ?? 1800000)).toISOString(),
   };
+  for (const file of ["commercial.js", "commercial.css"]) {
+    await page.route("**/" + file, (r) =>
+      r.fulfill({
+        contentType: file.endsWith(".js") ? "application/javascript" : "text/css",
+        body: readFileSync(path.resolve("operator/public", file), "utf8"),
+      }),
+    );
+  }
   await page.route("**/portal.css", (r) =>
     r.fulfill({
       contentType: "text/css",

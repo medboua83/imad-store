@@ -240,6 +240,45 @@ before(async () => {
     },
   );
   assert.equal(boot.status, 0, boot.stderr);
+  function installExtension(i: number, hosting = false) {
+    const pg = new URL(databaseUrl(names[i]));
+    return spawnSync(
+      process.env.IMAD_TEST_PSQL ?? "psql",
+      [
+        "-Xq",
+        "-h",
+        pg.hostname,
+        "-p",
+        pg.port || "5432",
+        "-U",
+        decodeURIComponent(pg.username),
+        "-d",
+        names[i],
+        "-v",
+        "app_role=" + roles[i],
+        "-v",
+        "agent_role=" + roles[2] + "_agent",
+        "-f",
+        hosting ? "ops/hostinger/registry.sql" : "scripts/operator-commercial.sql",
+      ],
+      { encoding: "utf8", env: { ...process.env, PGPASSWORD: decodeURIComponent(pg.password) } },
+    );
+  }
+  assert.notEqual(installExtension(0).status, 0);
+  const ext = installExtension(2);
+  assert.equal(ext.status, 0, ext.stderr);
+  assert.equal(installExtension(2).status, 0);
+  {
+    await admin.$executeRawUnsafe(`CREATE ROLE "${roles[2]}_agent" NOLOGIN`);
+    roles.push(roles[2] + "_agent");
+    assert.notEqual(installExtension(0, true).status, 0);
+    const host = installExtension(2, true);
+    assert.equal(host.status, 0, host.stderr);
+    assert.equal(installExtension(2, true).status, 0);
+    await assert.rejects(
+      runtime[2].$executeRawUnsafe("UPDATE operator_hosting SET state='online' WHERE false"),
+    );
+  }
   for (let i = 0; i < 2; i++) {
     await dbs[i].user.create({
       data: {
@@ -339,6 +378,7 @@ test("Separate installation, no public enrollment or merchant APIs on operator, 
     data: { enabledAt: null, secretCiphertext: null },
   });
   assert.equal((await call(2, "/api/operator/context", undefined, sessions[2])).status, 403);
+  assert.equal((await call(2, "/api/operator/commercial", undefined, sessions[2])).status, 403);
   await dbs[2].adminMfa.update({
     where: { userId: before.userId },
     data: { enabledAt: before.enabledAt, secretCiphertext: before.secretCiphertext },
@@ -346,6 +386,327 @@ test("Separate installation, no public enrollment or merchant APIs on operator, 
   await assert.rejects(runtime[2].order.updateMany({ data: { status: "CANCELLED" } }));
   await assert.rejects(runtime[2].supportAudit.deleteMany());
 });
+test("Commercial pilot: two domains, shared contact, trial, duplicates, renewals and reversible pause", async () => {
+  const root = "/api/operator/commercial",
+    session = sessions[2];
+  const list = async () => ok(await call(2, root, undefined, session));
+  const post = (path: string, b: any) => call(2, root + path, b, session);
+  const date = (offset: number) =>
+    new Date(Date.parse(initial.today) + offset * 86400000).toISOString().slice(0, 10);
+  assert.equal((await call(2, root)).status, 401);
+  assert.equal((await call(0, root, undefined, sessions[0])).status, 404);
+  assert.equal((await call(2, root, undefined, sessions[0])).status, 401);
+  const initial = await list();
+  assert.equal(initial.mrr, 0);
+  const body = {
+    name: "Safa",
+    domain: "Safa.Example.invalid",
+    owner: { name: "Lina Test", email: "lina@example.invalid", phone: "" },
+    plan: "Pro",
+    price: 29900,
+    trial: false,
+    due: date(6),
+  };
+  for (const invalid of [
+    { price: -2 },
+    { price: 2.3 },
+    { due: date(0) },
+    { domain: "a.test/path" },
+    { domain: "operator.example.invalid" },
+    { grant: true },
+  ]) {
+    assert.equal((await post("/shops", { ...body, ...invalid })).status, 400);
+  }
+  const [one, two] = await Promise.all([post("/shops", body), post("/shops", body)]);
+  assert.deepEqual([one.status, two.status].sort(), [201, 409]);
+  const first = (await list()).shops[0],
+    key = "/shops/" + first.id;
+  assert.equal(
+    (await post("/shops", { ...body, owner: { ...body.owner, email: "second@example.invalid" } }))
+      .status,
+    409,
+  );
+  assert.equal((await list()).merchants.length, 1);
+  assert.equal(
+    (
+      await post("/shops", {
+        ...body,
+        name: "Safa Maison",
+        domain: "safa-maison.example.invalid",
+        owner: first.merchant,
+        trial: true,
+        due: date(30),
+      })
+    ).status,
+    201,
+  );
+  const group = await list();
+  assert.deepEqual(
+    [group.merchants.length, group.active, group.mrr, group.dueSoon],
+    [1, 1, 29900, 1],
+  );
+  assert.equal(
+    (
+      await post("/merchants/" + first.merchant, {
+        ...body.owner,
+        name: "Lina Mansouri",
+        revision: 1,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await post(key, { action: "suspend", note: "", revision: 1 })).status, 400);
+  const pilot = process.env.IMAD_PILOT_SCREENSHOTS
+    ? await require("./fixtures/commercial-install.cjs")({ folder, list, admin })
+    : null;
+  try {
+    if (pilot) {
+      await pilot.sync();
+      await pilot.sync();
+      assert.equal(pilot.entries.size, 2);
+      assert.notEqual(
+        pilot.entries.get(first.id).instance,
+        pilot.entries.get(group.shops[1].id).instance,
+      );
+      assert.equal(await pilot.read(first.id), "Safa");
+    }
+    const pause = { action: "suspend", revision: 1, note: "Pause demandée" };
+    assert.equal((await post(key, pause)).status, 200);
+    if (pilot) {
+      assert.equal(await pilot.read(first.id), null);
+      assert.equal(await pilot.read(group.shops[1].id), "Safa Maison");
+    }
+    assert.equal((await post(key, pause)).status, 409);
+    assert.equal((await list()).mrr, 0);
+    assert.equal(
+      (
+        await post(key, {
+          action: "renew",
+          revision: 2,
+          price: 49900,
+          plan: "Business",
+          due: date(36),
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await list()).mrr, 0);
+    assert.equal(
+      (await post(key, { action: "resume", revision: 3, note: "Reprise demandée" })).status,
+      200,
+    );
+    assert.equal((await list()).mrr, 49900);
+    if (pilot) {
+      assert.equal(await pilot.read(first.id), "Safa");
+      console.log(
+        "PASS two fresh standalone stores, duplicate sync, isolated pause and resumption",
+      );
+    }
+  } finally {
+    await pilot?.close();
+  }
+  assert.equal((await list()).merchants[0].name, "Lina Mansouri");
+  const trial = group.shops[1];
+  await dbs[2]
+    .$executeRaw`UPDATE operator_businesses SET due=${initial.today}::date WHERE id=${trial.id}::uuid`;
+  assert.equal((await list()).shops.find((s: any) => s.id === trial.id).status, "expired");
+  assert.equal(
+    (
+      await post("/shops/" + trial.id, {
+        action: "renew",
+        revision: 1,
+        price: 14900,
+        plan: "Starter",
+        due: date(31),
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await list()).mrr, 64800);
+  const events = ok(await call(2, root + key + "/history", undefined, session));
+  assert.deepEqual(
+    events.map((e: any) => e.action),
+    ["resume", "renew", "suspend", "contact", "create"],
+  );
+  await assert.rejects(runtime[2].$executeRaw`DELETE FROM operator_business_events WHERE false`);
+  assert.equal(await dbs[2].operatorLink.count(), 0);
+  assert.equal(await commerce(), snapshot);
+});
+
+if (process.env.IMAD_PILOT_SCREENSHOTS)
+  test("Local commercial interface with real cookie sessions and isolated operator database", async () => {
+    const root = "/api/operator/commercial",
+      session = sessions[2];
+    const list = async () => ok(await call(2, root, undefined, session));
+    const { today } = await list();
+    const seed = [
+      ["Atelier Jasmin", "Salma Amrani", "Pro", 299, 2, false, false],
+      ["Maison Naya", "Lina Alaoui", "Business", 499, 4, false, false],
+      ["Nour Studio", "Imane Rami", "Starter", 149, 6, true, false],
+      ["Zellige", "Omar Idrissi", "Starter", 149, 11, false, false],
+      ["Lune de Tanger", "Yasmine Fassi", "Pro", 299, 15, false, false],
+      ["Fil & Lin", "Nada Lahlou", "Pro", 299, 18, true, false],
+      ["Dar Alma", "Ali Naciri", "Starter", 149, 20, false, true],
+    ] as const;
+    for (const [name, person, plan, price, days, trial, pause] of seed) {
+      const slug = name.toLowerCase().replace(/[^a-z]+/g, "-");
+      const s = ok(
+        await call(
+          2,
+          root + "/shops",
+          {
+            name,
+            domain: slug + ".example.invalid",
+            owner: { name: person, email: slug + "@example.invalid", phone: "" },
+            plan,
+            price: price * 100,
+            trial,
+            due: new Date(Date.parse(today) + days * 86400000).toISOString().slice(0, 10),
+          },
+          session,
+        ),
+        201,
+      );
+      if (pause)
+        ok(
+          await call(
+            2,
+            root + "/shops/" + s.id,
+            { action: "suspend", revision: 1, note: "Congé du marchand" },
+            session,
+          ),
+        );
+    }
+    // Synthetic status samples for responsive rendering. Actual HTTPS is checked on the isolated VPS.
+    await dbs[2]
+      .$executeRawUnsafe(`INSERT INTO operator_hosting(domain,shop,revision,state,checked,expires)
+      SELECT domain,id,revision,CASE WHEN suspended THEN 'blocked' ELSE 'online' END,
+      CASE WHEN name='Nour Studio' THEN now()-interval '5 minutes' ELSE now() END, CURRENT_DATE+2
+      FROM operator_businesses WHERE name IN ('Atelier Jasmin','Dar Alma','Nour Studio')`);
+    await dbs[2].$executeRawUnsafe(
+      "INSERT INTO operator_hosting(domain) VALUES ('atelier.imad-pilot.test')",
+    );
+    const display = await list();
+    assert.deepEqual(display.availableDomains, ["atelier.imad-pilot.test"]);
+    assert.deepEqual(
+      display.shops
+        .map((s: any) => s.hosting?.state)
+        .filter(Boolean)
+        .sort(),
+      ["blocked", "online", "stale"],
+    );
+    const out = process.env.IMAD_PILOT_SCREENSHOTS!;
+    writeFileSync(path.join(out, "sample.json"), JSON.stringify(await list()));
+    await require("./fixtures/commercial-journey.cjs")({
+      port: instances[2].port,
+      session,
+      out,
+      origin: operatorOrigin,
+    });
+    assert.equal(await commerce(), snapshot);
+  });
+
+test("DATA operations bind the operator, shop and first owner", async () => {
+  const pg = new URL(databaseUrl(names[2]));
+  for (const file of ["policy", "operations"]) {
+    const statement = readFileSync("ops/hostinger/service/" + file + ".sql", "utf8")
+      .replaceAll("imad_operator_owner", decodeURIComponent(pg.username))
+      .replaceAll("'imad_operator'", "'" + names[2] + "'")
+      .replaceAll("imad_operator_app", roles[2])
+      .replaceAll("imb_agent", roles[2] + "_agent");
+    const p = spawnSync(
+      process.env.IMAD_TEST_PSQL || "psql",
+      [
+        "-Xq",
+        "-h",
+        pg.hostname,
+        "-p",
+        pg.port || "5432",
+        "-U",
+        decodeURIComponent(pg.username),
+        "-d",
+        names[2],
+        "-v",
+        "app_role=" + roles[2],
+        "-v",
+        "agent_role=" + roles[2] + "_agent",
+      ],
+      {
+        input: statement,
+        encoding: "utf8",
+        env: { ...process.env, PGPASSWORD: decodeURIComponent(pg.password) },
+      },
+    );
+    assert.equal(p.status, 0, p.stderr);
+  }
+  const db = dbs[2],
+    session = sessions[2],
+    root = "/api/operator/commercial/shops";
+  async function add(slug: string) {
+    const email = slug + "@example.invalid";
+    const { id } = ok(
+      await call(
+        2,
+        root,
+        {
+          name: slug,
+          domain: slug + ".boutiques.imadmode.com",
+          owner: { name: "Test Local", email, phone: "" },
+          plan: "Pro",
+          price: 100,
+          trial: true,
+          due: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+        },
+        session,
+      ),
+      201,
+    );
+    await db.$executeRaw`UPDATE operator_hosting SET state='online',revision=1,checked=now() WHERE shop=${id}::uuid`;
+    return root + "/" + id + "/operations";
+  }
+  const pilot = await add("atelier-pilote"),
+    merchant = await add("magasin-exemple");
+  const base = { revision: 1, ownerRevision: 1 },
+    request = { ...base, kind: "backup" };
+  assert.equal((await call(2, pilot)).status, 401);
+  assert.equal((await call(2, pilot, request, session)).status, 409);
+  await db.$executeRaw`UPDATE imb_connector SET seen=now()`;
+  const issue = {
+    ...base,
+    kind: "issue",
+    email: "magasin-exemple@example.invalid",
+    password: pwd,
+    digest: "a".repeat(64),
+  };
+  const post = async (path: string, body: any) => call(2, path, body, session);
+  assert.equal((await post(pilot, issue)).status, 403);
+  assert.equal((await post(merchant, { ...issue, password: "wrong" })).status, 403);
+  assert.equal((await post(merchant, { ...issue, email: "other@example.invalid" })).status, 409);
+  assert.equal((await post(merchant, { ...base, kind: "test" })).status, 403);
+  const { id } = ok(await post(pilot, request), 202);
+  assert.equal((await post(pilot, request)).status, 409);
+  assert.equal((await db.$queryRaw<any[]>`SELECT id FROM imb_authorized`)[0].id, id);
+  await db.$executeRaw`UPDATE imb_tasks SET state='done',archive='20261213T194040Z-badcfed0.tar.age',bytes=4440100,finished=now() WHERE id=${id}::uuid`;
+  assert.equal((await post(merchant, { ...base, kind: "verify", source: id })).status, 404);
+  ok(await post(merchant, issue), 202);
+  const response = ok(await call(2, merchant, undefined, session));
+  assert.equal(JSON.stringify(response).includes(issue.digest), false);
+  await assert.rejects(runtime[2].$queryRawUnsafe("SELECT digest FROM imb_tasks"));
+  await assert.rejects(runtime[2].$executeRawUnsafe("UPDATE imb_tasks SET state='done'"));
+  await db.$executeRaw`UPDATE operator_merchants SET revision=2 WHERE email='magasin-exemple@example.invalid'`;
+  assert.equal((await db.$queryRaw<any[]>`SELECT id FROM imb_authorized`).length, 0);
+  await db.$executeRaw`UPDATE imb_tasks SET state='expired',digest=null WHERE state='pending'`;
+  if (process.env.IMAD_PILOT_SCREENSHOTS)
+    await require("./fixtures/operations-journey.cjs")({
+      pwd,
+      port: instances[2].port,
+      session,
+      origin: operatorOrigin,
+      out: process.env.IMAD_PILOT_SCREENSHOTS,
+      db,
+    });
+});
+
 test("Merchant inspects the trusted signed identity; grants need explicit reason, scopes, password and unused MFA", async () => {
   const pending = ok(
     await call(

@@ -220,7 +220,7 @@ export function CoutureHero({
                       ? [slide.presentationImage, ...slide.images]
                       : slide.images
                   }
-                  name={central ? slide.name : ""}
+                  name={central ? (slide.id === "collection" ? `اكتشفوا مجموعة ${identity}` : slide.name) : ""}
                   preload={number === 0}
                   eager={shown && number !== 0}
                   sizes="(max-width:700px) 48vw, (max-width:1200px) 36vw, 480px"
