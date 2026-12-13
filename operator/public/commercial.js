@@ -403,8 +403,364 @@ window.commercialPortal = (() => {
         }
       }
     }
+    let leaveTools = () => {};
+    async function tools(o, m) {
+      const token = open("Sauvegardes et accès"),
+        url = prefix + "/shops/" + o.id + "/operations";
+      const live = () => token === serial && key === epoch && dialog.open;
+      const led = el("span", "ops-led", "Connexion…"),
+        msg = el("p", "ops-msg", "Lecture de l’état…");
+      msg.setAttribute("role", "status");
+      const back = btn("← Fiche", "secondary", () => detail(o));
+      const panel = el("section", "ops");
+      dialog.append(
+        el("div", "co-between ops-head", back, led),
+        el("p", "ops-shop", o.domain),
+        msg,
+        panel,
+      );
+      let timer,
+        expire,
+        pending,
+        loading = false,
+        stopped = false,
+        link,
+        confirming = false;
+      function clear() {
+        stopped = true;
+        clearTimeout(timer);
+        clearTimeout(expire);
+        link = null;
+        pending = null;
+        panel.replaceChildren();
+        window.removeEventListener("pagehide", clear);
+      }
+      window.addEventListener("pagehide", clear);
+      leaveTools = clear;
+      const when = (d) =>
+        new Date(d).toLocaleString("fr-FR", {
+          timeZone: "Africa/Casablanca",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      const jobs = {
+        backup: "Sauvegarde",
+        verify: "Restauration isolée",
+        test: "Simulation de remise",
+        issue: "Création du lien",
+        revoke: "Révocation",
+        inspect: "Vérification du compte",
+      };
+      const states = {
+        working: "En cours",
+        pending: "En attente",
+        done: "Réussie",
+        failed: "Échec",
+        expired: "Expirée",
+      };
+      const account = {
+        waiting: "En attente du premier accès",
+        issued: "Lien émis · validité 30 min",
+        "password-set": "Mot de passe défini · MFA à activer",
+        "mfa-enabled": "Double authentification active",
+        unavailable: "Vérification manuelle nécessaire",
+        readonly: "Démonstration en lecture seule",
+      };
+      const notice = (s, error = false) => {
+        msg.textContent = s;
+        msg.classList.toggle("bad", error);
+      };
+      function schedule(ms = 3000) {
+        clearTimeout(timer);
+        if (live() && !stopped) timer = setTimeout(() => refresh(), ms);
+      }
+      async function start(kind, extra = {}) {
+        if (stopped || !live() || loading) return;
+        clearTimeout(timer);
+        clearTimeout(expire);
+        link = null;
+        pending = null;
+        confirming = false;
+        loading = true;
+        panel.replaceChildren();
+        notice("Transmission de la demande…");
+        try {
+          const body = { revision: o.revision, ownerRevision: m.revision, kind, ...extra };
+          let secret;
+          if (kind === "issue") {
+            secret = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+              .replaceAll("+", "-")
+              .replaceAll("/", "_")
+              .replace(/=+$/, "");
+            body.digest = Array.from(
+              new Uint8Array(
+                await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)),
+              ),
+              (v) => v.toString(16).padStart(2, "0"),
+            ).join("");
+          }
+          if (!live()) return;
+          const result = await api(url, body);
+          if (!live()) return;
+          if (secret) pending = { id: result.id, secret };
+          notice("Demande enregistrée.");
+        } catch (e) {
+          notice(e.message, true);
+          panel.append(btn("Actualiser", "secondary", () => refresh()));
+          return;
+        } finally {
+          loading = false;
+        }
+        await refresh();
+      }
+      function confirmAccess(kind) {
+        if (loading) return;
+        confirming = true;
+        clearTimeout(timer);
+        clearTimeout(expire);
+        link = null;
+        const email = input("email", "email", "", 254),
+          password = input("password", "password", "", 128);
+        password.autocomplete = "current-password";
+        email.autocomplete = "off";
+        const form = el(
+          "form",
+          "ops-card",
+          el("h3", "", "Confirmer la remise"),
+          el(
+            "p",
+            "",
+            kind === "issue"
+              ? "Le lien précédent sera remplacé après une sauvegarde et une restauration réussies. Gardez ce panneau ouvert jusqu’à la copie du nouveau lien."
+              : "Le lien en attente sera invalidé. Le mot de passe actuel reste inchangé.",
+          ),
+          field("Adresse du propriétaire vérifié", email),
+          field("Votre mot de passe opérateur", password),
+        );
+        const send = el(
+          "button",
+          kind === "issue" ? "co-primary" : "co-danger",
+          kind === "issue" ? "Créer le lien privé" : "Révoquer le lien",
+        );
+        send.type = "submit";
+        form.append(
+          el(
+            "div",
+            "co-actions",
+            btn("Annuler", "secondary", () => {
+              confirming = false;
+              refresh();
+            }),
+            send,
+          ),
+        );
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const info = { email: email.value, password: password.value };
+          password.value = "";
+          start(kind, info);
+        };
+        panel.replaceChildren(form);
+        notice("Vérifiez le domaine et l’identité du destinataire.");
+        email.focus();
+      }
+      function draw(d) {
+        const busy = d.jobs.find((j) => j.state === "pending" || j.state === "working");
+        led.textContent = d.connected
+          ? d.busy
+            ? "DATA occupé"
+            : "DATA connecté"
+          : "DATA hors ligne";
+        led.className = "ops-led" + (d.connected ? " ok" : "");
+        const blocked = Boolean(!d.connected || d.busy || busy);
+        const command = (label, fn, style = "secondary", disable = false) => {
+          const b = btn(label, style, fn);
+          b.disabled = blocked || disable;
+          return b;
+        };
+        if (pending) {
+          const result = d.jobs.find((j) => j.id === pending.id);
+          if (
+            result?.state === "done" &&
+            d.jobs.find((j) => ["issue", "revoke"].includes(j.kind))?.id === pending.id
+          ) {
+            link = "https://" + o.domain + "/admin/password#token=" + pending.secret;
+            pending = null;
+            expire = setTimeout(() => {
+              link = null;
+              if (live()) {
+                panel.replaceChildren();
+                refresh();
+              }
+            }, 60000);
+          } else if (!result || !["pending", "working"].includes(result.state)) pending = null;
+        }
+        const last = d.jobs[0];
+        if (!d.connected)
+          notice("Branchez DATA et ouvrez CONNECTER_PORTAIL.command sur le Mac.", true);
+        else if (busy)
+          notice(
+            jobs[busy.kind] +
+              " · " +
+              states[busy.state] +
+              (pending ? " · Gardez ce panneau ouvert." : ""),
+          );
+        else if (d.busy) notice("Le connecteur traite une autre demande.");
+        else if (last && last.state !== "done")
+          notice(
+            "Opération non confirmée. Vérifiez le connecteur et l’état du compte avant de réessayer.",
+            true,
+          );
+        else
+          notice(
+            last
+              ? jobs[last.kind] + " · " + states[last.state] + " le " + when(last.finished)
+              : "Aucune opération dans le portail.",
+          );
+        const selected = panel.querySelector("select")?.value;
+        panel.replaceChildren();
+        if (link) {
+          const copy = btn("Copier le lien privé", "co-primary", async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              copy.textContent = "Lien copié";
+              link = null;
+              copy.disabled = true;
+            } catch {
+              notice("Copie refusée. Autorisez le presse-papiers dans le navigateur.", true);
+            }
+          });
+          panel.append(
+            el(
+              "div",
+              "ops-card",
+              el("b", "", "Lien à usage unique · 30 min"),
+              el(
+                "p",
+                "",
+                "Copie disponible ici pendant 60 secondes. Transmettez-le en privé au propriétaire. Aucun e-mail automatique.",
+              ),
+              copy,
+            ),
+          );
+        }
+        const a = d.archives[0],
+          card = el(
+            "div",
+            "ops-card",
+            el("h3", "", "Sauvegardes sur DATA"),
+            el(
+              "p",
+              "",
+              a
+                ? "Dernière copie vérifiée le " + when(a.finished)
+                : "Une copie chiffrée par boutique, avec contrôle de restauration.",
+            ),
+            command("Sauvegarder et vérifier", () => start("backup"), "co-primary"),
+          );
+        if (a) {
+          const list = dropdown(
+            "archive",
+            Object.fromEntries(
+              d.archives.map((r) => [
+                r.id,
+                when(r.finished) +
+                  " · " +
+                  (Number(r.bytes) / 1048576).toFixed(1) +
+                  " Mo · " +
+                  r.archive.slice(17, 23),
+              ]),
+            ),
+            a.id,
+          );
+          if (d.archives.some((r) => r.id === selected)) list.value = selected;
+          card.append(
+            field("Archives créées depuis ce portail", list),
+            command("Vérifier la restauration", () => start("verify", { source: list.value })),
+            el("small", "", "Sur une copie isolée. La boutique en ligne reste intacte."),
+          );
+        }
+        const access = el("div", "ops-card", el("h3", "", "Premier accès"), el("b", "", m.name));
+        if (d.pilot) {
+          access.append(
+            el(
+              "p",
+              "",
+              "Pilote en lecture seule. Test du mot de passe et de la double authentification sur une copie isolée, sans envoi.",
+            ),
+            command("Simuler la remise", () => start("test")),
+          );
+        } else {
+          const sealed = ["password-set", "mfa-enabled", "unavailable"].includes(d.last?.access);
+          access.append(
+            el("small", "", m.email),
+            el(
+              "p",
+              "",
+              d.last
+                ? account[d.last.access] + " · " + when(d.last.finished)
+                : "Vérifiez le compte avant la remise.",
+            ),
+            el(
+              "div",
+              "co-actions",
+              command("Vérifier le compte", () => start("inspect")),
+              command(
+                "Créer un lien",
+                () => confirmAccess("issue"),
+                "co-primary",
+                !d.online || !d.last || sealed,
+              ),
+              command(
+                "Révoquer",
+                () => confirmAccess("revoke"),
+                "co-danger",
+                sealed || d.last?.access !== "issued",
+              ),
+            ),
+          );
+        }
+        const history = el("div", "ops-history", el("h3", "", "Activité récente"));
+        for (const row of d.jobs.slice(0, 6))
+          history.append(
+            el(
+              "div",
+              "co-between",
+              el("span", "", jobs[row.kind], el("small", "", when(row.created))),
+              el("b", "", states[row.state]),
+            ),
+          );
+        panel.append(
+          card,
+          access,
+          history,
+          btn("Actualiser", "secondary", () => refresh()),
+        );
+        if (!link) schedule(busy ? 2500 : 15000);
+      }
+      async function refresh() {
+        if (stopped || !live() || loading || confirming) return;
+        if (panel.querySelector("select:focus")) return schedule();
+        loading = true;
+        try {
+          const d = await api(url);
+          if (live() && !stopped && !confirming) draw(d);
+        } catch (e) {
+          if (live()) {
+            notice(e.message, true);
+            panel.replaceChildren(btn("Réessayer", "secondary", () => refresh()));
+          }
+        } finally {
+          loading = false;
+        }
+      }
+      await refresh();
+    }
     const close = () => {
       if (!saving) {
+        leaveTools();
         dialog.close();
         dialog.replaceChildren();
         serial++;
@@ -415,6 +771,7 @@ window.commercialPortal = (() => {
       close();
     };
     function open(label) {
+      leaveTools();
       const h = el("h2", "", label);
       h.id = "co-title";
       const x = btn("×", "co-close", close);
@@ -465,6 +822,9 @@ window.commercialPortal = (() => {
           el("p", "", "Échéance le " + date(o.due)),
           actions,
         ),
+        o.hosting && data.hostingZone && o.domain.endsWith("." + data.hostingZone)
+          ? btn("Sauvegardes et accès", "secondary ops-entry", () => tools(o, m))
+          : "",
         el("h3", "", "Marchand"),
         el(
           "div",
@@ -738,7 +1098,10 @@ window.commercialPortal = (() => {
       )
         reload();
     }, 5000);
-    dispose = () => clearInterval(timer);
+    dispose = () => {
+      leaveTools();
+      clearInterval(timer);
+    };
     $("op-existing").hidden = true;
     root.hidden = false;
     $("op-business").setAttribute("aria-pressed", "true");

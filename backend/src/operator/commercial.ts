@@ -1,3 +1,4 @@
+import { operationsRouter } from "./operations";
 import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -120,6 +121,7 @@ export function commercialRouter(
   portalOrigin: string,
 ) {
   const router = Router();
+  router.use(operationsRouter(check));
   // check() acquires the team transaction lock. Read fresh versions after waiting for it.
   function change<T>(req: AuthRequest, fn: (tx: Tx, actor: string) => Promise<T>) {
     return prisma.$transaction(

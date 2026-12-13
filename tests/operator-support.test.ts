@@ -268,7 +268,7 @@ before(async () => {
   const ext = installExtension(2);
   assert.equal(ext.status, 0, ext.stderr);
   assert.equal(installExtension(2).status, 0);
-  if (process.env.IMAD_PILOT_SCREENSHOTS) {
+  {
     await admin.$executeRawUnsafe(`CREATE ROLE "${roles[2]}_agent" NOLOGIN`);
     roles.push(roles[2] + "_agent");
     assert.notEqual(installExtension(0, true).status, 0);
@@ -605,6 +605,107 @@ if (process.env.IMAD_PILOT_SCREENSHOTS)
     });
     assert.equal(await commerce(), snapshot);
   });
+
+test("DATA operations bind the operator, shop and first owner", async () => {
+  const pg = new URL(databaseUrl(names[2]));
+  for (const file of ["policy", "operations"]) {
+    const statement = readFileSync("ops/hostinger/service/" + file + ".sql", "utf8")
+      .replaceAll("imad_operator_owner", decodeURIComponent(pg.username))
+      .replaceAll("'imad_operator'", "'" + names[2] + "'")
+      .replaceAll("imad_operator_app", roles[2])
+      .replaceAll("imb_agent", roles[2] + "_agent");
+    const p = spawnSync(
+      process.env.IMAD_TEST_PSQL || "psql",
+      [
+        "-Xq",
+        "-h",
+        pg.hostname,
+        "-p",
+        pg.port || "5432",
+        "-U",
+        decodeURIComponent(pg.username),
+        "-d",
+        names[2],
+        "-v",
+        "app_role=" + roles[2],
+        "-v",
+        "agent_role=" + roles[2] + "_agent",
+      ],
+      {
+        input: statement,
+        encoding: "utf8",
+        env: { ...process.env, PGPASSWORD: decodeURIComponent(pg.password) },
+      },
+    );
+    assert.equal(p.status, 0, p.stderr);
+  }
+  const db = dbs[2],
+    session = sessions[2],
+    root = "/api/operator/commercial/shops";
+  async function add(slug: string) {
+    const email = slug + "@example.invalid";
+    const { id } = ok(
+      await call(
+        2,
+        root,
+        {
+          name: slug,
+          domain: slug + ".boutiques.imadmode.com",
+          owner: { name: "Test Local", email, phone: "" },
+          plan: "Pro",
+          price: 100,
+          trial: true,
+          due: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+        },
+        session,
+      ),
+      201,
+    );
+    await db.$executeRaw`UPDATE operator_hosting SET state='online',revision=1,checked=now() WHERE shop=${id}::uuid`;
+    return root + "/" + id + "/operations";
+  }
+  const pilot = await add("atelier-pilote"),
+    merchant = await add("magasin-exemple");
+  const base = { revision: 1, ownerRevision: 1 },
+    request = { ...base, kind: "backup" };
+  assert.equal((await call(2, pilot)).status, 401);
+  assert.equal((await call(2, pilot, request, session)).status, 409);
+  await db.$executeRaw`UPDATE imb_connector SET seen=now()`;
+  const issue = {
+    ...base,
+    kind: "issue",
+    email: "magasin-exemple@example.invalid",
+    password: pwd,
+    digest: "a".repeat(64),
+  };
+  const post = async (path: string, body: any) => call(2, path, body, session);
+  assert.equal((await post(pilot, issue)).status, 403);
+  assert.equal((await post(merchant, { ...issue, password: "wrong" })).status, 403);
+  assert.equal((await post(merchant, { ...issue, email: "other@example.invalid" })).status, 409);
+  assert.equal((await post(merchant, { ...base, kind: "test" })).status, 403);
+  const { id } = ok(await post(pilot, request), 202);
+  assert.equal((await post(pilot, request)).status, 409);
+  assert.equal((await db.$queryRaw<any[]>`SELECT id FROM imb_authorized`)[0].id, id);
+  await db.$executeRaw`UPDATE imb_tasks SET state='done',archive='20261213T194040Z-badcfed0.tar.age',bytes=4440100,finished=now() WHERE id=${id}::uuid`;
+  assert.equal((await post(merchant, { ...base, kind: "verify", source: id })).status, 404);
+  ok(await post(merchant, issue), 202);
+  const response = ok(await call(2, merchant, undefined, session));
+  assert.equal(JSON.stringify(response).includes(issue.digest), false);
+  await assert.rejects(runtime[2].$queryRawUnsafe("SELECT digest FROM imb_tasks"));
+  await assert.rejects(runtime[2].$executeRawUnsafe("UPDATE imb_tasks SET state='done'"));
+  await db.$executeRaw`UPDATE operator_merchants SET revision=2 WHERE email='magasin-exemple@example.invalid'`;
+  assert.equal((await db.$queryRaw<any[]>`SELECT id FROM imb_authorized`).length, 0);
+  await db.$executeRaw`UPDATE imb_tasks SET state='expired',digest=null WHERE state='pending'`;
+  if (process.env.IMAD_PILOT_SCREENSHOTS)
+    await require("./fixtures/operations-journey.cjs")({
+      pwd,
+      port: instances[2].port,
+      session,
+      origin: operatorOrigin,
+      out: process.env.IMAD_PILOT_SCREENSHOTS,
+      db,
+    });
+});
 
 test("Merchant inspects the trusted signed identity; grants need explicit reason, scopes, password and unused MFA", async () => {
   const pending = ok(

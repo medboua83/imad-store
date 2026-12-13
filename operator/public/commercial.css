@@ -622,3 +622,113 @@ body.op-mode {
 .co-host.blocked {
   color: #91382a;
 }
+
+#business .ops-entry {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 15px;
+  border-color: #c9ae78;
+  background: #fffaf1;
+  color: #57401e;
+}
+.ops-entry::after {
+  content: "→" / "";
+  font-size: 18px;
+}
+.ops-head button,
+.ops button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.ops-led {
+  padding: 7px 11px;
+  font-weight: 600;
+  background: #fbead1;
+  color: #73460e;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.ops-led.ok {
+  background: #e1f1e6;
+  color: #245637;
+}
+.ops-shop {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  margin: 14px 0 6px;
+}
+.ops-msg {
+  font-size: 14px;
+  color: #245637;
+  margin: 0 0 14px;
+  line-height: 1.45;
+}
+.ops-msg.bad {
+  color: #912e20;
+}
+.ops-card {
+  padding: 16px;
+  border: 1px solid #e2d9c7;
+  background: #fffcf6;
+  border-radius: 14px;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.ops-card h3,
+.ops-history h3 {
+  margin: 0 0 10px;
+  padding: 0;
+  border: none;
+  font-size: 18px;
+}
+.ops-card p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 12px;
+  color: #564a3a;
+}
+.ops-card label {
+  display: grid;
+  margin: 12px 0 8px;
+  gap: 6px;
+}
+.ops-card select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ops-card .co-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.ops-card button + small {
+  margin-top: 9px;
+}
+.ops-history {
+  font-size: 14px;
+  margin-block: 12px;
+}
+.ops-history .co-between {
+  border-bottom: 1px solid #eee9e0;
+  padding: 9px 0;
+  flex-wrap: wrap;
+}
+.ops-history b {
+  font-size: 13px;
+}
+@media (max-width: 540px) {
+  .ops-card button {
+    width: 100%;
+  }
+  .ops-card {
+    padding: 13px;
+  }
+  .ops-card select {
+    font-size: 16px;
+  }
+  .ops-head {
+    flex-wrap: wrap;
+  }
+}

@@ -175,6 +175,14 @@ def main():
     os.umask(0o077)
     check(os.geteuid() == 0 and socket.gethostname() == "srv2245841", "host")
     req = json.loads(sys.stdin.buffer.readline(2048))
+    if req["action"] in ("claim", "beat", "finish"):
+        from bridge import dispatch
+
+        return dispatch(req, execute)
+    execute(req)
+
+
+def execute(req):
     if req["action"] == "list":
         print(
             json.dumps({num: job["domain"] for num in slots if (job := read_job(num))})
