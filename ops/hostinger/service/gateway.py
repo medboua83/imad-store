@@ -80,7 +80,48 @@ def dns(host):
         raw = run(["dig", "+short", "+tries=1", "+time=2", host + ".", kind])
         return {str(ipaddress.ip_address(x)) for x in raw.splitlines()}
 
-    return query("A") == {IP} and not query("AAAA")
+    addresses = query("A")
+    if addresses:
+        return addresses == {IP} and not query("AAAA")
+    # A newly registered name may still have a cached negative response.
+    # Never override a conflicting positive record or trust a former provider.
+    servers = {"dns1.registrar-servers.com.", "dns2.registrar-servers.com."}
+    args = ["dig", "+tries=1", "+time=2"]
+    if set(run(args + ["+short", "imadmode.com.", "NS"]).lower().split()) != servers:
+        return False
+    for ns in sorted(servers):
+        for kind, expected in (("A", [IP]), ("AAAA", [])):
+            raw = run(
+                args
+                + [
+                    "+norecurse",
+                    "+noall",
+                    "+answer",
+                    "+comments",
+                    "@" + ns,
+                    host + ".",
+                    kind,
+                ]
+            )
+            if "status: NOERROR," not in raw or not re.search(
+                r"^;; flags: [^;]*\baa\b", raw, re.M
+            ):
+                return False
+            records = [
+                line.split()
+                for line in raw.splitlines()
+                if line and not line.startswith(";")
+            ]
+            if any(
+                len(row) != 5
+                or row[0].lower() != host + "."
+                or row[2:4] != ["IN", kind]
+                for row in records
+            ):
+                return False
+            if [row[-1] for row in records] != expected:
+                return False
+    return True
 
 
 def ensure_cert(host):
