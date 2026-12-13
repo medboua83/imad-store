@@ -192,9 +192,12 @@ test.describe("Real touch interaction", () => {
     await expect(root(page)).toHaveAttribute("data-rotation-state", "paused");
     await expect.poll(() => offset(page)).toBeGreaterThan(20);
     expect(Math.abs((await page.evaluate(() => scrollY)) - scroll)).toBeLessThan(3);
-    const moved = await offset(page);
+    // Native momentum can carry the swipe past the first snap point.
+    const moved = await settledOffset(page);
+    expect(moved).toBeGreaterThan(20);
     await root(page).getByRole("button", { name: "الفئات السابقة", exact: true }).tap();
     await expect.poll(() => offset(page)).toBeLessThan(moved - 10);
+    expect(await settledOffset(page)).toBeLessThan(moved - 10);
     await nav(page).getByRole("link", { name: "صابو رجالي", exact: true }).tap();
     await expect(page).toHaveURL(/\/shop\?category=mens-clogs$/);
   });
