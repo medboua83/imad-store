@@ -1162,7 +1162,7 @@ dialog::backdrop {
 }
 
 .product-shipping-badge { display:inline-block; color:#4c3d24; background:#f3efe8; border-radius:6px; padding:4px 8px; font-size:12px; }
-.pixel-choice { position:fixed; bottom:85px; inset-inline:16px; z-index:80; max-width:520px; margin-inline:auto; padding:18px; border:1px solid #d5d0c6; background:#fffdf8; color:#3d3323; border-radius:14px; box-shadow:0 6px 32px #0002; }
+.pixel-choice { max-height:calc(100dvh - 108px); overflow-y:auto; position:fixed; bottom:85px; inset-inline:16px; z-index:80; max-width:520px; margin-inline:auto; padding:18px; border:1px solid #d5d0c6; background:#fffdf8; color:#3d3323; border-radius:14px; box-shadow:0 6px 32px #0002; }
 .pixel-choice p { margin-bottom:12px; font-size:14px; line-height:1.6; }
 .pixel-choice button { padding:10px 16px; border:1px solid #4c3d24; border-radius:7px; margin:4px; }
 .pixel-choice button:first-of-type { background:#4c3d24; color:white; }

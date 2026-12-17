@@ -1,3 +1,7 @@
+import { purchaseUsdValue, metaPurchaseId, metaServerNotice } from "@imad-store/shared";
+import { campaignConsent, campaignAllowed } from "./campaign-attribution";
+export { purchaseUsdValue };
+
 type Pixel = ((...args: unknown[]) => void) & {
     callMethod?: (...args: unknown[]) => void;
     queue: unknown[][];
@@ -17,22 +21,7 @@ const initialized = new Set<string>();
 const purchases = new Set<string>();
 let lastPage = "";
 export function pixelExcluded() {
-    if (typeof window === "undefined") return true;
-    try {
-        return (
-            window.location.protocol !== "https:" ||
-            /^(localhost|127\.|\[?::1\]?)/.test(window.location.hostname) ||
-            /^\/(admin|auth|meta-review|data-deletion|privacy\/media-buyer)(\/|$)/.test(window.location.pathname) ||
-            new URLSearchParams(window.location.search).has("stats_test") ||
-            navigator.doNotTrack === "1" ||
-            Boolean(
-                (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl,
-            ) ||
-            Boolean(localStorage.getItem("adminToken") || localStorage.getItem("imad:admin:profile"))
-        );
-    } catch {
-        return true;
-    }
+    return !campaignAllowed();
 }
 function consentKey() {
     return `imad-meta-consent:${config.id}`;
@@ -46,17 +35,26 @@ export function pixelConsent(): string | null {
 }
 export function configurePixel(enabled: boolean, id: string, madPerUsd?: number | null) {
     if (config.id !== id || config.enabled !== enabled) {
-        window.fbq?.("consent", "revoke");
+        try { window.fbq?.("consent", "revoke"); } catch { /* SDK blocked */ }
         lastPage = "";
     }
     config = { enabled, id, madPerUsd };
+}
+export function metaOrderConsent() {
+    try {
+        const choice = campaignConsent();
+        if (!config.enabled || pixelExcluded() || pixelConsent() !== "granted" || !choice?.allowed ||
+            localStorage.getItem(consentKey() + ":server") !== String(choice.at)) return;
+        return { version: metaServerNotice, at: choice.at, pixelId: config.id,
+            path: window.location.pathname === "/live" ? "/live" : "/checkout" };
+    } catch { return; }
 }
 function ready() {
     if (
         !config.enabled ||
         !/^[0-9]{5,25}$/.test(config.id) ||
         pixelExcluded() ||
-        pixelConsent() === "denied"
+        pixelConsent() !== "granted" || !campaignConsent()?.allowed
     )
         return false;
     if (!window.fbq) {
@@ -84,38 +82,69 @@ function ready() {
     }
     return true;
 }
-export function choosePixelConsent(allowed: boolean) {
-    try {
-        localStorage.setItem(consentKey(), allowed ? "granted" : "denied");
-    } catch {
-        return;
-    }
+export function choosePixelConsent(allowed: boolean, server = false) {
     if (!allowed) {
-        window.fbq?.("consent", "revoke");
+        try { window.fbq?.("consent", "revoke"); } catch { /* SDK blocked */ }
         lastPage = "";
     }
+    try {
+        localStorage.setItem(consentKey(), allowed ? "granted" : "denied");
+        const at = campaignConsent()?.at;
+        if (allowed && server && at) localStorage.setItem(consentKey() + ":server", String(at));
+        else localStorage.removeItem(consentKey() + ":server");
+    } catch { /* Storage unavailable. */ }
+}
+type ViewedProduct = { slug: string; name: string; price: number };
+let currentProduct: ViewedProduct | undefined;
+let viewed = "";
+function viewProduct() {
+    const p = currentProduct;
+    if (!p || viewed === lastPage || lastPage !== "/products/" + p.slug ||
+        window.location.pathname !== lastPage || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug) ||
+        !Number.isFinite(p.price) || p.price < 0 || !ready()) return;
+    const usd = purchaseUsdValue(p.price, config.madPerUsd);
+    window.fbq!("trackSingle", config.id, "ViewContent", {
+        content_ids: [p.slug], content_type: "product", content_name: p.name.slice(0, 150),
+        value: usd ?? p.price, currency: usd === null ? "MAD" : "USD",
+    });
+    viewed = lastPage;
+}
+// Either the product or the layout can hydrate first. Only the matching mounted product may fire.
+export function registerMetaProduct(product: ViewedProduct) {
+    currentProduct = product;
+    try { viewProduct(); } catch { /* Optional SDK */ }
+    return () => { if (currentProduct === product) currentProduct = undefined; };
 }
 export function metaPage(path: string) {
     try {
         if (!ready() || path === lastPage) return;
         lastPage = path;
         window.fbq!("trackSingle", config.id, "PageView");
-        if (/^\/products\/[a-z0-9-]+$/.test(path))
-            window.fbq!("trackSingle", config.id, "ViewContent", {
-                content_ids: [path.split("/").pop()],
-                content_type: "product",
-            });
+        viewed = "";
+        viewProduct();
         if (path === "/checkout") window.fbq!("trackSingle", config.id, "InitiateCheckout");
     } catch {
         /* A blocked advertising script must not affect the store. */
     }
 }
-export function purchaseUsdValue(value: number, madPerUsd?: number | null): number | null {
-    if (!Number.isFinite(value) || value < 0 || !madPerUsd ||
-        !Number.isFinite(madPerUsd) || madPerUsd < 0.000001 || madPerUsd > 1000000) return null;
-    const converted = Math.round((value / madPerUsd + Number.EPSILON) * 100) / 100;
-    return Number.isFinite(converted) ? converted : null;
+export function metaAddToCart(slug: string, quantity: number, totalMad: number) {
+    try {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ||
+            !Number.isSafeInteger(quantity) || quantity < 1 ||
+            !Number.isFinite(totalMad) || totalMad < 0 || !ready()) return;
+        const usd = purchaseUsdValue(totalMad, config.madPerUsd);
+        const value = usd ?? Math.round(totalMad * 100) / 100;
+        window.fbq!("trackSingle", config.id, "AddToCart", {
+            content_type: "product",
+            contents: [{ id: slug, quantity, item_price: Math.round(value * 100 / quantity) / 100 }],
+            currency: usd === null ? "MAD" : "USD",
+            value,
+        });
+    } catch {
+        // An unavailable advertising SDK must never interrupt the cart.
+    }
 }
+
 export function metaPurchase(orderId: string, value: number) {
     try {
         const key = `imad-meta-purchase:${config.id}:${orderId}`;
@@ -134,7 +163,7 @@ export function metaPurchase(orderId: string, value: number) {
             config.id,
             "Purchase",
             { currency: "USD", value: usdValue },
-            { eventID: `order-${orderId}` },
+            { eventID: metaPurchaseId(orderId) },
         );
         purchases.add(key);
         localStorage.setItem(key, "1");

@@ -187,3 +187,4 @@ export * from "./campaign-attribution";
 export * from './media-buyer';
 
 export * from "./product-reference";
+export * from "./meta-commerce";

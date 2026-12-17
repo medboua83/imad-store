@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { registerMetaProduct } from "@/lib/meta-pixel";
+import { useEffect, useState, type ReactNode } from "react";
 import { isAmbiguousSize, productColorKey, productVariantImages } from "@imad-store/shared";
 import type { Product } from "@/lib/api";
 import { ProductGallery } from "./ProductGallery";
@@ -20,6 +21,9 @@ export function ProductPresentation({
     unavailable: ReactNode;
     children: ReactNode;
 }) {
+    useEffect(() => registerMetaProduct({
+        slug: product.slug, name: product.nameAr || product.nameFr, price: product.price,
+    }), [product.slug, product.nameAr, product.nameFr, product.price]);
     function photoFor(variant?: Product["variants"][number]) {
         return productVariantImages(product, variant)[0];
     }

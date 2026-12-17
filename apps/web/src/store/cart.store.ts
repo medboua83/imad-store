@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { cartStorage, recoverCart } from "../lib/cart-recovery";
 import { isAmbiguousSize, priceCart, productVariantImages, type QuantityDiscount } from "@imad-store/shared";
 import { getProduct, ProductVariant, Product } from "../lib/api";
+import { metaAddToCart } from "../lib/meta-pixel";
 import { trackCart } from "../lib/store-analytics";
 
 export interface CartItem {
@@ -62,6 +63,7 @@ export const useCartStore = create<CartStore>()(
                         isAmbiguousSize(variant.size)
                     )
                         return;
+                    const before = get().items.find((i) => i.variantId === variant.id)?.quantity ?? 0;
                     applied.set(variant.id, ++sequence);
                     set((state) => {
                         const existing = state.items.find((i) => i.variantId === variant.id);
@@ -108,7 +110,17 @@ export const useCartStore = create<CartStore>()(
                         };
                         return { items: [...state.items, newItem], isOpen: true };
                     });
-                    trackCart(product.slug);
+                    const items = get().items;
+                    const added = (items.find((i) => i.variantId === variant.id)?.quantity ?? 0) - before;
+                    if (added > 0) {
+                        trackCart(product.slug);
+                        try {
+                            const line = priceCart(items).lines.find(({ item }) => item.variantId === variant.id);
+                            if (line) metaAddToCart(product.slug, added, line.unitPrice * added);
+                        } catch {
+                            // Optional conversion reporting must not change the cart.
+                        }
+                    }
                 },
 
                 removeItem: (variantId) => {

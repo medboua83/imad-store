@@ -310,12 +310,12 @@ export default function CommerceTab({ active = true }: { active?: boolean }) {
                         )}
                         <p>
                             {t(
-                                "Pages vues, produits consultés, début de commande et commande créée (paiement à la livraison). Aucun nom, téléphone, e-mail ni adresse n’est ajouté aux événements.",
+                                "Pages vues, produits consultés, ajouts au panier, début de commande et commande créée (paiement à la livraison). Aucun nom, téléphone, e-mail ni adresse n’est ajouté aux événements.",
                             )}
                         </p>
                         <p>
                             {t(
-                                "Le script se charge automatiquement, sauf refus enregistré du visiteur. L’administration, les visites locales, les tests et les signaux de refus de suivi sont exclus.",
+                                "Le script se charge après le consentement explicite du visiteur. L’administration, les visites locales, les tests et les signaux de refus de suivi sont exclus.",
                             )}
                         </p>
                         <a

@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { metaServerEnabled } from "../lib/meta-conversions";
 import { readStoreBranding } from "../lib/store-branding";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
@@ -36,6 +37,7 @@ export async function readSettings() {
         success: true,
         data: {
             ...settings,
+            metaConversionsEnabled: metaServerEnabled(settings),
             branding: (await readStoreBranding()).branding,
             ...storeContacts(settings),
             directSiteConfirmation: settings.directSiteConfirmation === true,
