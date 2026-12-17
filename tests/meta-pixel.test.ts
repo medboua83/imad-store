@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    configurePixel,
+    configurePixel, registerMetaProduct, metaOrderConsent,
     choosePixelConsent,
     metaPage,
+    metaAddToCart,
     metaPurchase,
     purchaseUsdValue,
 } from "../apps/web/src/lib/meta-pixel";
-test("Pixel loads automatically, preserves refusals, excludes tests/admin and deduplicates orders", () => {
+import { chooseCampaignConsent } from "../apps/web/src/lib/campaign-attribution";
+test("Pixel requires opt-in, preserves refusals, excludes tests/admin and deduplicates orders", () => {
     const storage = new Map<string, string>(),
         calls: unknown[][] = [],
         scripts: unknown[] = [];
@@ -24,6 +26,7 @@ test("Pixel loads automatically, preserves refusals, excludes tests/admin and de
     });
     const store = {
         getItem: (k: string) => storage.get(k) || null,
+        removeItem: (k: string) => storage.delete(k),
         setItem: (k: string, v: string) => storage.set(k, v),
     };
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
@@ -46,6 +49,13 @@ test("Pixel loads automatically, preserves refusals, excludes tests/admin and de
     metaPage("/");
     assert.equal(scripts.length, 0);
     storage.delete("imad-meta-consent:123456789");
+    metaPage("/");
+    assert.equal(scripts.length, 0);
+    chooseCampaignConsent(true);
+    choosePixelConsent(true);
+    assert.equal(metaOrderConsent(), undefined);
+    choosePixelConsent(true, true);
+    assert.equal(metaOrderConsent()?.pixelId, "123456789");
     location.search = "?stats_test=1";
     metaPage("/");
     assert.equal(scripts.length, 0);
@@ -65,15 +75,32 @@ test("Pixel loads automatically, preserves refusals, excludes tests/admin and de
     storage.delete("imad:admin:profile");
     metaPage("/");
     assert.equal(scripts.length, 1);
-    assert.equal(storage.has("imad-meta-consent:123456789"), false, "automatic loading must not record visitor consent");
+    assert.equal(storage.get("imad-meta-consent:123456789"), "granted");
     const pixel = window.fbq!;
     calls.push(...pixel.queue);
     pixel.callMethod = (...args) => {
         calls.push(args);
     };
     metaPage("/");
-    metaPage("/products/test-shoe");
+    location.pathname = "/products/test-shoe";
+    metaPage(location.pathname);
+    const product = {slug:"test-shoe", name:"Test", price:155};
+    registerMetaProduct(product);
+    registerMetaProduct(product);
+    assert.deepEqual(calls.find(c=>c[2]==="ViewContent")?.[3], {
+        content_ids:["test-shoe"], content_type:"product", content_name:"Test", value:15.5, currency:"USD"
+    });
+    location.pathname = "/checkout";
     metaPage("/checkout");
+    metaAddToCart("test-shoe", 2, 200);
+    metaAddToCart("test-shoe", 0, 0);
+    metaAddToCart("invalid?email=private", 1, 100);
+    assert.deepEqual(calls.filter((c) => c[2] === "AddToCart"), [
+        ["trackSingle", "123456789", "AddToCart", {
+            content_type: "product", contents: [{ id: "test-shoe", quantity: 2, item_price: 10 }],
+            currency: "USD", value: 20,
+        }],
+    ]);
     metaPurchase("order-one", 130);
     metaPurchase("order-one", 130);
     assert.equal(calls.filter((c) => c[2] === "Purchase").length, 1);
@@ -86,6 +113,9 @@ test("Pixel loads automatically, preserves refusals, excludes tests/admin and de
     assert.equal(calls.filter((c) => c[2] === "PageView").length, 3);
     assert.equal(calls.filter((c) => c[2] === "ViewContent").length, 1);
     choosePixelConsent(false);
+    assert.equal(metaOrderConsent(), undefined);
+    metaAddToCart("test-shoe", 1, 100);
+    assert.equal(calls.filter((c) => c[2] === "AddToCart").length, 1);
     metaPurchase("order-two", 130);
     assert.equal(calls.filter((c) => c[2] === "Purchase").length, 1);
     configurePixel(false, "123456789");
@@ -97,6 +127,7 @@ test("Pixel loads automatically, preserves refusals, excludes tests/admin and de
         throw new Error("Blocked advertising SDK");
     };
     assert.doesNotThrow(() => metaPage("/shop"));
+    assert.doesNotThrow(() => metaAddToCart("test-shoe", 1, 100));
 });
 test("Purchase converts MAD to USD without inventing a missing rate", () => {
     assert.equal(purchaseUsdValue(230, 10), 23);

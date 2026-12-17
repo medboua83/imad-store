@@ -1,3 +1,4 @@
+import { sendMetaPurchase } from "../lib/meta-conversions";
 import { campaignForOrder, privateCampaign, publicOrder } from "../lib/campaign-attribution";
 import { approveCarrierDispatch } from "../lib/carrier-approval";
 import { closeCarrierIncident, closeCarrierIncidentSchema, carrierIncidentClosureDto, withCarrierIncidentSummaries } from "../lib/carrier-incident-closure";
@@ -30,6 +31,7 @@ import { liveForOrder } from "../lib/live-shopping";
 // Guest-only checkout schema — COD only (card payments disabled)
 const createOrderSchema = z
     .object({
+        metaConsent: z.unknown().optional(),
         campaignAttribution: z.unknown().optional(),
         liveCheckoutToken: z.string().min(40).max(1200).optional(),
         paymentMethod: z.enum(["COD"]).default("COD"),
@@ -145,6 +147,7 @@ export async function createOrder(req: Request, res: Response) {
     }
 
     const delivery = checkoutDeliverySchema.parse({ customer: body.customer }).customer;
+    let metaSettings: Parameters<typeof sendMetaPurchase>[2] = null;
     let order: Awaited<ReturnType<typeof findPrevious>> = null;
     for (let attempt = 0; attempt < 5; attempt++) {
         try {
@@ -153,6 +156,7 @@ export async function createOrder(req: Request, res: Response) {
                     const settings = await tx.storeSettings.findUnique({
                         where: { id: "settings" },
                     });
+                    metaSettings = settings;
                     const direct = settings?.directSiteConfirmation === true;
                     if (direct !== (body.confirmationMode === "SITE"))
                         throw new AppError(
@@ -411,6 +415,7 @@ export async function createOrder(req: Request, res: Response) {
     }
     if (!order) throw new AppError("Order transaction could not complete", 503);
 
+    void sendMetaPurchase(req, body.metaConsent, metaSettings, order);
     await recordConversion(order.id, order.createdAt, req);
 
     // External notifications are invoked ONLY after transaction commit; retries reuse the saved order.

@@ -315,3 +315,34 @@ test("A newer failed lookup does not discard an older successful cart lookup", a
         store().clearCart();
     }
 });
+
+test("Meta reports only units accepted by the cart, including stock caps", async () => {
+    const { useCartStore } = await import("../apps/web/src/store/cart.store");
+    const { chooseCampaignConsent } = await import("../apps/web/src/lib/campaign-attribution");
+    const { configurePixel, choosePixelConsent } = await import("../apps/web/src/lib/meta-pixel");
+    const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const calls: unknown[][] = [];
+    const cart = useCartStore.getState();
+    cart.clearCart();
+    Object.defineProperty(globalThis, "window", { configurable: true, value: {
+        location: { protocol: "https:", hostname: "shop.example.invalid", pathname: "/products/cart-check", search: "" },
+        fbq: (...args: unknown[]) => calls.push(args),
+    }});
+    try {
+        configurePixel(true, "123456789", 10);
+        chooseCampaignConsent(true); choosePixelConsent(true);
+        const variant = product.variants[0];
+        cart.addItem(product, variant, 2);
+        cart.addItem(product, variant, 20);
+        cart.addItem(product, variant, 1);
+        const events = calls.filter((c) => c[2] === "AddToCart");
+        assert.deepEqual(events.map((c) => c[3]), [2, 1].map((quantity) => ({
+            content_type: "product", contents: [{ id: product.slug, quantity, item_price: 10 }],
+            currency: "USD", value: quantity * 10,
+        })));
+    } finally {
+        configurePixel(false, "");
+        cart.clearCart();
+        if (original) Object.defineProperty(globalThis, "window", original);
+    }
+});

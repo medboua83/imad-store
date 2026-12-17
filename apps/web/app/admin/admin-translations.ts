@@ -873,8 +873,8 @@ export const adminArabic: Record<string, string> = {
         "يعرض المسار الحالة الحالية. تواريخ الانتقال بين المراحل غير متاحة.",
     "Le prix d’une pièce est votre base. Les offres et la livraison sont facultatives.":
         "سعر القطعة هو الأساس. العروض والتوصيل المجاني اختياريان.",
-    "Le script se charge automatiquement, sauf refus enregistré du visiteur. L’administration, les visites locales, les tests et les signaux de refus de suivi sont exclus.":
-        "يُحمّل السكربت تلقائياً، باستثناء رفض مسجل من الزائر. تُستبعد الإدارة والزيارات المحلية والاختبارات وإشارات رفض التتبع.",
+    "Le script se charge après le consentement explicite du visiteur. L’administration, les visites locales, les tests et les signaux de refus de suivi sont exclus.":
+        "يُحمّل السكربت بعد موافقة الزائر الصريحة. تُستبعد الإدارة والزيارات المحلية والاختبارات وإشارات رفض التتبع.",
     "Le seuil utilise le montant des produits après promotion, hors livraison. Zéro offre la livraison à toutes les commandes.":
         "يُحسب الحد على مبلغ المنتجات بعد التخفيض ودون التوصيل. القيمة صفر تمنح التوصيل المجاني لجميع الطلبات.",
     "Le statut de livraison ne constitue pas une confirmation de paiement.":
@@ -948,8 +948,8 @@ export const adminArabic: Record<string, string> = {
     "Ouvrir la boutique": "فتح المتجر",
     "Ouvrir le gestionnaire d’événements Meta": "فتح مدير أحداث Meta",
     "Où les visiteurs s’arrêtent-ils ?": "أين يتوقف الزوار؟",
-    "Pages vues, produits consultés, début de commande et commande créée (paiement à la livraison). Aucun nom, téléphone, e-mail ni adresse n’est ajouté aux événements.":
-        "مشاهدات الصفحات والمنتجات وبدء الطلب وإنشاؤه (الدفع عند الاستلام). لا تُضاف أسماء أو هواتف أو عناوين بريد إلكتروني أو عناوين سكنية إلى الأحداث.",
+    "Pages vues, produits consultés, ajouts au panier, début de commande et commande créée (paiement à la livraison). Aucun nom, téléphone, e-mail ni adresse n’est ajouté aux événements.":
+        "مشاهدات الصفحات والمنتجات والإضافات إلى السلة وبدء الطلب وإنشاؤه (الدفع عند الاستلام). لا تُضاف أسماء أو هواتف أو عناوين بريد إلكتروني أو عناوين سكنية إلى الأحداث.",
     Paiement: "الدفع",
     "Paiement à la livraison": "الدفع عند الاستلام",
     "Parcours de conversion": "مسار التحويل",

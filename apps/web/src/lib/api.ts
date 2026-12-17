@@ -1,5 +1,6 @@
 import { adminPresentationBinding, readAdminPresentation, hasBrowserProfile, storeBrowserIdentity, removeAdminPresentation, type AdminBrowserIdentity } from "./admin-session";
 import { analyticsOrderHeaders } from "./store-analytics";
+import { metaOrderConsent } from "./meta-pixel";
 import { captureCampaign } from "./campaign-attribution";
 import type { CampaignAttribution } from "@imad-store/shared";
 import { assertAssistanceReceipt } from "./checkout-assistance";
@@ -296,7 +297,7 @@ export const getCategories = async (): Promise<Category[]> => {
 
 export const createOrder = async (payload: GuestCheckoutPayload, idempotencyKey: string) => {
     const campaignAttribution = captureCampaign();
-    const { data } = await api.post("/orders", { ...payload, ...(campaignAttribution ? { campaignAttribution } : {}) }, {
+    const { data } = await api.post("/orders", { ...payload, metaConsent: metaOrderConsent(), ...(campaignAttribution ? { campaignAttribution } : {}) }, {
         headers: { "Idempotency-Key": idempotencyKey, ...analyticsOrderHeaders() },
     });
     const order = data.data;
@@ -324,6 +325,7 @@ export interface StoreSettings {
     deliveryMaxDays?: number | null;
     returnWindowDays?: number | null;
     returnFeePayer?: "STORE" | "CUSTOMER" | "BY_REASON" | "DELIVERY_TRY_ON" | null;
+    metaConversionsEnabled?: boolean;
     metaPixelEnabled?: boolean;
     metaPixelId?: string | null;
     metaPixelMadPerUsd?: number | null;
