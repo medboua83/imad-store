@@ -22,3 +22,15 @@ Après rechargement du service, vérifier le seul booléen public metaConversion
 Purchase utilise le même identifiant order- suivi de l’identifiant de commande dans les deux canaux. Le serveur tente un seul envoi après validation de la transaction. Un échec n’empêche jamais la commande. Aucune reprise automatique ni aucun rattrapage historique. Vérifier la réception et la déduplication dans le Gestionnaire d’événements avec une source isolée avant activation commerciale. Pour couper l’envoi serveur, retirer META_CAPI_ENABLED puis recharger le service.
 
 [Déduplication selon Meta](https://developers.facebook.com/docs/marketing-api/conversions-api/deduplicate-pixel-and-server-events/)
+
+## Recette de déduplication avant activation
+
+1. Choisir la source du marchand dans le Gestionnaire d’événements. Vérifier le numéro de Pixel, le portefeuille propriétaire et les intégrations existantes. Écarter tout deuxième émetteur Purchase, y compris les règles de conversion basées sur une adresse.
+2. Un administrateur ou développeur autorisé du portefeuille ouvre les paramètres de la source, choisit l’intégration directe sans Dataset Quality API et génère le jeton. Le stocker dans le coffre autorisé. Ne jamais le coller dans un ticket, une capture, une URL ou le dépôt.
+3. Lancer la suite locale `npm run test:ui -- tests/ui/meta-pageview.spec.ts` sur une compilation de test avec l’API fictive. Elle compare le Purchase du navigateur à la charge utile du serveur, sans transmettre de données à Meta. Un contrôle local ne démontre pas le traitement par Meta.
+4. Sur une source isolée, ouvrir Événements de test et utiliser le code de test Meta uniquement pour la requête de test serveur. Les deux messages doivent viser le même Pixel, s’appeler Purchase et transmettre la même clé, dans eventID côté navigateur et event_id côté serveur. Vérifier la devise et le montant, puis le traitement comme un seul achat. Répéter le chargement de la confirmation et vérifier l’absence d’un nouvel achat. Deux commandes différentes doivent avoir des clés distinctes. Ne pas utiliser un achat artificiel sur la source commerciale.
+5. Après validation de l’activation, contrôler la première commande réelle consentie avec les deux canaux. Comparer les détails de l’événement et les indicateurs de déduplication dans Meta. Un accusé de réception HTTP ne démontre pas à lui seul la déduplication. Si une anomalie survient, désactiver le canal serveur et conserver le Pixel, sans rejouer les commandes.
+
+Les deux canaux peuvent être dissociés en cas de refus de la seconde option, d’absence de cookie exploitable, de blocage du navigateur ou d’erreur de transport. Les totaux du Gestionnaire de publicités, du Gestionnaire d’événements et des livraisons ne sont pas censés être identiques.
+
+[Accès à la Conversions API](https://developers.facebook.com/documentation/ads-commerce/conversions-api/get-started) · [Événements de test](https://developers.facebook.com/documentation/ads-commerce/conversions-api/using-the-api)

@@ -1,3 +1,5 @@
+import type { Request } from "express";
+import { sendMetaPurchase } from "../../backend/src/lib/meta-conversions";
 import { test, expect, type Page } from "@playwright/test";
 
 const origin = "https://store.example.test";
@@ -32,6 +34,17 @@ const sdk = `(() => {
     queued.forEach(args => send(...args));
 })();`;
 
+async function acceptPixel(page: Page, server = false) {
+  const panel = page.locator(".pixel-choice");
+  await expect(panel).toBeVisible();
+  expect(await events(page, "PageView")).toHaveLength(0);
+  if (server) {
+    await expect(panel.getByRole("checkbox")).not.toBeChecked();
+    await panel.getByRole("checkbox").check();
+  }
+  await panel.getByRole("button", { name: "تفعيل التتبع", exact: true }).click();
+}
+
 async function fixture(page: Page) {
   await page.route(`${origin}/**`, async (route) => {
     const response = await route.fetch({
@@ -48,6 +61,7 @@ async function fixture(page: Page) {
           freeShippingMin: 500,
           codEnabled: true,
           metaPixelEnabled: true,
+          metaConversionsEnabled: true,
           metaPixelId: pixelId,
           metaPixelMadPerUsd: 10,
         },
@@ -88,6 +102,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await fixture(page);
     await page.goto(origin);
+    await acceptPixel(page);
     await expect.poll(() => events(page, "PageView")).toHaveLength(1);
     await page.locator('a[href="/shop"]:visible').first().click();
     await expect(page).toHaveURL(`${origin}/shop`);
@@ -124,11 +139,14 @@ test("Purchase keeps its value, event identity and deduplication after the navig
 }) => {
   await fixture(page);
   let orders = 0;
+  let consent: unknown;
+  const serverPurchases: Array<{ event_name: string; event_id: string; custom_data: unknown }> = [];
   const orderId = "aaaaaaaaaaaaaaaaaaaaaa91";
   await page.route(`${origin}/api/orders`, async (route) => {
     expect(route.request().method()).toBe("POST");
     expect(route.request().headers()["idempotency-key"]).toBeTruthy();
     expect(route.request().postDataJSON().expectedTotal).toBe(230);
+    consent = route.request().postDataJSON().metaConsent;
     orders++;
     await route.fulfill({
       json: {
@@ -160,6 +178,7 @@ test("Purchase keeps its value, event identity and deduplication after the navig
     });
   });
   await page.goto(`${origin}/products/fixture-sabot`);
+  await acceptPixel(page, true);
   await expect.poll(() => events(page, "ViewContent")).toHaveLength(1);
   await page.getByRole("button", { name: "40", exact: true }).click();
   await page.getByRole("button", { name: "إضافة إلى السلة", exact: true }).click();
@@ -175,8 +194,56 @@ test("Purchase keeps its value, event identity and deduplication after the navig
   await expect.poll(() => events(page, "Purchase")).toHaveLength(1);
   expect(orders).toBe(1);
   const purchase = (await events(page, "Purchase"))[0];
-    expect(purchase.data).toEqual({ currency: "USD", value: 23 });
+  expect(purchase.data).toEqual({ currency: "USD", value: 23 });
   expect(purchase.options).toEqual({ eventID: `order-${orderId}` });
+  // Only the checkout's actual consent is accepted. A stub receives the server
+  // payload in-process, with a synthetic cookie and no access to the network.
+  const headers: Record<string, string> = {
+    origin,
+    "sec-fetch-site": "same-origin",
+    "user-agent": "isolated-test",
+    cookie: "_fbp=fb.1.1700000000000.12345",
+  };
+  const req = {
+    headers,
+    header: (key: string) => headers[key.toLowerCase()],
+  } as unknown as Request;
+  const env = {
+    META_CAPI_PIXEL_ID: pixelId,
+    META_CAPI_ENABLED: "true",
+    SITE_URL: origin,
+    META_CAPI_ACCESS_TOKEN: "isolated-test-only",
+    IMAD_DEMO_MODE: "false",
+    INTEGRATION_TEST_MODE: "false",
+  };
+  const original = { ...process.env };
+  try {
+    Object.assign(process.env, env);
+    await sendMetaPurchase(
+      req,
+      consent,
+      {
+        metaPixelEnabled: true,
+        metaPixelId: pixelId,
+        metaPixelMadPerUsd: 10,
+      },
+      { id: orderId, createdAt: new Date(), totalAmount: 230 },
+      async (url, init) => {
+        if (!String(url).endsWith("/" + purchase.pixel + "/events")) throw Error("Pixel mismatch");
+        serverPurchases.push(...JSON.parse(String(init?.body)).data);
+        return Response.json({ events_received: 1 });
+      },
+    );
+  } finally {
+    for (const key of Object.keys(env)) {
+      if (original[key] === undefined) delete process.env[key];
+      else process.env[key] = original[key];
+    }
+  }
+  expect(serverPurchases).toHaveLength(1);
+  expect(serverPurchases[0].event_name).toBe(purchase.name);
+  expect(purchase.options).toEqual({ eventID: serverPurchases[0].event_id });
+  expect(serverPurchases[0].custom_data).toEqual(purchase.data);
   await page.reload();
   await expect.poll(() => events(page, "PageView")).toHaveLength(1);
   expect(await events(page, "Purchase")).toHaveLength(0);

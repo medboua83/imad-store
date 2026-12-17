@@ -362,7 +362,7 @@ test("Refusing or withdrawing still permits checkout without campaign metadata",
   expect(await prisma.olivraisonShipment.count()).toBe(0);
 });
 
-test("Advertising choice waits for the pixel settings and refusal targets the configured pixel", async ({
+test("Tagged visit offers consent early and refusal targets the configured pixel after refresh", async ({
   page,
 }) => {
   await fixture(page);
@@ -380,6 +380,7 @@ test("Advertising choice waits for the pixel settings and refusal targets the co
           freeShippingMin: 500,
           codEnabled: true,
           metaPixelEnabled: true,
+          metaConversionsEnabled: true,
           metaPixelId: "123456789",
           metaPixelMadPerUsd: 10,
         },
@@ -388,9 +389,14 @@ test("Advertising choice waits for the pixel settings and refusal targets the co
   });
   await page.goto(`${origin}/shop?ad_id=12345`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator(".pixel-choice")).toBeHidden();
+  // The initial store settings allow the campaign prompt before the API refresh.
+  const panel = page.locator(".pixel-choice");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("checkbox")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("imad:campaign-touch:v1"))).toBeNull();
   release();
-  await expect(page.locator(".pixel-choice")).toBeVisible();
+  await expect(panel.getByRole("checkbox")).toBeVisible();
+  await expect(panel.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("button", { name: "إيقاف التتبع", exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem("imad-meta-consent:123456789"))).toBe(
     "denied",
