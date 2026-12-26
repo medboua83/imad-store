@@ -52,7 +52,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     name,
     description,
     image: product.images.map((image) => new URL(image, origin).toString()),
-    sku: variants[0]?.sku,
+    sku: product.reference || variants.find(v => v.stock > 0)?.sku || variants[0]?.sku,
     offers: {
       "@type": "Offer",
       price: product.price,

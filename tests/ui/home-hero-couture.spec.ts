@@ -171,6 +171,11 @@ for (const width of [390, 1440]) {
       productId: fixture.products[0].id,
       image: "/images/couture/studio.jpg",
     });
+    for (const product of fixture.products.slice(1)) {
+      expect(fixture.content.heroProductVisuals).toContainEqual(expect.objectContaining({
+        productId: product.id, sourceImage: product.images[0],
+      }));
+    }
     expect(started).toEqual(fixture.products.slice(1).map((p) => p.id));
     expect(fixture.writes).toEqual(["/api/content/draft"]);
     expect(JSON.stringify(fixture.products.map((p) => p.images))).toBe(fixture.originals);
@@ -223,7 +228,7 @@ for (const width of [390, 1440]) {
     await expect(hero).toHaveAttribute("data-count", "4");
     await expect(hero.locator(".couture-figure")).toHaveCount(4);
     await hero.getByRole("button", { name: "عرض المنتج 4 من 4", exact: true }).press("Enter");
-    await expect(hero.locator(".couture-info h1")).toHaveAttribute("aria-label", "قطعة 4");
+    await expect(hero.locator(".couture-info h2")).toHaveAttribute("aria-label", "قطعة 4");
     await expect(hero.locator(".couture-price-row strong")).toContainText("180");
     await expect(hero.locator(".couture-discover")).toHaveAttribute("href", "/products/couture-4");
     const framing = await hero.evaluate((element) => ({
@@ -265,7 +270,7 @@ for (const width of [390, 1440]) {
     ).toBeVisible();
     expect(fixture.content.heroProductVisuals).toEqual([
       { productId: fixture.products[0].id, image: "/images/couture/studio.jpg" },
-      { productId: fixture.products[3].id, image: "/uploads/" + "c".repeat(64) + ".webp" },
+      { productId: fixture.products[3].id, image: "/uploads/" + "c".repeat(64) + ".webp", sourceImage: null },
     ]);
     expect(fixture.writes).toEqual(["/api/uploads", "/api/content/draft"]);
     expect(JSON.stringify(fixture.products.map((p) => p.images))).toBe(fixture.originals);

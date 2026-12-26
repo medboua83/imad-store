@@ -30,6 +30,9 @@ for (const width of [390, 1440]) {
         const suggestion = panel.getByRole("link", { name: /صابو البحث/ });
         await expect(suggestion).toHaveAttribute("href", "/products/fixture-sabot");
         await expect(suggestion).toContainText("230,00 MAD");
+        await expect(panel.getByRole("status")).toContainText("نتيجة واحدة مقترحة");
+        await search.fill("ZZZ9876543");
+        await expect(panel.getByRole("link", { name: "تصفّحوا جميع المنتجات" })).toHaveAttribute("href", "/shop");
         await page.keyboard.press("Escape");
         await expect(panel).not.toBeVisible();
         await expect(trigger).toBeFocused();

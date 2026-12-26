@@ -7,7 +7,7 @@
 .brand-contact-details address { white-space: pre-line; font-style: normal; }
 .brand-theme[data-custom-primary] .store-shell .btn-primary,
 .brand-theme[data-custom-primary] .store-shell .btn-gold,
-.brand-theme[data-custom-primary] .pixel-choice button:first-of-type { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-on-primary); }
+.brand-theme[data-custom-primary] .pixel-choice-actions button:first-of-type { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-on-primary); }
 .brand-theme[data-custom-primary] .store-shell .section-eyebrow,
 .brand-theme[data-custom-primary] .store-shell .nav-link[aria-current="page"] { color: var(--brand-header-mark); }
 .brand-theme[data-custom-primary] .store-shell .site-footer,

@@ -121,7 +121,10 @@ export function StoreSearch() {
                     <button type="submit" disabled={!term}>عرض النتائج</button>
                 </form>
                 <p className={styles.status} role="status">
-                    {status || `${products.length} نتائج مقترحة`}
+                    {status || (products.length === 1 ? "نتيجة واحدة مقترحة" : products.length === 2 ? "نتيجتان مقترحتان" : `${products.length} نتائج مقترحة`)}
+                    {ready && suggestions.isSuccess && products.length === 0 && (
+                        <Link className="block py-3 underline" href="/shop" onClick={close}>تصفّحوا جميع المنتجات</Link>
+                    )}
                 </p>
                 {products.length > 0 && (
                     <ul className={styles.list} aria-label="المنتجات المقترحة">

@@ -31,6 +31,12 @@ export async function PolicyPage({ kind }: { kind: "delivery" | "returns" | "pri
                 <div><h2>التوصيل المجاني</h2><p>من <bdi>{formatStoreAmount(settings.freeShippingMin)} MAD</bdi> أو مع منتج مؤهل</p></div>
                 <div><h2>الدفع</h2><p>{settings.codEnabled ? "عند الاستلام" : "تواصلوا معنا لمعرفة المتاح"}</p></div>
             </div>}
+            {kind === "returns" && (
+                <aside className="policy-fee-note">
+                    <h2>سياسة المتجر وحق التراجع</h2>
+                    <p>المدة المذكورة أدناه تخصّ الاستبدال والإرجاع التجاري لدى المتجر. وهي لا تحدّ من حقّكم القانوني في التراجع متى كان سارياً، ولا من حقوقكم في حال وجود عيب أو عدم مطابقة المنتج.</p>
+                </aside>
+            )}
             {published ? (
                 <p className="whitespace-pre-line leading-8">{published}</p>
             ) : kind === "delivery" ? (

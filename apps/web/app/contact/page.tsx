@@ -7,7 +7,7 @@ import { publicSettings } from "@/lib/server-api";
 import { storeContacts } from "@imad-store/shared";
 import { PackageCheck, RotateCcw, CircleHelp } from "lucide-react";
 
-export const metadata = { title: "تواصلوا معنا", alternates: { canonical: "/contact" } };
+export const metadata = { title: "تواصلوا معنا", description: "تواصلوا مع فريق المتجر للاستفسار عن منتج أو مقاس أو متابعة طلبكم عبر وسائل التواصل المتاحة.", alternates: { canonical: "/contact" } };
 
 export default async function ContactPage() {
   // Render the current contact before the browser positions a direct link to #questions.

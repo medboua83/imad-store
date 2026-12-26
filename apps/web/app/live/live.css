@@ -734,6 +734,12 @@
   }
 }
 /* Portrait phones/tablets use a compact buying dock below the uninterrupted picture. */
+/* Desktop shares one scroll area. Keep the order at the top even before focus moves. */
+@media (width > 900px), (width > 700px) and (orientation: landscape) {
+  .live-sidebar > .live-product[inert] {
+    display: none;
+  }
+}
 @media (max-width: 900px) and (orientation: portrait), (max-width: 700px) {
   .live-heading {
     min-height: 62px;

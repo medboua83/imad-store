@@ -375,10 +375,12 @@ test("Desktop buying companion opens the pinned form without leaving or scrollin
   await expect(page.getByRole("button", { name: "إغلاق الطلب", exact: true })).toBeInViewport();
   await expect(page.getByLabel("الاسم الكامل", { exact: true })).toBeInViewport();
   await expect(page.locator(".live-product")).toHaveAttribute("inert", "");
+  await expect(page.locator(".live-product")).toBeHidden();
   expect((await page.locator(".live-stage").boundingBox())!.y).toBeGreaterThanOrEqual(0);
   await noOverflow(page);
   await page.getByRole("button", { name: "إغلاق الطلب", exact: true }).click();
   await expect(page.locator("#live-checkout")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "أطلب هذا المنتج", exact: true })).toBeInViewport();
   expect(state.orderWrites).toHaveLength(0);
 });
 test("A regie change reaches two viewers without reloading the selected video", async ({
