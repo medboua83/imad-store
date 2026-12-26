@@ -41,7 +41,7 @@ export function storefrontShareMetadata(page: "home" | "shop", origin: URL, bran
 }
 export function collectionShareMetadata(category: Category, origin: URL, brand: StoreBranding = defaultStoreBranding): Metadata {
   const name = text(category.nameAr, category.nameFr, category.nameEn);
-  const title = `${name} | ${brand.name}`;
+  const title = `تشكيلة ${name} | ${brand.name}`;
   const description = `تصفحوا مجموعة ${name} لدى ${brand.name} واختاروا من الألوان والمقاسات المتوفرة.`;
   const url = new URL(`/collections/${encodeURIComponent(category.slug)}`, origin).href;
   const image = categoryImageSources(category, [])[0] || brand.logoUrl || (brand.name === defaultStoreBranding.name ? "/images/brand/imad-share-gold-v1.png" : "");

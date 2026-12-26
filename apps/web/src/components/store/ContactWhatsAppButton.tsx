@@ -6,6 +6,8 @@ export function ContactWhatsAppButton({ initialHref = "" }: { initialHref?: stri
     const contacts = useStoreContacts();
     const href = contacts ? contacts.whatsappUrl : initialHref;
     if (!href) return null;
+    const number = /^https:\/\/wa\.me\/([1-9]\d{6,14})\/?$/.exec(href)?.[1]
+        ?? /^https:\/\/api\.whatsapp\.com\/send\?(?:.*&)?phone=([1-9]\d{6,14})(?:&|$)/.exec(href)?.[1];
     return (
         <a
             href={href}
@@ -15,7 +17,7 @@ export function ContactWhatsAppButton({ initialHref = "" }: { initialHref?: stri
             aria-label="تواصلوا عبر واتساب — نافذة جديدة"
         >
             <MessageCircle size={20} aria-hidden="true" />
-            تواصلوا عبر واتساب
+            تواصلوا عبر واتساب {number && <bdi dir="ltr">+{number}</bdi>}
             <ArrowUpLeft size={18} aria-hidden="true" />
         </a>
     );

@@ -38,7 +38,7 @@
     color: #75654f;
 }
 .store-shell .btn-primary,
-.store-shell .pixel-choice button:first-of-type {
+.store-shell .pixel-choice-actions button:first-of-type {
     background: #78551f;
     border-color: #78551f;
     color: #fffaf0;

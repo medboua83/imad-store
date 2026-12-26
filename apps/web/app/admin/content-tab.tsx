@@ -236,10 +236,10 @@ export default function ContentTab() {
                             {content.heroLayout === "couture" && heroManual && <HeroVisuals ids={heroIds} products={selectedHero.data?.data ?? []}
                                 visuals={content.heroProductVisuals ?? []} busy={busy} onBusyChange={setBusy}
                                 automatic={content.heroAutoCutout ?? false} onAutomaticChange={enabled => change("heroAutoCutout", enabled)}
-                                onChange={(id, image) => {
+                                onChange={(id, image, sourceImage) => {
                                     setContent(old => ({...old, heroProductVisuals: [
                                         ...(old.heroProductVisuals ?? []).filter(v => v.productId !== id),
-                                        ...(image ? [{productId: id, image}] : []),
+                                        ...(image ? [{productId: id, image, sourceImage: sourceImage ?? null}] : []),
                                     ]}));
                                     setDirty(true);
                                 }} />}

@@ -18,6 +18,7 @@ import { availableCatalogSections, publishedCategories } from "@/lib/catalog-nav
 import { HomeCategoryRail } from "./HomeCategoryRail";
 import { CatalogSectionLinks } from "./CatalogSectionLinks";
 import { HomeHero, type HeroSlide } from "./HomeHero";
+import { heroProductHref } from "@/lib/hero-couture";
 import { CoutureHero } from "./CoutureHero";
 import { cleanProductText, sellableVariants } from "@/lib/product-presentation";
 import { isAvailableHeroProduct } from "@/lib/hero-selection";
@@ -64,12 +65,13 @@ export function HomeView({
               return product ? [product] : [];
           })
         : automaticProducts;
+    const visuals = new Map(content.heroProductVisuals?.map(v => [v.productId, v]));
     const productSlides: HeroSlide[] = selected.map((product) => ({
         id: product.id,
         images: product.images,
-        presentationImage: content.heroProductVisuals?.find(v => v.productId === product.id)?.image,
+        presentationImage: visuals.get(product.id)?.image,
         name: product.nameAr || product.nameFr,
-        href: `/products/${product.slug}`,
+        href: heroProductHref(product, content, visuals.get(product.id)),
         price: product.price,
         compareAtPrice: product.compareAtPrice,
         description: cleanProductText(

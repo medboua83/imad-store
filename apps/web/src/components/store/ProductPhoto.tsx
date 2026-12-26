@@ -9,6 +9,7 @@ export function ProductPhoto({
     sizes = "(max-width:767px) 100vw, (max-width:1023px) 50vw, 25vw",
     preload = false,
     eager = false,
+    priority = "high",
     thumbnail = false,
     alternate = false,
 }: {
@@ -18,6 +19,7 @@ export function ProductPhoto({
     sizes?: string;
     preload?: boolean;
     eager?: boolean;
+    priority?: "high" | "low";
     thumbnail?: boolean;
     alternate?: boolean;
 }) {
@@ -48,7 +50,7 @@ export function ProductPhoto({
                 className={className}
                 preload={preload}
                 loading={preload ? undefined : eager ? "eager" : "lazy"}
-                fetchPriority={!preload && eager ? "high" : undefined}
+                fetchPriority={!preload && eager ? priority : undefined}
                 onError={() =>
                     setFailed((previous) =>
                         previous.has(src) ? previous : new Set([...previous, src]),

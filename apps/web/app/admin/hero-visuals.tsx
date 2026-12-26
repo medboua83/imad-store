@@ -19,7 +19,7 @@ export function HeroVisuals({
   products: Product[];
   visuals: NonNullable<SiteContent["heroProductVisuals"]>;
   busy: boolean;
-  onChange: (id: string, image: string | null) => void;
+  onChange: (id: string, image: string | null, sourceImage?: string) => void;
   onBusyChange: (busy: boolean) => void;
   automatic?: boolean;
   onAutomaticChange?: (enabled: boolean) => void;
@@ -76,7 +76,7 @@ export function HeroVisuals({
           current.products.find((p) => p.id === product.id)?.images[0] !== source
         )
           return;
-        current.onChange(product.id, image);
+        current.onChange(product.id, image, source);
         setMessage(t("Détourage ajouté au brouillon. Vérifiez les contours avant de publier."));
       } catch (error) {
         if (!mounted.current || controller.current?.signal.aborted) return;

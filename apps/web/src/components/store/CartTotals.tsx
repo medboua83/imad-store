@@ -49,7 +49,11 @@ export function CartTotals({
             </>}
             {mode !== "breakdown" && <div className="bag-grand-total">
                 <dt>
-                    الإجمالي<span>شامل رسوم التوصيل</span>
+                    الإجمالي
+                    {!unavailable && !shipping.loading && !needsReview && shipping.fee !== null && (
+                        <span>{mode !== "summary" ? "شامل رسوم التوصيل" : shipping.fee === 0 ? "التوصيل مجاني" :
+                            <>يشمل التوصيل <bdi dir="ltr">{formatStoreAmount(shipping.fee)} MAD</bdi></>}</span>
+                    )}
                 </dt>
                 <dd>
                     {needsReview ? (

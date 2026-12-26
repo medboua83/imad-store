@@ -13,7 +13,7 @@ export interface SiteContent {
     /** An optional layout; existing merchants retain the collection presentation. */
     heroLayout?: "collection" | "couture";
     /** Dedicated photographs, keyed by product identity, never used by the catalogue. */
-    heroProductVisuals?: Array<{ productId: string; image: string }>;
+    heroProductVisuals?: Array<{ productId: string; image: string; sourceImage?: string | null }>;
     heroAutoplay?: boolean;
     heroMinimalControls?: boolean;
     heroAutoCutout?: boolean;

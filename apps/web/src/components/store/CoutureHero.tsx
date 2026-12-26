@@ -92,7 +92,7 @@ export function CoutureHero({
     const resize = () =>
       setHeight(
         Math.max(
-          340,
+          innerWidth > innerHeight && innerHeight <= 480 ? 240 : 315,
           innerHeight -
             (element.getBoundingClientRect().top + scrollY) -
             (dock?.getBoundingClientRect().height ?? 0) -
@@ -143,6 +143,7 @@ export function CoutureHero({
         }
       }}
     >
+      {slides.every(slide => slide.price !== undefined) && !preview && <h1 className="sr-only">{identity} — {headline}</h1>}
       <p id={hint} className="sr-only">
         يتغير المنتج تلقائياً. اسحبوا الصورة أو اختاروا منتجاً جانبياً. يتوقف العرض أثناء التفاعل،
         ويمكن إيقافه بلوحة المفاتيح.
@@ -223,6 +224,7 @@ export function CoutureHero({
                   name={central ? slide.name : ""}
                   preload={number === 0}
                   eager={shown && number !== 0}
+                  priority={central ? "high" : "low"}
                   sizes="(max-width:700px) 48vw, (max-width:1200px) 36vw, 480px"
                   className="couture-product-image"
                 />
@@ -256,9 +258,9 @@ export function CoutureHero({
             aria-live={playing ? "off" : "polite"}
             aria-atomic="true"
           >
-            <h1 dir="auto" title={active.name} aria-label={active.name}>
+            <h2 dir="auto" title={active.name} aria-label={active.name}>
               {heroDisplayName(active.name)}
-            </h1>
+            </h2>
             <div className="couture-price-row">
               <strong dir="ltr">{formatStoreMoney(active.price)}</strong>
               {active.compareAtPrice !== undefined && active.compareAtPrice > active.price && (

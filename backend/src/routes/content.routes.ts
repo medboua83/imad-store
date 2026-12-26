@@ -18,6 +18,7 @@ const contentSchema = z
         heroProductVisuals: z.array(z.object({
             productId: objectIdSchema,
             image: z.string().max(2000).refine(isPublishableImage),
+            sourceImage: z.string().max(2000).refine(isPublishableImage).nullable().optional(),
         }).strict()).max(MAX_HERO_PRODUCTS)
             .refine(visuals => new Set(visuals.map(v => v.productId)).size === visuals.length,
                 "Une seule photo de bandeau par produit.").optional(),

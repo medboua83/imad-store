@@ -71,6 +71,7 @@ export default function StoreLayoutWrapper({ children, demonstration = false }: 
             <Navbar whatsappUrl={contacts?.whatsappUrl} />
             {pathname !== "/live" && <LiveBanner />}
             <CartDrawer />
+            <div id="store-consent-slot" />
             <main id="main-content">{children}</main>
             {!demonstration && showWhatsApp && contacts?.whatsappUrl && (
                 <a

@@ -1162,10 +1162,49 @@ dialog::backdrop {
 }
 
 .product-shipping-badge { display:inline-block; color:#4c3d24; background:#f3efe8; border-radius:6px; padding:4px 8px; font-size:12px; }
-.pixel-choice { max-height:calc(100dvh - 108px); overflow-y:auto; position:fixed; bottom:85px; inset-inline:16px; z-index:80; max-width:520px; margin-inline:auto; padding:18px; border:1px solid #d5d0c6; background:#fffdf8; color:#3d3323; border-radius:14px; box-shadow:0 6px 32px #0002; }
-.pixel-choice p { margin-bottom:12px; font-size:14px; line-height:1.6; }
-.pixel-choice button { padding:10px 16px; border:1px solid #4c3d24; border-radius:7px; margin:4px; }
-.pixel-choice button:first-of-type { background:#4c3d24; color:white; }
+.pixel-choice {
+    max-height: calc(100dvh - 108px);
+    overflow-y: auto;
+    position: fixed;
+    bottom: 85px;
+    inset-inline: 8px;
+    z-index: 80;
+    max-width: 420px;
+    margin-inline: auto;
+    padding: 6px 10px 10px;
+    border: 1px solid #d5d0c6;
+    background: #fffdf8;
+    color: #3d3323;
+    border-radius: 14px;
+    box-shadow: 0 6px 32px #0002;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.pixel-choice-head, .pixel-choice-actions { display: flex; align-items: center; gap: 8px; }
+.pixel-choice-head { justify-content: space-between; font-weight: 700; }
+.pixel-choice-head button { min-height: 44px; }
+.pixel-close { width: 44px; font-size: 24px; }
+.pixel-details { margin-inline-start: auto; text-decoration: underline; font-weight: 400; }
+.pixel-choice p, .pixel-choice label { display: block; margin-block: 4px 10px; line-height: 1.6; }
+.pixel-choice-actions button { flex: 1; min-height: 44px; border: 1px solid #4c3d24; border-radius: 7px; }
+.pixel-choice-actions button:first-of-type { background: #4c3d24; color: white; }
+@media (max-width: 370px) {
+    .pixel-choice-head { font-size: 12px; gap: 4px; }
+}
+#store-consent-slot { position: relative; z-index: 8; }
+#store-consent-slot .pixel-choice { position: absolute; top: 3px; bottom: auto; max-height: calc(100dvh - 190px); }
+@media (min-width: 600px) {
+    #store-consent-slot .pixel-choice:not(:has(label, p)) {
+        max-width: 594px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 234px;
+        gap: 14px;
+        padding-block: 5px;
+    }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+    #store-consent-slot .pixel-choice { max-height: calc(100dvh - 108px); }
+}
 .pixel-preference { display:block; margin:12px auto; padding:8px; text-decoration:underline; font-size:12px; }
 
 /* Stable reference labels and compact secondary order filters. */

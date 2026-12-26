@@ -20,6 +20,7 @@ for (const width of [320, 390, 1440]) {
     const dialog = page.locator(".cart-dialog");
     const benefit = dialog.getByRole("status", { name: "حالة التوصيل", exact: true });
     await expect(dialog.locator(".bag-grand-total")).toContainText("445,00");
+    await expect(dialog.locator(".bag-grand-total bdi")).toHaveText("45,00 MAD");
     await expect(benefit).toContainText("100,00 MAD");
     await expect(benefit.getByRole("progressbar")).toHaveAttribute("value", "400");
     await expect(benefit.getByRole("progressbar")).toHaveAttribute("max", "500");
@@ -36,6 +37,7 @@ for (const width of [320, 390, 1440]) {
     await expect(dialog.locator(".bag-grand-total")).toContainText("445,00");
     await dialog.getByRole("button", { name: "زيادة كمية صابو تجريبي", exact: true }).click();
     await expect(dialog.locator(".bag-grand-total")).toContainText("630,00");
+    await expect(dialog.locator(".bag-grand-total")).toContainText("التوصيل مجاني");
     await expect(benefit).toContainText("التوصيل مجاني لطلبكم");
     await expect(benefit.getByRole("progressbar")).toHaveCount(0);
     await dialog.getByRole("link", { name: "متابعة الطلب", exact: true }).click();
